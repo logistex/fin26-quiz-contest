@@ -1,0 +1,28 @@
+$ TZ=Asia/Seoul date "+%Y-%m-%d %H:%M"
+2026-11-29 11:59
+$ git log -1 --oneline
+07ba718 chore: CLAUDE.md, 개발팀 에이전트 6개, 스킬과 커스텀 명령어 추가(0단계)
+$ git status --short .claude
+$ grep -nE 'summarize|요약|PDF|pdf' .claude/agents/*.md
+.claude/agents/ai-integration-specialist.md:3:description: 인공지능 통합 전문가. LLM 및 AI 서비스 통합, 프롬프트 최적화, 모델 선택, 파인튜닝, AI 파이프라인 구축이 필요할 때 사용한다. LLM 제공자(OpenRouter, OpenAI, Anthropic 등)의 API와 연동하여 텍스트 생성, 요약 등 LLM 기능을 구현한다. 예) "LLM API 호출하는 코드 짜줘", "요약 프롬프트 최적화해줘", "스트리밍 응답 처리 붙여줘", "토큰, 비용 줄이게 파이프라인 개선해줘".
+.claude/agents/ai-integration-specialist.md:25:6. **단순함이 먼저.** 요청받은 기능(텍스트 생성, 요약 등)을 푸는 최소한의 코드를 짠다. 요청하지 않은 추상화, 설정을 넣지 않는다.
+.claude/agents/ai-integration-specialist.md:30:> 아래는 이 에이전트가 실제로 적용됐던 한 사례(PDF 요약 앱)입니다. 다른 프로젝트에서는 제공자, 모델, 비용 정책이 다를 수 있으므로 **규칙이 아니라 "이렇게 구체화한 적이 있다"는 예시**로만 참고하세요.
+.claude/agents/ai-integration-specialist.md:34:- 구현 기능: 텍스트 생성, 요약.
+.claude/agents/product-manager.md:31:1. **개요 (Overview)** — 한 문단 요약. 무엇을, 누구를 위해, 왜 만드는가.
+.claude/agents/product-manager.md:45:> 아래는 이 에이전트가 실제로 적용됐던 한 사례(PDF 요약 앱)입니다. 다른 프로젝트에서는 제품 성격, 지표가 다를 수 있으므로 **규칙이 아니라 "이렇게 구체화한 적이 있다"는 예시**로만 참고하세요.
+.claude/agents/product-manager.md:48:- 성공 지표를 "평균 30초 이내 요약 표시", "업로드 제한 최대 4MB, 20페이지" 처럼 검증 가능한 수치로 명시.
+.claude/agents/product-manager.md:53:- PRD는 **파일로 저장**하고, 대화에서는 핵심 결정과 미해결 질문을 요약해 보고한다.
+.claude/agents/backend-developer.md:33:> 아래는 이 에이전트가 실제로 적용됐던 한 사례(PDF 요약 앱)입니다. 다른 프로젝트에서는 스택, 정책이 다를 수 있으므로 **규칙이 아니라 "이렇게 구체화한 적이 있다"는 예시**로만 참고하세요.
+.claude/agents/backend-developer.md:36:- 프레임워크: Next.js App Router. API는 `POST /api/summarize` 단일 엔드포인트로 검증(형식/용량/페이지 수) → 텍스트 추출 → 외부 LLM API 요약 요청까지 한 번에 처리.
+.claude/agents/frontend-developer.md:32:> 아래는 이 에이전트가 실제로 적용됐던 한 사례(PDF 요약 앱)입니다. 다른 프로젝트에서는 화면 구성, 상태, 스택이 다를 수 있으므로 **규칙이 아니라 "이렇게 구체화한 적이 있다"는 예시**로만 참고하세요.
+.claude/agents/frontend-developer.md:35:- 프레임워크: Next.js App Router. 백엔드는 단일 API 엔드포인트(`POST /api/summarize`) 호출 구조.
+.claude/agents/frontend-developer.md:36:- UI 흐름: 드래그앤드롭 업로드(클릭 선택 대체 경로 포함) → 로딩 상태 → 결과 표시(요약 + 포인트 목록) → 실패 시 원인별 에러 메시지. 스트리밍 없이 완료 후 한 번에 표시하기로 정책 결정.
+.claude/agents/qa-engineer.md:32:> 아래는 이 에이전트가 실제로 적용됐던 한 사례(PDF 요약 앱)입니다. 다른 프로젝트에서는 아키텍처, 엣지케이스가 다를 수 있으므로 **규칙이 아니라 "이렇게 구체화한 적이 있다"는 예시**로만 참고하세요.
+.claude/agents/qa-engineer.md:40:- 결과는 **요약 → 발견한 이슈(심각도순) → 재현 방법 → 개선 제안** 순으로 정리해 보고한다.
+$ grep -cE '퀴즈|대회|qz_|공고' .claude/agents/*.md
+.claude/agents/ai-integration-specialist.md:0
+.claude/agents/frontend-developer.md:0
+.claude/agents/qa-engineer.md:0
+.claude/agents/product-manager.md:0
+.claude/agents/backend-developer.md:0
+.claude/agents/security-reviewer.md:7
