@@ -4,7 +4,7 @@
 
 ## 1. 개요
 
-- 결론: 구현은 3개 묶음, 16개 태스크로 함. 묶음 A(기본 기능 8개가 도는 최소 판과 첫 배포)를 12/2~12/3에 먼저 끝내고, 묶음 B(규칙의 두 번째 벽과 허점 차단), 묶음 C(화면 품질과 제출 문서)를 이어서 함(`docs/착수계획/01_체계.md` 3.2절, PRD 9장)
+- 결론: 구현은 3개 묶음, 16개 태스크로 함. 묶음 A(기본 기능 8개가 도는 최소 판과, 권한·트리거·캐시·키를 점검한 첫 배포)를 12/2~12/3에 먼저 끝내고, 묶음 B(규칙의 두 번째 벽과 허점 차단), 묶음 C(화면 품질과 제출 문서)를 이어서 함(`docs/착수계획/01_체계.md` 3.2절, PRD 9장)
 - 원본: `docs/PRD.md`(요구사항 R-01~R-78), `docs/DESIGN.md`(main의 최신 판, 커밋 `4fdd8b2` 이후). 이 계획은 설계를 옮겨 적지 않고 절 번호로 가리킴
 - 구조: 브라우저는 Supabase Auth만 직접 부르고, 화면의 데이터는 Next.js 서버가 사용자의 로그인 정보로 `qz_` DB 함수를 불러 가져옴(설계 3.1절). 규칙의 최종 판정은 DB 함수 16개와 트리거 6개가 함
 - 기술: Next.js App Router(Vercel 배포), `@supabase/ssr`, Supabase Postgres(프로젝트 `recipe4fridge`), OpenRouter 무료 모델
@@ -27,6 +27,10 @@
 | OpenRouter 키, Supabase secret 키, DB 비밀번호는 서버 쪽 환경 변수에만 두고 `NEXT_PUBLIC_`을 붙이지 않음. 실행 중인 앱은 secret 키를 쓰지 않음 | 공고 2.7.1항, 설계 3.5절 |
 | 문항, 계정, 화면에 실제 사람의 이름이나 학번을 쓰지 않음(제출자 표시 「9999 신해웅」은 예외) | 공고 3.2절 4번, 2.6.9항 |
 | 서버의 로그인 판정은 `getClaims()`로 함 | 설계 3.5절 |
+| 함수는 부른 사람을 인자가 아니라 `auth.uid()`로 정하고, 익명 로그인 토큰(`is_anonymous`)을 거절함 | 설계 3.3절 조건 3, 보안 검토 S-12 |
+| 함수를 만들거나 다시 만드는 태스크는 같은 마이그레이션에서 실행 권한을 회수하고 설계 4.4절의 역할에만 줌. 그 태스크의 완료 확인에서 S-2 점검 쿼리(`docs/TEST-PLAN.md` T-62)로 그 함수의 행을 대조함 | 설계 3.3절 조건 2, 보안 검토 S-2 |
+| 사용자에 따라 내용이 다른 화면(`/`, `/contests/[id]`, `/attempt`, `/my`)은 만들 때부터 `export const dynamic = 'force-dynamic'`을 둠 | 설계 6.1절, 보안 검토 S-4 |
+| 사용자가 넣은 글(AI 초안 포함)은 `dangerouslySetInnerHTML`로 그리지 않음 | 설계 6.1절 |
 
 ## 3. 검토 초점
 
@@ -34,7 +38,7 @@
 
 | 입력이나 상황 | 기대 동작 | 맡은 태스크 |
 |---|---|---|
-| 시작 뒤 4분 59초와 5분 1초에 제출함 | 앞은 「제출」, 뒤는 「지각」이고 0점임. 판정은 DB의 `now()`로 함 | P-07 |
+| 시작 뒤 4분 55초와 5분 5초에 제출함(네트워크 지연을 감안해 경계에서 5초씩 둠) | 앞은 「제출」, 뒤는 정답을 골랐어도 「지각」이고 0점임. 판정은 DB의 `now()`로 함 | P-07 |
 | 대회 시작 시각 직전의 문항 편집과 직후의 응시 시작이 겹침 | 대회 행을 잠가 한쪽만 성공함(설계 4.4절) | P-06, P-07 |
 | 채점 프로그램이 같은 계정으로 채점마다 새 대회를 개최해 목록이 길어짐 | 모든 대회의 `contest-link`가 첫 화면 한 곳에 있고 새 대회가 위에 옴(설계 6.1절) | P-05 |
 | 자료와 근거 문장에 줄바꿈, 전각 공백, 폭 없는 공백이 섞임 | 정규화한 뒤 부분 문자열로 대조해 승인됨. 공백만 든 근거는 거절됨(설계 4.4절 판정 방식) | P-06 |
@@ -44,30 +48,31 @@
 
 ### 4.1 묶음 A: 최소 판과 첫 배포(12/1~12/3)
 
-- 결론: 기본 기능 8개(공고 3.1.1항)를 배포 앱에서 돌리는 데 필요한 태스크 10개임. DB 함수는 처음부터 설계 4.4절의 검사를 모두 넣음. 나중에 검사를 더하면 함수와 시험을 두 번 고쳐야 하기 때문임
+- 결론: 기본 기능 8개(공고 3.1.1항)를 배포 앱에서 돌리는 데 필요한 태스크 11개이며, 표의 순서대로 함. DB 함수는 처음부터 설계 4.4절의 검사와 실행 권한 회수를 넣고, 트리거(P-11)는 함수보다 먼저 만듦. 나중에 더하면 함수와 시험을 두 번 고쳐야 하고, 첫 배포가 두 번째 벽 없이 나가기 때문임(보안 검토 초안 지적 1, 2)
+- 첫 배포(P-10)는 기본 기능과 함께 권한, 트리거, 캐시, 번들의 키를 점검한 뒤에 끝냄
 
 | 번호 | 하는 일 | 요구사항 | 맡을 에이전트 | 완료 확인 |
 |---|---|---|---|---|
 | P-01 | Next.js 프로젝트 뼈대, Supabase 클라이언트(서버용, 브라우저용, `getClaims()`), 모든 화면 아래의 `build-sha`·`submitter`, `next.config`의 보안 헤더(설계 6.1절), Vercel 연결 | R-58, R-62, R-63, R-64 | frontend-developer, backend-developer | `npm run build` 통과. 배포 주소의 로그인하지 않은 첫 화면에 `build-sha` 7자리와 「9999 신해웅」이 보임 |
-| P-02 | 테이블 8개, 제약, RLS, 정책 2개, 권한 회수와 부여, 스키마 `qz_private`와 도우미 함수 `parse_kst`, `norm`, `has_superlative`(설계 4.1절~4.3절). SQL은 `db/migrations/`에 파일로 둠 | R-12, R-16, R-28, R-46, R-66~R-72 | backend-developer | Supabase MCP `list_tables`로 8개 확인. 설계 4.5절 점검 1, 3의 쿼리가 기대 결과를 냄 |
-| P-03 | 첫 화면의 이메일 로그인과 `login-github`, `/auth/callback`(`next` 인자 검사), `logout`, `/role` 화면과 `qz_choose_role`. 프로필이 없으면 `/role`로 보냄(설계 6.1절) | R-01, R-03, R-04, R-05, R-52, R-53 | frontend-developer, backend-developer | 배포 앱에서 `login-github`를 누르면 깃허브 인증 화면으로 감. 새 계정은 `/role`에서 역할을 1번만 고름. 두 번째 `qz_choose_role` 직접 요청은 「막힘」 |
+| P-02 | 테이블 8개, 제약, RLS, 정책 2개, 권한 회수와 부여, 스키마 `qz_private`와 도우미 함수 `parse_kst`, `norm`, `has_superlative`(설계 4.1절~4.3절). SQL은 `db/migrations/`에 파일로 둠 | R-12, R-16, R-28, R-46, R-66~R-72 | backend-developer | Supabase MCP `list_tables`로 8개 확인. T-79, T-81(설계 4.5절 점검 1, 3)과 T-127(표 권한)이 기대 결과를 냄 |
+| P-11 | 트리거 6개(설계 4.3절): `qz_profiles_lock_role`, `qz_attempts_lock_result`, `qz_contests_lock_after_start`, `qz_responses_lock_after_submit`, `qz_questions_lock_after_start`, `qz_answer_keys_lock_after_start`. 트리거 함수는 `qz_private`에 두고 `public`, `anon`, `authenticated`의 실행 권한을 회수함. 본문에 `qz_answer_keys`라는 이름을 쓰지 않음(설계 4.3절). P-02 바로 뒤에 함 | R-05, R-15, R-17, R-24, R-36 | backend-developer | 실행 권한을 회수한 뒤에도 T-15, T-26, T-71의 쓰기가 모두 거절됨(설계 4.3절의 「P-11에서 확인함」). T-80이 `public`의 5개 함수뿐임. 시작 전 문항을 지우면 정답 행이 함께 지워짐(P-06에서 다시 확인) |
+| P-03 | 첫 화면의 이메일 로그인과 `login-github`, `/auth/callback`(`next` 인자 검사), `logout`, `/role` 화면과 `qz_choose_role`. 프로필이 없으면 `/role`로 보냄(설계 6.1절). 서버 액션의 공통 오류 처리(`막힘:`만 보이고 나머지는 「막힘: 입력을 확인하십시오」, 설계 6.1절)를 여기서 만듦 | R-01, R-03, R-04, R-05, R-37, R-52, R-53 | frontend-developer, backend-developer | 배포 앱에서 `login-github`를 누르면 깃허브 인증 화면으로 감. 새 계정은 `/role`에서 역할을 1번만 고름. 두 번째 `qz_choose_role`과 공백 3개, 31자 표시 이름의 직접 요청은 「막힘」(T-14, T-126). 권한 회수 뒤 T-62의 그 함수 행이 설계 4.4절과 같음 |
 | P-04 | 채점용 계정 5개 스크립트 `scripts/seed-grading-accounts`(설계 3.5절). 비밀번호는 `docs/기말_교수_쪽지용.csv`에서 읽고 출력하지 않음 | R-73 | backend-developer | 신 교수가 로컬에서 1회 실행함. 5개 계정이 가입 확인 없이 로그인되고 `/role`을 거치지 않음 |
-| P-05 | `/contests/new` 화면, 서버 함수 `toTimestamptz`, `qz_create_contest`, 첫 화면의 대회 목록과 `contest-link`(모든 대회, 새 대회가 위) | R-02, R-07, R-11, R-12, R-49, R-59 | frontend-developer, backend-developer | 배포 앱에서 `2026-12-15T09:00`과 `2026-12-15T09:00:00+09:00`이 같은 `starts_at`으로 저장됨. 응시자 토큰의 `qz_create_contest`는 「막힘」. 대회 30개에서도 새 대회 링크가 첫 화면에 있음 |
-| P-06 | 대회 화면(출제자): 자료 칸과 `source-save`, 문항 양식, 초안과 승인 문항 목록, 응시 목록. 함수 `qz_save_source`, `qz_save_question`, `qz_delete_question`, `qz_approve_question`(승인 조건 4개), `qz_setter_view`. `question-save`가 바뀐 자료를 먼저 저장함(설계 6.5절). `question-correct`는 글 칸(설계 6.6절) | R-08, R-09, R-10, R-15, R-40, R-42~R-47, R-51, R-54, R-60 | backend-developer, frontend-developer | 표지만 눌러 문항 5개를 저장하고 승인함. 사례 E01의 입력(공백만 든 근거, 끝에 공백이 붙은 선택지, NULL이 든 배열)이 거절되고, 줄바꿈과 전각 공백이 섞인 바른 근거는 승인됨. 남의 대회 문항을 고치는 직접 요청은 「막힘」 |
-| P-07 | 대회 화면(응시자)과 응시 화면: `start-attempt`와 이어 풀기 단추, 모든 문항을 한 화면에, 고를 때마다 저장, 남은 시간, `submit-answers`, `result`, 제출 뒤 `my-answers-link`와 `leaderboard-link`. 함수 `qz_contest_status`, `qz_start_attempt`(순서 섞기), `qz_get_attempt`, `qz_save_response`, `qz_submit_attempt` | R-06, R-13, R-14, R-16, R-18~R-24, R-55, R-56 | backend-developer, frontend-developer | 표지만 눌러 응시하고 제출하면 `result`가 「제출」로 시작함. 새로 고치면 같은 응시가 이어짐. 4분 59초 제출은 「제출」, 5분 1초 제출은 「지각」이고 0점. 두 번째 `qz_start_attempt` 직접 요청은 「막힘」 |
-| P-08 | `/contests/[id]/my`(내 답안)와 `/contests/[id]/leaderboard`(순위표). 함수 `qz_my_answers`, `qz_leaderboard`. 외부인도 대회 화면에서 `leaderboard-link`로 감 | R-02, R-22, R-23, R-28~R-35, R-50, R-57 | backend-developer, frontend-developer | 정답 공개 전 `my-answer-row`에 정답 글이 없고 공개 뒤 `correct-choice`가 보임. 순위가 1, 1, 3으로 보임. 로그아웃 상태에서 순위표가 보임. 지각 응시는 순위표에 없음 |
-| P-09 | `/api/contests/[id]/ai-draft` 경로 처리기(`Origin` 확인, `qz_ai_precheck`, OpenRouter 호출, `qz_save_question(origin='ai')`), `ai-draft` 단추와 실패 안내(설계 6.3절). 모델과 대체 순서는 이 태스크에서 정하고 설계 6.3절에 `/doc-change`로 적음 | R-39, R-41, R-47 | ai-integration-specialist | 배포 앱에서 `ai-draft`를 누르면 초안이 생김. 키를 지운 미리 보기 배포에서는 `result`가 「실패:」로 시작하고 손으로 넣는 칸을 안내함. 10초 안의 두 번째 호출은 「막힘」 |
-| P-10 | 첫 배포의 기본 기능 확인: Vercel 환경 변수, Supabase의 이동 주소 설정 확인(5장의 신 교수 할 일), 화면마다 공고 2.6.11항의 표지 점검 코드, 채점용 계정으로 기본 기능 ①~⑧ 실행 | R-48, R-61, R-75 | qa-engineer | `docs/TEST-PLAN.md`의 기본 기능 시험이 배포 앱에서 모두 통과함. 표지 점검의 ② 줄이 모든 화면에서 0개임 |
+| P-05 | `/contests/new` 화면, 서버 함수 `toTimestamptz`, `qz_create_contest`, 첫 화면의 대회 목록과 `contest-link`(모든 대회, 새 대회가 위) | R-02, R-07, R-11, R-12, R-49, R-59 | frontend-developer, backend-developer | 배포 앱에서 `2026-12-15T09:00`과 `2026-12-15T09:00:00+09:00`이 같은 `starts_at`으로 저장됨(T-86, T-88). 응시자 토큰의 `qz_create_contest`는 「막힘」. 대회 30개에서도 새 대회 링크가 첫 화면에 있음. 권한 회수 뒤 T-62의 그 함수 행이 설계 4.4절과 같음 |
+| P-06 | 대회 화면(출제자): 자료 칸과 `source-save`, 문항 양식, 초안과 승인 문항 목록, 응시 목록. 함수 `qz_save_source`, `qz_save_question`, `qz_delete_question`, `qz_approve_question`(승인 조건 4개), `qz_setter_view`. `question-save`가 바뀐 자료를 먼저 저장함(설계 6.5절). `question-correct`는 글 칸(설계 6.6절) | R-08, R-09, R-10, R-15, R-40, R-42~R-47, R-51, R-54, R-60 | backend-developer, frontend-developer | 표지만 눌러 문항 5개를 저장하고 승인함. 사례 E01의 입력(T-83~T-85)과 공백만 든 판단 기준·출처(T-129)가 거절되고, 줄바꿈과 전각 공백이 섞인 바른 근거는 승인됨. 남의 대회 문항을 고치는 직접 요청은 「막힘」(T-61). 시작 전 승인 문항의 삭제는 성공함(트리거와 함께 확인). 권한 회수 뒤 T-62의 그 함수 행이 설계 4.4절과 같음 |
+| P-07 | 대회 화면(응시자)과 응시 화면: `start-attempt`와 이어 풀기 단추, 모든 문항을 한 화면에, 고를 때마다 저장, 남은 시간, `submit-answers`, `result`, 제출 뒤 `my-answers-link`와 `leaderboard-link`. 함수 `qz_contest_status`, `qz_start_attempt`(순서 섞기), `qz_get_attempt`, `qz_save_response`, `qz_submit_attempt` | R-06, R-13, R-14, R-16, R-18~R-24, R-55, R-56 | backend-developer, frontend-developer | 표지만 눌러 응시하고 제출하면 `result`가 「제출」로 시작함. 새로 고치면 같은 응시가 이어짐. 4분 55초 제출은 「제출」, 정답을 고른 뒤 5분 5초 제출은 「지각」이고 0점(T-31, T-32). 다른 대회의 문항과 위치 0, `null`, `-1`의 저장은 「막힘」(T-124). 두 번째 `qz_start_attempt` 직접 요청은 「막힘」. 권한 회수 뒤 T-62의 그 함수 행이 설계 4.4절과 같음 |
+| P-08 | `/contests/[id]/my`(내 답안)와 `/contests/[id]/leaderboard`(순위표). 함수 `qz_my_answers`, `qz_leaderboard`. 외부인도 대회 화면에서 `leaderboard-link`로 감 | R-02, R-22, R-23, R-28~R-35, R-50, R-57 | backend-developer, frontend-developer | 정답 공개 전 `my-answer-row`에 정답 글이 없고 공개 뒤 `correct-choice`가 보임. 순위가 1, 1, 3으로 보임. 로그아웃 상태에서 순위표가 보임. 지각 응시는 순위표에 없음. 권한 회수 뒤 T-62의 그 함수 행이 설계 4.4절과 같음 |
+| P-09 | `/api/contests/[id]/ai-draft` 경로 처리기(`Origin` 확인, `qz_ai_precheck`, OpenRouter 호출, `qz_save_question(origin='ai')`), `ai-draft` 단추와 실패 안내(설계 6.3절). 모델과 대체 순서는 이 태스크에서 정하고 설계 6.3절에 `/doc-change`로 적음. OpenRouter 키의 환경 변수 이름에 `NEXT_PUBLIC_`을 붙이지 않음 | R-39, R-41, R-47, R-64 | ai-integration-specialist | 배포 앱에서 `ai-draft`를 누르면 초안이 생김. 로컬에서 키를 틀린 값으로 두면 `result`가 「실패:」로 시작하고 손으로 넣는 칸을 안내함(T-49). 10초 안의 두 번째 호출, 다른 출제자와 응시자의 호출, 시작 뒤 대회의 호출은 「막힘」(T-48, T-125). 권한 회수 뒤 T-62의 그 함수 행이 설계 4.4절과 같음 |
+| P-10 | 첫 배포의 확인: Vercel 환경 변수, Supabase의 이동 주소 설정 확인(5장의 신 교수 할 일), 화면마다 공고 2.6.11항의 표지 점검 코드, 채점용 계정으로 기본 기능 ①~⑧ 실행, 그리고 보안 점검 4개(함수 실행 권한, 트리거, 캐시, 번들의 키) | R-38, R-48, R-61, R-64, R-75 | qa-engineer, security-reviewer | `docs/TEST-PLAN.md`의 기본 기능 시험(T-01~T-10)이 배포 앱에서 모두 통과함. 표지 점검의 ② 줄이 모든 화면에서 0개임. T-62, T-63(권한), T-15, T-26, T-71(트리거), T-65, T-117(캐시), T-119(키)가 통과함 |
 
-### 4.2 묶음 B: 규칙의 두 번째 벽과 허점 차단(12/4~12/6)
+### 4.2 묶음 B: 이탈 횟수와 허점 시험(12/4~12/6)
 
-- 결론: 묶음 A의 함수에 더해 트리거, 이탈 횟수, 권한 점검, 서버 경로의 보호를 넣고 허점 시험을 모두 실행함
+- 결론: 이탈 횟수를 넣고, 권한과 캐시를 최종 대조한 뒤 허점 시험을 모두 실행함. 트리거와 권한 회수는 묶음 A에서 이미 함
 
 | 번호 | 하는 일 | 요구사항 | 맡을 에이전트 | 완료 확인 |
 |---|---|---|---|---|
-| P-11 | 트리거 6개(설계 4.3절): `qz_profiles_lock_role`, `qz_attempts_lock_result`, `qz_contests_lock_after_start`, `qz_responses_lock_after_submit`, `qz_questions_lock_after_start`, `qz_answer_keys_lock_after_start` | R-05, R-15, R-17, R-24, R-36 | backend-developer | SQL 편집기에서 시작 뒤 문항과 정답, 제출 뒤 답안과 점수, 역할을 바꾸는 `update`가 모두 거절됨 |
-| P-12 | 이탈 횟수: 응시 화면의 이벤트 처리(설계 6.4절), `/api/attempts/[id]/leave`(`Origin` 확인), `qz_record_leave`, 응시 화면의 안내, 출제자 응시 목록의 `leave-count` | R-25, R-26, R-27 | frontend-developer, backend-developer | 탭을 바꾸면 1번만 셈. 같은 요청을 동시에 10개 보내도 1만 늘어남. 출제자 화면의 `leave-count`가 같은 값임 |
-| P-13 | 허점 막기: 함수 실행 권한 점검 쿼리(보안 검토 S-2)로 설계 4.4절과 대조, 오류 메시지 변환(설계 6.1절), 사용자별 화면의 `force-dynamic`과 `Cache-Control` 확인, 금지 동작 단추의 숨김과 「막힘」 표시 | R-37, R-38, R-64 | security-reviewer, backend-developer | 점검 쿼리의 결과가 설계 4.4절 표와 같음. 배포 앱의 사용자별 화면 응답이 `private, no-store`임. 브라우저 번들에서 키 이름과 값 모양의 문자열이 나오지 않음 |
+| P-12 | 이탈 횟수: 응시 화면의 이벤트 처리(설계 6.4절), `/api/attempts/[id]/leave`(`Origin` 확인), `qz_record_leave`, 응시 화면의 안내, 출제자 응시 목록의 `leave-count` | R-25, R-26, R-27 | frontend-developer, backend-developer | 탭을 바꾸면 1번만 셈. 같은 요청을 동시에 20개 보내도 1만 늘어남(T-70). `Origin`이 다르거나 없으면 403(T-76). 출제자 화면의 `leave-count`가 같은 값임. 권한 회수 뒤 T-62의 그 함수 행이 설계 4.4절과 같음 |
+| P-13 | 허점 막기의 마무리: 함수 실행 권한과 표 권한의 최종 대조(T-62, T-127), 금지 동작 단추의 숨김과 「막힘」 표시, 모든 화면의 캐시 머리글과 RSC 응답 확인 | R-37, R-38, R-64 | security-reviewer, backend-developer | 점검 쿼리의 결과가 설계 4.3절, 4.4절 표와 같음. 사용자별 화면의 HTML과 RSC 응답이 모두 `private, no-store`임(T-65, T-117). 브라우저 번들에서 키 값 모양의 문자열이 나오지 않음(T-119) |
 | P-14 | 허점 시험 실행과 고침: `docs/TEST-PLAN.md`의 규칙 시험, 보안 검토 재현(S-1~S-17), 정답 분리 점검 1~4, 사례 재실행(E01, E02, S03)을 배포 앱에서 실행함. 실패하면 `/pre-fix-commit`으로 커밋하고 멈춤 | R-38 | qa-engineer, security-reviewer | 시험 출력이 파일로 남고, 모든 시험이 기대 결과와 같음. 고친 것은 고치기 전 커밋과 고친 커밋이 짝으로 있음 |
 
 ### 4.3 묶음 C: 화면 품질과 제출 문서(12/7~12/10)
@@ -77,7 +82,7 @@
 | 번호 | 하는 일 | 요구사항 | 맡을 에이전트 | 완료 확인 |
 |---|---|---|---|---|
 | P-15 | 화면 설계 적용: 색, 글꼴, 간격, 모서리, 공통 요소, 화면마다의 배치(설계 8.3절~8.6절). 강조색은 신 교수가 첫 배포 화면으로 판정함(설계 8.3절) | R-76, R-77, R-78 | frontend-developer | `docs/TEST-PLAN.md`의 화면 품질 시험 9개가 통과함. 표지 점검을 다시 실행해 ② 줄이 0개임 |
-| P-16 | `README.md`(앱 주소, 역할마다 쓰는 법, 접근 제한 방식, 바꾼 테이블과 열, 문서 경로)와 `db/schema.sql`(테이블, 제약, 정책, 함수, 트리거, 권한, `qz_private` 포함) | R-65, R-67, R-70, R-74 | backend-developer | `db/schema.sql`에 함수 16개, 트리거 6개, `qz_private.qz_answer_keys`가 있음(`grep -c`로 셈). `README.md`가 공고 4.2절 2번의 항목을 모두 담음 |
+| P-16 | `README.md`(앱 주소, 역할마다 쓰는 법, 접근 제한 방식, 바꾼 테이블과 열, 문서 경로)와 `db/schema.sql`(테이블, 제약, 정책, 함수, 트리거, 권한, `qz_private` 포함) | R-65, R-67, R-70, R-74 | backend-developer | `db/schema.sql`에 함수 25개(`public` 16개, `qz_private`의 도우미 3개와 트리거 함수 6개), 트리거 6개, `qz_private.qz_answer_keys`가 있음(`grep -ci -E 'create (or replace )?function'`으로 셈, T-59). `README.md`가 공고 4.2절 2번의 항목을 모두 담음 |
 
 ## 5. 신 교수가 직접 할 일
 
@@ -94,13 +99,15 @@
 
 ## 6. 이 단계에서 정한 것
 
-- 결론: 설계가 정하지 않은 구현의 세부 3개를 이 계획에서 정했고, 설계와 다른 결정은 없음
+- 결론: 설계가 정하지 않은 구현의 세부 4개를 이 계획에서 정했고, 설계와 다른 결정은 없음
 - 마이그레이션 SQL은 `db/migrations/`에 번호를 붙인 파일로 두고, 마감 판의 정의는 그것을 내보낸 `db/schema.sql`로 둠(공고 2.7.2항)
-- DB 함수에는 처음부터 설계 4.4절의 검사를 모두 넣음(4.1절 결론)
+- DB 함수에는 처음부터 설계 4.4절의 검사와 실행 권한 회수를 넣고, 트리거는 함수보다 먼저 만듦(4.1절 결론)
+- 제한 시간의 경계 시험은 4분 55초와 5분 5초로, 이탈 기록의 동시 요청은 20개로 함. 두 문서가 같은 값을 씀
 - Next.js의 판, Cache Components 사용 여부, `getClaims()`의 사용법, OpenRouter 모델은 P-01과 P-09에서 context7 문서로 확인하고, 설계와 다르면 `/doc-change`로 설계를 먼저 고침(설계 6.1절, 6.3절)
 
 ## 7. 변경 기록
 
 | 날짜 | 발견한 단계 | 고친 곳 | 이유 | 영향받는 산출물 | 커밋 |
 |---|---|---|---|---|---|
-| 2026-11-29 | 4단계 | 처음 만듦 | 4단계 구현 계획 | 없음 | 이 커밋(다음 커밋에서 채움) |
+| 2026-11-29 | 4단계 | 처음 만듦 | 4단계 구현 계획 | 없음 | 505eefe |
+| 2026-11-29 | 4단계(security-reviewer의 검토, `docs/PLAN_보안검토_초안.md`) | 2장 전역 제약 4개 행, 3장 첫 행, 4.1절 결론, P-02, P-03, P-05~P-13, P-16(P-11을 P-02 뒤로 옮김), 6장 | 첫 배포가 권한 회수, 트리거, 캐시, 키 점검 없이 나가는 순서였음(지적 1~8). 경계 값과 함수 수가 시험 계획과 달랐음(지적 20, 22) | `docs/TEST-PLAN.md`(같은 커밋에서 고침) | 다음 커밋에서 채움 |

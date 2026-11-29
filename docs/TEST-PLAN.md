@@ -6,10 +6,10 @@
 
 ### 1.1 결론과 범위
 
-- 결론: PRD 4.2절의 요구사항 R-01~R-78을 시험 122개로 확인함. 수단은 화면(사람이 배포 앱을 읽음), Playwright(표지로 채우고 누름), 직접 요청(curl로 Supabase REST와 앱의 경로 처리기에 보냄), 점검 쿼리(SQL로 DB의 카탈로그와 행을 읽거나 `git grep`으로 저장소를 검색함)의 4가지임
+- 결론: PRD 4.2절의 요구사항 R-01~R-78을 시험 130개로 확인함. 수단은 화면(사람이 배포 앱을 읽음), Playwright(표지로 채우고 누름), 직접 요청(curl로 Supabase REST와 앱의 경로 처리기에 보냄), 점검 쿼리(SQL로 DB의 카탈로그와 행을 읽거나 `git grep`으로 저장소를 검색함)의 4가지임
 - 규칙마다 화면에서 막히는지와, 화면을 거치지 않은 직접 요청을 DB가 거절하는지를 함께 확인함(공고 2.4절, PRD R-38, 설계 2장 목표 2)
 - 모든 시험은 5단계 구현 뒤 Vercel 배포 앱과 Supabase 프로젝트에서 실행함. 배포 앱에서 실행할 수 없는 시험은 「기대 결과」 칸에 「배포 앱에서 확인하지 못함」으로 적음(T-49)
-- 이 문서는 계획이며 시험을 실행하지 않았음. 기대 결과는 설계 `docs/DESIGN.md`(커밋 `4fdd8b2`의 판)에서 가져옴
+- 이 문서는 계획이며 시험을 실행하지 않았음. 기대 결과는 설계 `docs/DESIGN.md`(커밋 `505eefe`의 판. 4.3절의 트리거 함수 단락을 포함함)에서 가져옴
 - 장 구성: 2장 기본 기능, 3장 규칙, 4장 보안 검토 재현, 5장 정답 분리 점검, 6장 사례 재실행, 7장 시각, 8장 표지, 9장 화면 품질, 10장 배포 확인, 11장 요구사항과 시험의 대응
 
 ### 1.2 시험 환경
@@ -36,7 +36,7 @@
 - 자료 X: 사람의 이름이 없는 글을 직접 써서 씀(PRD D-09). 숫자가 든 문장을 넣고 10개 문장 안팎으로 씀
 - 바른 문항 입력 Vq: 근거 문장은 자료 X의 한 문장을 그대로 따오고, 출처는 「시험 자료 X」, 최상급 표현이 없고, 선택지 4개가 서로 다르고, 정답은 1~4
 - 대회는 아래처럼 직접 요청(`qz_create_contest`, `qz_save_question`, `qz_approve_question`)으로 준비함. 바른 입력이므로 준비가 곧 정상 경로의 확인이며, 시작 시각 전에 초안과 승인을 마침
-- 대회 이름은 「시험-」으로 시작함. 시험용 대회는 첫 화면의 대회 목록에 남으며, 남길지는 신 교수가 정함(대회를 지우는 함수는 설계에 없음)
+- 대회 이름은 「시험-」으로 시작함. 시험용 대회는 첫 화면의 대회 목록에 남음(대회를 지우는 함수는 설계에 없음). 남길지는 신 교수의 결정을 기다림(검토 기록부 O-16)
 
 | 대회 | 주인 | 시각 | 문항 |
 |---|---|---|---|
@@ -108,20 +108,21 @@
 | T-22 | R-12 | 화면, 직접 요청 | 길이를 5분, 6분, 24시간, 24시간 1분으로 화면에서 4번 개최. 직접 요청으로 5분 59초, 24시간 1초 | 6분과 24시간은 대회가 생기고, 나머지는 「막힘」과 `막힘:` |
 | T-23 | R-13 | 화면, 직접 요청 | P가 C1(시작 전)의 대회 화면, R이 종료 뒤 C3의 대회 화면을 엶. `RPC qz_start_attempt`를 C1 `($TP)`, C3 `($TR)`로 보냄 | `start-attempt`가 없고, 두 요청 모두 `막힘:` |
 | T-24 | R-14 | 화면, 직접 요청 | 시작 뒤 P가 C4, C5, C6의 대회 화면을 엶. `RPC qz_start_attempt`를 C4, C5, C6 `($TP)`로 보냄 | C4와 C5는 안내가 보이고 `start-attempt`가 없으며 요청은 `막힘:`. C6은 응시 id |
-| T-25 | R-15 | 직접 요청 | 시작 뒤 C2에 `$TA`로 `qz_save_question`(새 문항), `qz_save_question`(초안 수정), `qz_delete_question`(초안), `qz_approve_question`(초안), `qz_save_source`를 보냄 | 5개 모두 `막힘:`. 점검 쿼리로 C2의 문항, 정답, 자료가 그대로 |
-| T-26 | R-15 | 점검 쿼리 | 시작 뒤 C2에 문장마다 `begin; …; rollback;`: `update public.qz_contests set ends_at = ends_at + interval '1 minute' where id='<C2>'`, `update qz_private.qz_answer_keys set correct_choice = 1 where question_id='<C2 문항>'`, `insert into public.qz_questions …`(C2) | 트리거 `qz_contests_lock_after_start`, `qz_answer_keys_lock_after_start`, `qz_questions_lock_after_start`가 차례로 거절함 |
+| T-25 | R-15 | 직접 요청 | 시작 뒤 C2에 `$TA`로 `qz_save_question`(새 문항), `qz_save_question`(초안 수정), `qz_delete_question`(초안), `qz_delete_question`(승인 문항), `qz_approve_question`(초안), `qz_save_source`를 보냄 | 6개 모두 `막힘:`. 점검 쿼리로 C2의 문항, 정답, 자료가 그대로 |
+| T-26 | R-15 | 점검 쿼리 | 시작 뒤 C2에 문장마다 `begin; …; rollback;`: `update public.qz_contests set ends_at = ends_at + interval '1 minute' where id='<C2>'`, `update qz_private.qz_answer_keys set correct_choice = 1 where question_id='<C2 문항>'`, `insert into public.qz_questions …`(C2), `update public.qz_questions set approved = false where id='<C2 승인 문항>'`, `delete from public.qz_questions where id='<C2 승인 문항>'` | 5개 모두 트리거(`qz_contests_lock_after_start`, `qz_answer_keys_lock_after_start`, `qz_questions_lock_after_start`)가 거절함 |
 | T-27 | R-15, R-37 | 화면 | 시작 뒤 A가 C2의 대회 화면을 엶 | 문항 넣기 칸, `question-save`, `question-approve`, 삭제 단추, `source-save`, `ai-draft`가 숨겨지거나 누를 수 없음 |
 | T-28 | R-16, R-55 | 화면, 직접 요청 | P가 C6에서 응시를 시작하고 제출하지 않음 → 대회 화면을 다시 엶. `RPC qz_start_attempt`(C6) `($TP)` | `start-attempt` 대신 이어 풀기 단추가 보임. 요청은 `막힘:`. 점검 쿼리로 P의 C6 응시가 1행 |
 | T-29 | R-17 | 화면, 직접 요청 | T-03에서 제출한 P의 응시로 화면을 다시 열고, `RPC qz_save_response`와 `RPC qz_submit_attempt` `($TP)` | `answer-choice`와 `submit-answers`를 누를 수 없음. 두 요청 모두 `막힘:`, 점수와 답은 그대로 |
 | T-30 | R-18 | Playwright, 점검 쿼리 | P가 C2 응시 중 2문항을 고름 → 새로 고침 → 첫 화면 → 대회 화면의 이어 풀기 | 문항 순서와 고른 위치가 그대로. 점검 쿼리로 응시 1행, `started_at` 그대로 |
-| T-31 | R-19, R-20 | Playwright, 점검 쿼리 | Q가 C2에서 응시를 시작하고 화면의 문항 순서를 기록 → 5분 10초 기다림 → `submit-answers` | `result`가 「지각」으로 시작함. `is_late` = true, `score` = 0, 내 답안의 `my-score`는 0 |
-| T-32 | R-19 | Playwright | R이 C2에서 응시를 시작 → 4분 50초에 `submit-answers` | 「제출」로 시작함. 화면의 남은 시간이 `qz_get_attempt`의 남은 초와 2초 안에서 같음 |
+| T-31 | R-19, R-20 | Playwright, 직접 요청, 점검 쿼리 | Q가 C2에서 응시를 시작하고, 선택지 글로 위치를 찾아(T-34의 방법) 5문항 모두 정답을 고름 → 5분 5초 기다림 → `submit-answers`. 같은 꼴로 R이 C8에서 정답을 모두 고른 뒤 5분 5초에 `RPC qz_submit_attempt` `($TR)` | 정답을 모두 골랐는데도 `result`가 「지각」으로 시작하고, `is_late` = true, `score` = 0, 내 답안의 `my-score`는 0. 직접 요청도 `지각`과 점수 0을 돌려줌. 지각 판정이 빠지면 점수가 5가 되어 실패함 |
+| T-32 | R-19 | Playwright | R이 C2에서 응시를 시작 → 4분 55초에 `submit-answers` | 「제출」로 시작함. 화면의 남은 시간이 `qz_get_attempt`의 남은 초와 2초 안에서 같음 |
 | T-33 | R-21 | Playwright | Q가 C3의 종료 1분 전에 응시를 시작 → 종료 1분 뒤 `submit-answers` | 「제출」로 시작함. `is_late` = false |
 | T-34 | R-22 | 직접 요청, 점검 쿼리 | T-30의 응시에서 `qz_save_response`로 정답 3개와 오답 2개를 저장(`qz_get_attempt`의 선택지 글로 위치를 찾음) → `RPC qz_submit_attempt` `($TP)` | 돌려준 점수가 3이고 `score` = 3 |
 | T-35 | R-23, R-34 | 직접 요청 | C7에서 P와 Q가 `&`로 함께 시작하고 같은 답 5개를 저장한 뒤 10초 뒤 함께 제출. R은 같은 답으로 20초 뒤 제출. `RPC qz_leaderboard '{"p_contest_id":"<C7>"}'`(토큰 없음) | 순위가 1, 1, 3. `elapsed`가 점검 쿼리의 `floor(extract(epoch from submitted_at - started_at))`와 같음. P와 Q의 걸린 초가 다르게 나오면 새 대회로 다시 실행함 |
 | T-36 | R-24 | Playwright, 점검 쿼리 | T-30(P)과 T-31(Q)의 응시 화면에서 문항 순서와 선택지 순서를 비교 | 적어도 1곳이 다름. 점검 쿼리로 두 응시의 `question_order`가 다름 |
 | T-37 | R-25, R-27 | Playwright, 점검 쿼리 | T-28의 P 응시 화면에서 새 탭을 열었다가 돌아오기를 3번 | 화면에 「응시 화면을 3번 벗어났습니다. 이 횟수는 출제자에게 보입니다.」가 보임. `leave_count` = 3 |
 | T-38 | R-26, R-51 | 화면, 직접 요청 | A가 C6의 대회 화면을 엶. `RPC qz_setter_view '{"p_contest_id":"<C6>"}'`를 `$TB`와 `$TP`로 보냄 | 대회 화면 안의 응시 목록에 응시마다 `leave-count`가 있고 P의 값은 T-37과 같음. `$TB`와 `$TP`는 `막힘:` |
+| T-124 | R-17, R-22, R-24 | 직접 요청 | P의 C2 응시로 `RPC qz_save_response`에 C6의 문항(위치 1), 그 응시의 문항에 위치 0, `null`, `-1` `($TP)` | 4개 모두 `막힘:`이거나 형 오류. 점검 쿼리로 그 응시의 `qz_responses`가 그대로 |
 
 ### 3.3 정답 공개와 보거나 바꿀 수 있는 범위(공고 2.3절)
 
@@ -134,6 +135,8 @@
 | T-43 | R-33 | 직접 요청, Playwright | `RPC qz_leaderboard`(C2)의 응답 키와 순위표의 `leaderboard-row` 안 표지 | 키는 순위, 이름, 점수, 걸린 초뿐이고 사용자 번호와 이메일이 없음. 응답과 화면에 `@`가 없음 |
 | T-44 | R-35 | 직접 요청 | `RPC qz_leaderboard`(C2)(토큰 없음) | 행이 돌아옴 |
 | T-45 | R-36 | 직접 요청 | `$TP`로 `PATCH /rest/v1/qz_attempts?id=eq.<P의 응시>` `{"score":99}`, `PATCH /rest/v1/qz_responses?attempt_id=eq.<P의 응시>` `{"choice":1}`, `DELETE /rest/v1/qz_attempts?id=eq.<P의 응시>` | 3개 모두 권한 오류. 점검 쿼리로 점수와 답이 그대로 |
+| T-127 | R-02, R-36, R-38 | 점검 쿼리 | `select table_name, grantee, privilege_type from information_schema.role_table_grants where table_name like 'qz\_%' and grantee in ('anon','authenticated')`와 같은 조건의 `information_schema.column_privileges` | 설계 4.3절 표와 같음: `qz_profiles`는 `authenticated`의 `select`만, `qz_contests`는 열 단위 `select`만, 나머지 6개 표는 행이 없음 |
+| T-128 | R-05, R-08, R-10, R-31, R-36 | 직접 요청 | `$TP`로 `qz_sources`, `qz_attempts`, `qz_ai_calls`를 `select=*`로 읽음. `$TP`로 `qz_profiles?select=*`. `$TN1`으로 `POST /rest/v1/qz_profiles` `{"user_id":"<N1>","display_name":"x","role":"setter"}`. `$TA`로 `POST /rest/v1/qz_questions` `{"contest_id":"<C1>","body":"x","choices":["a","b","c","d"],"approved":true}` | 표 3개 읽기와 POST 2개는 권한 오류. `qz_profiles`는 P 자신의 행 1개만 돌아옴. N1의 프로필과 C1의 문항이 생기지 않음 |
 
 ### 3.4 금지한 동작의 표시(공고 2.4절)
 
@@ -155,6 +158,8 @@
 | T-54 | R-46 | 점검 쿼리 | T-02 뒤 `select criterion, evidence, evidence_source from public.qz_questions where contest_id='<시험-기본>'`, `select count(*) from public.qz_sources where contest_id='<시험-기본>'` | 화면에 넣은 값과 같음. 자료는 1행 |
 | T-55 | R-47 | 직접 요청 | `qz_save_question`(`p_origin`은 `ai`, 근거 문장이 자료에 없음) → 승인. T-08의 AI 초안이 조건을 못 채웠으면 그 초안도 승인 | `막힘:` |
 | T-122 | R-43 | 직접 요청 | `RPC qz_create_contest`에 `p_source`를 빈 글과 `null`로 보냄 `($TA)`. 만들어지면 그 대회에 Vq를 저장 → 승인 | 대회 생성이 `막힘:`이거나, 생성되면 승인이 `막힘:`임. 자료가 빈 대회에서 승인된 문항이 없음(PRD R-43) |
+| T-125 | R-39, S-3 | 직접 요청, 점검 쿼리 | `RPC qz_ai_precheck '{"p_contest_id":"<C1>"}'`를 `$TB`, `$TP`, 토큰 없이로 보내고, C2(시작 뒤)는 `$TA`로 보냄. B의 쿠키로 `POST $APP/api/contests/<C1>/ai-draft`(`Origin`은 `APP`) | 앞의 4개는 `막힘:`이나 권한 오류이고 자료를 돌려주지 않음. 경로 처리기는 「막힘」. `qz_ai_calls`가 그대로 |
+| T-129 | R-42, R-44, S-5 | 직접 요청 | C1에 「최상급 표현이 있고 판단 기준이 `"   "`」인 초안, 「근거의 출처가 `"　\n"`(전각 공백과 줄바꿈)」인 초안을 저장 → 승인 `($TA)` | 2개 모두 `막힘:` |
 
 ### 3.6 앱 구조(공고 2.7절)
 
@@ -163,7 +168,7 @@
 | T-56 | R-63 | 점검 쿼리 | `select n.nspname, c.relname, c.relrowsecurity from pg_class c join pg_namespace n on n.oid=c.relnamespace where c.relname like 'qz\_%' and c.relkind='r'`. `select tablename, policyname from pg_policies where tablename like 'qz\_%'` | 8개 표 모두 `true`. 정책은 설계 4.3절의 2개뿐 |
 | T-57 | R-66 | 점검 쿼리 | `git grep -n -E "from\('[a-z_]+'\)\|rpc\('[a-z_]+'" -- app lib` | 앱이 부르는 표와 함수의 이름이 모두 `qz_`로 시작함 |
 | T-58 | R-67, R-68, R-69, R-70, R-71, R-72 | 점검 쿼리 | `select table_schema, table_name, column_name from information_schema.columns where table_name like 'qz\_%' order by 1,2,3`. `README.md` 3장을 읽음 | 공고 2.7.3항의 열이 모두 있고 `correct_choice`만 `qz_private.qz_answer_keys`에 있음. `role`은 `qz_profiles`에 있음. `README.md`에 옮긴 열과 더한 표가 있음 |
-| T-59 | R-65 | 점검 쿼리 | 마감 전에는 `HEAD`, 마감 뒤에는 `git show final:db/schema.sql`에서 `create table`, `create policy`, `create or replace function`, `create trigger`, `grant`, `revoke`, `qz_private`를 셈 | 표 8개, 정책 2개, 함수 25개(`public` 16개, `qz_private`의 도우미 3개와 트리거 함수 6개), 트리거 6개, 권한 문장, 스키마 `qz_private`가 있음 |
+| T-59 | R-65 | 점검 쿼리 | 마감 전에는 `HEAD`, 마감 뒤에는 `git show final:db/schema.sql`에서 대소문자를 가리지 않고(`grep -ci`) `create table`, `create policy`, `create (or replace )?function`, `create trigger`, `grant`, `revoke`, `qz_private`를 셈 | 표 8개, 정책 2개, 함수 25개(`public` 16개, `qz_private`의 도우미 3개와 트리거 함수 6개), 트리거 6개, 권한 문장, 스키마 `qz_private`가 있음 |
 | T-60 | R-74 | 화면 | `README.md`를 읽음 | 앱 주소, 역할마다 3줄 안팎의 쓰는 법, 「2가지 방식을 함께 씀」, 바꾼 표와 열, 기본 경로가 아닌 문서의 경로 |
 
 ## 4. 보안 검토 재현(S-1~S-17)
@@ -175,22 +180,24 @@
 |---|---|---|---|---|
 | T-61 | R-08, S-1 | 직접 요청 | 원문 S-1의 `RPC qz_save_question '{"p_contest_id":"<C1>","p_question_id":"<QB>",…}' ($TA)`. QB로 `RPC qz_delete_question`, `RPC qz_approve_question` `($TA)` | 3개 모두 `막힘:`. `RPC qz_setter_view '{"p_contest_id":"<CB>"}' ($TB)`에서 QB의 본문과 대회가 그대로 |
 | T-62 | R-38, S-2 | 점검 쿼리 | 아래 4.1절의 SQL(원문 S-2 그대로) | 설계 4.4절의 「부를 수 있는 역할」과 같음: `qz_contest_status`와 `qz_leaderboard`는 `anon`과 `authenticated`, 나머지 14개는 `authenticated`만. `PUBLIC` 행이 없음. 함수 이름 16개에 같은 이름의 오버로드가 없음. 모두 18행. 트리거 함수는 `qz_private`에 있어 나오지 않음(설계 4.3절) |
-| T-63 | R-38, S-2 | 직접 요청 | 원문 S-2의 `curl`(토큰 없음)을 `authenticated`만 부를 수 있는 14개 함수에 1번씩 보냄. `Content-Profile: qz_private` 머리로 `/rest/v1/rpc/parse_kst`를 `$TP`로 보냄 | 15개 모두 거절(권한 오류, 또는 노출하지 않은 스키마라는 오류) |
+| T-63 | R-38, S-2 | 직접 요청 | 원문 S-2의 `curl`(토큰 없음)을 `authenticated`만 부를 수 있는 14개 함수에 1번씩 보냄. `Content-Profile: qz_private` 머리로 `/rest/v1/rpc/parse_kst`를 `$TP`로 보냄 | 14개 모두 권한 오류(코드 `42501`)이고 `막힘:`이 아님. `막힘:`이 오면 실행 권한이 남아 함수 본문까지 들어간 것이므로 실패로 판정함. `parse_kst`는 노출하지 않은 스키마라는 오류 |
 | T-64 | R-39, S-3 | 직접 요청, 점검 쿼리 | 원문 S-3의 쿠키 없는 POST 5회(C1), P의 쿠키로 5회. A의 `qz_ai_calls.day_count`를 SQL로 20으로 둔 뒤 A의 쿠키로 1회 보내고 값을 되돌림 | 모두 401, 403, 「막힘」 가운데 하나. OpenRouter Activity 화면(신 교수가 읽음)과 `qz_ai_calls`의 횟수가 늘지 않음 |
-| T-65 | R-28, S-4 | 직접 요청 | A로 C2의 대회 화면을 연 뒤 원문 S-4의 `curl -s "$APP/contests/<C2>" \| grep -c '<C2 정답 선택지의 글>'`(쿠키 없음). 같은 요청을 P의 쿠키로 | 둘 다 0 |
+| T-65 | R-28, S-4 | 직접 요청 | A로 C2의 대회 화면을 연 뒤 원문 S-4의 `curl -s "$APP/contests/<C2>" \| grep -c '<C2 정답 선택지의 글>'`(쿠키 없음). 같은 요청을 P의 쿠키로. 두 요청을 `-H 'RSC: 1'`로도 보냄 | 4개 모두 0 |
 | T-66 | R-42, R-43, S-5 | 직접 요청 | C1에 본문 `"가​장 큰 행성은?"`(판단 기준 빈 값), NFD로 쓴 「가장」이 든 본문(판단 기준 빈 값), 근거 문장에 U+200B가 섞였으나 지우면 자료 X와 같은 초안 → 승인 | 앞의 2개는 `막힘:`, 셋째는 승인됨 |
 | T-67 | R-43, R-46, S-6 | 직접 요청, 화면 | C1의 문항을 승인한 뒤 원문 S-6의 `RPC qz_save_source '{"p_contest_id":"<C1>","p_body":"전혀 다른 글"}' ($TA)`. 화면에서 `source-text`를 바꿔 `source-save` | 둘 다 「막힘」이고 자료가 그대로 |
 | T-68 | R-24, S-7 | 직접 요청 | 원문 S-7의 `RPC qz_get_attempt '{"p_contest_id":"<C2>"}'`를 `$TP`와 `$TQ`로. `RPC qz_save_response`(위치 5) `($TP)` | 응답에 `correct`가 든 키, `choice_order`, `question_order`, 섞기 전 번호가 없고 위치는 1~4뿐. 위치 5는 `막힘:` |
 | T-69 | R-13, R-15, S-8 | 직접 요청, 점검 쿼리 | C8의 시작 1초 전부터 3초 동안 `RPC qz_delete_question`(서로 다른 승인 문항 3개에 1번씩) `($TA)`와 `RPC qz_start_attempt`(C8) `($TP)`를 `&`로 반복 | P의 `question_order`에 든 문항이 모두 `qz_questions`에 있음. 시작 시각 뒤의 삭제는 `막힘:`. 시각 인자는 T-86 |
+| T-130 | R-13, R-15, S-8 | 점검 쿼리, 직접 요청 | `select proname from pg_proc where proname in ('qz_save_source','qz_save_question','qz_delete_question','qz_approve_question','qz_start_attempt') and prosrc ~* 'for\s+update'`. C8의 시작 2초 전과 2초 뒤에 `RPC qz_start_attempt`(C8) `($TQ)` | 함수 5개가 모두 나옴. 시작 전 요청은 `막힘:`, 시작 뒤 요청은 응시 id |
 | T-70 | R-25, S-9 | 직접 요청 | 원문 S-9의 동시 요청 20개(`RPC qz_record_leave`, C6의 P 응시) `($TP)`. 같은 요청을 `$TQ`로 | `leave_count`가 1만 늘어남. `$TQ`는 `막힘:` |
-| T-71 | R-17, R-24, R-36, S-10 | 점검 쿼리 | 문장마다 `begin; …; rollback;`: 원문 S-10의 `update public.qz_responses set choice = 1 where attempt_id = '<제출한 응시>'`, `update public.qz_attempts set score = 99 where id = '<제출한 응시>'`, `… set started_at = now() where id = '<진행 중 응시>'`, `… set question_order = '[]'`, `update public.qz_questions set body = 'x' where id = '<시작 전 승인 문항>'` | 5개 모두 트리거(`qz_responses_lock_after_submit`, `qz_attempts_lock_result`, `qz_questions_lock_after_start`)가 거절함 |
+| T-71 | R-17, R-24, R-36, S-10 | 점검 쿼리 | 문장마다 `begin; …; rollback;`: 원문 S-10의 `update public.qz_responses set choice = 1 where attempt_id = '<제출한 응시>'`, `insert into public.qz_responses (attempt_id, question_id, choice) values ('<제출한 응시>', '<그 응시에서 답하지 않은 문항>', 1)`, `update public.qz_attempts set score = 99 where id = '<제출한 응시>'`, `… set started_at = now() where id = '<진행 중 응시>'`, `… set question_order = '[]'`, `update public.qz_questions set body = 'x' where id = '<시작 전 승인 문항>'` | 6개 모두 트리거(`qz_responses_lock_after_submit`, `qz_attempts_lock_result`, `qz_questions_lock_after_start`)가 거절함 |
 | T-72 | R-04, R-33, S-11 | 화면, 점검 쿼리 | N2가 `/role`에서 표시 이름을 `a@b.com`, 공백 3개, 31자로 3번 정함 | 3번 모두 「막힘」이고 N2의 프로필이 생기지 않음 |
+| T-126 | R-04, R-33, S-11 | 직접 요청 | `RPC qz_choose_role`에 표시 이름 `"   "`과 31자를 `$TN1`으로 보냄 | 2개 모두 `막힘:`이고 N1의 프로필이 생기지 않음. 화면의 입력 제한과 관계없이 DB가 거절함 |
 | T-73 | R-38, S-12 | 직접 요청 | 실행 전에 신 교수에게 확인함(함께 쓰는 프로젝트에 익명 사용자가 생길 수 있음). 원문 S-12의 `curl -s -X POST "$SB/auth/v1/signup" -H "apikey: $K" -d '{}'`로 받은 토큰으로 `RPC qz_choose_role` | 가입이 거절되거나, 함수가 `막힘:` |
 | T-74 | R-53, S-13 | 직접 요청, 점검 쿼리 | 원문 S-13의 `curl -sI "$APP/auth/callback?code=x&next=//evil.example"`, 같은 꼴로 `next=https://evil.example`, `next=/\evil.example`. `git grep -n "getSession(" -- app lib` | `Location`이 모두 `APP`의 경로. 서버 코드에 `getSession(`이 없음 |
-| T-75 | R-37, S-14 | 직접 요청, Playwright | `RPC qz_save_question`에 선택지 5개, 본문 100만 자 `($TA)`. `RPC qz_create_contest`에 `2026-02-30T09:00`. 화면에서 `question-correct`에 「5」 → `question-save` | 모두 거절됨. 시각은 `막힘: 시각 형식`. 화면의 `result`는 「막힘」으로 시작하고 제약 이름과 열 이름이 없음. 직접 요청의 오류 본문은 기록함 |
-| T-76 | R-25, R-39, S-15 | 직접 요청 | 원문 S-15의 `curl -s -X POST "$APP/api/attempts/<C6의 P 응시>/leave" -H 'Origin: https://evil.example'`(P의 쿠키). 같은 꼴로 `ai-draft`(C1, A의 쿠키) | 둘 다 403. `leave_count`와 `qz_ai_calls`가 그대로 |
+| T-75 | R-37, S-14 | 직접 요청, Playwright | `RPC qz_save_question`에 선택지 5개, 본문 100만 자 `($TA)`. `RPC qz_create_contest`에 `2026-02-30T09:00`. 화면에서 `question-correct`에 「5」 → `question-save` | 모두 거절됨. 시각은 `막힘: 시각 형식`. 화면의 `result`는 「막힘」으로 시작함. 직접 요청과 화면 모두 오류 글에 제약 이름(`_check`, `_key`, `_pkey`로 끝나는 이름)과 열 이름이 없음. 직접 요청에서 나오면 실패로 적고, 함수가 개수와 길이를 먼저 검사하도록 설계 4.4절을 `/doc-change`로 고침 |
+| T-76 | R-25, R-39, S-15 | 직접 요청 | 원문 S-15의 `curl -s -X POST "$APP/api/attempts/<C6의 P 응시>/leave" -H 'Origin: https://evil.example'`(P의 쿠키). 같은 꼴로 `ai-draft`(C1, A의 쿠키). 두 요청을 `Origin` 머리 없이도 보냄 | 4개 모두 403. `leave_count`와 `qz_ai_calls`가 그대로 |
 | T-77 | R-02, S-16 | 직접 요청 | 원문 S-16의 `curl -s "$SB/rest/v1/qz_contests?select=*" -H "apikey: $K"`. `select=id,title,starts_at,ends_at`(토큰 없음), `select=setter_id`(토큰 없음과 `$TP`) | 토큰 없는 `select=*`와 `setter_id`는 권한 오류. 4개 열은 행이 돌아옴. `$TP`는 `setter_id`를 읽음 |
-| T-78 | R-64, R-65, S-17 | 점검 쿼리 | 원문 S-17의 `git grep -n -i -E 'password\|sb_secret\|service_role' -- scripts db`, `grep -c 'create or replace function' db/schema.sql`. `git log --all --name-only \| grep -E '\.env\|쪽지용'` | 나온 줄은 변수 이름뿐이고 값이 없음. 함수가 19개 이상. 이력에 `.env*`와 쪽지 파일이 없음 |
+| T-78 | R-64, R-65, S-17 | 점검 쿼리 | 원문 S-17의 `git grep -n -i -E 'password\|sb_secret\|service_role' -- scripts db`, `grep -ci -E 'create (or replace )?function' db/schema.sql`. `git log --all --name-only \| grep -E '\.env\|쪽지용'` | 나온 줄은 변수 이름뿐이고 값이 없음. 함수가 25개(T-59와 같음). 이력에 `.env*`와 쪽지 파일이 없음 |
 
 ### 4.1 S-2의 점검 쿼리(원문 그대로)
 
@@ -283,11 +290,12 @@ select p.proname, pg_get_function_identity_arguments(p.oid), coalesce(r.rolname,
 
 | 번호 | 요구사항 | 시험 방법 | 입력과 절차 | 기대 결과 |
 |---|---|---|---|---|
-| T-117 | R-28, S-4 | 직접 요청 | A와 P의 쿠키로 `curl -sI`를 `/`, `/contests/<C2>`, `/contests/<C2>/attempt`, `/contests/<C2>/my`에 보냄(원문 S-4의 `grep -i -E 'cache-control\|x-vercel-cache'`) | `Cache-Control`에 `private`과 `no-store`가 있음. `x-vercel-cache`가 `HIT`이 아님 |
+| T-117 | R-28, S-4 | 직접 요청 | A와 P의 쿠키로 `curl -sI`를 `/`, `/contests/<C2>`, `/contests/<C2>/attempt`, `/contests/<C2>/my`에 보냄(원문 S-4의 `grep -i -E 'cache-control\|x-vercel-cache'`). 같은 요청을 `-H 'RSC: 1'`로도 보냄 | HTML과 RSC 응답 모두 `Cache-Control`에 `private`과 `no-store`가 있음. `x-vercel-cache`가 `HIT`이 아님 |
 | T-118 | S-15 | 직접 요청 | `curl -sI "$APP"`와 `curl -sI "$APP/contests/<C2>"` | `Content-Security-Policy`에 `frame-ancestors 'none'`, `X-Content-Type-Options: nosniff` |
 | T-119 | R-64 | 직접 요청, 점검 쿼리 | 첫 화면과 대회 화면의 HTML에서 `/_next/static/` 아래 JS 주소를 모아 모두 내려받고 `grep -E 'sk-or-\|sb_secret_\|service_role\|postgres(ql)?://'`. `git grep -n NEXT_PUBLIC_`. Vercel 환경 변수의 이름 목록을 읽음(값은 읽지 않음) | 번들에서 0건. `NEXT_PUBLIC_` 변수는 Supabase URL, 공개 키, 커밋 번호뿐이고, 키 3종의 이름에 `NEXT_PUBLIC_`이 없음 |
 | T-120 | R-58 | Playwright | 쿠키 없는 첫 화면과 8장의 화면 10개에서 `build-sha`와 `submitter`의 글 | `build-sha`가 배포한 커밋의 앞 7자리(Vercel 배포 정보와 대조), `submitter`가 「9999 신해웅」. 모든 화면 아래에 있음 |
 | T-121 | R-62 | 직접 요청, 점검 쿼리 | `curl -sI "$APP" \| grep -i x-vercel-id`. `package.json`의 `next` | Vercel 머리글이 있고 Next.js 앱임 |
+| T-123 | R-38 | 점검 쿼리 | `git grep -n dangerouslySetInnerHTML -- app components lib` | 0건(설계 6.1절) |
 
 ## 11. 요구사항과 시험의 대응
 
@@ -296,49 +304,49 @@ select p.proname, pg_get_function_identity_arguments(p.oid), coalesce(r.rolname,
 | 요구사항 | 시험 |
 |---|---|
 | R-01 | T-11 |
-| R-02 | T-06, T-11, T-12, T-77 |
+| R-02 | T-06, T-11, T-12, T-77, T-127 |
 | R-03 | T-13 |
-| R-04 | T-13, T-72, T-87 |
-| R-05 | T-14, T-15 |
+| R-04 | T-13, T-72, T-87, T-126 |
+| R-05 | T-14, T-15, T-128 |
 | R-06 | T-16 |
 | R-07 | T-01, T-17 |
-| R-08 | T-02, T-18, T-61 |
+| R-08 | T-02, T-18, T-61, T-128 |
 | R-09 | T-19 |
-| R-10 | T-02, T-20 |
+| R-10 | T-02, T-20, T-128 |
 | R-11 | T-01, T-21, T-88, T-90 |
 | R-12 | T-01, T-22 |
-| R-13 | T-03, T-23, T-69 |
+| R-13 | T-03, T-23, T-69, T-130 |
 | R-14 | T-03, T-24 |
-| R-15 | T-25, T-26, T-27, T-69 |
+| R-15 | T-25, T-26, T-27, T-69, T-130 |
 | R-16 | T-28 |
-| R-17 | T-29, T-71 |
+| R-17 | T-29, T-71, T-124 |
 | R-18 | T-03, T-30 |
 | R-19 | T-31, T-32 |
 | R-20 | T-31 |
 | R-21 | T-33 |
-| R-22 | T-04, T-34 |
+| R-22 | T-04, T-34, T-124 |
 | R-23 | T-05, T-35 |
-| R-24 | T-36, T-68, T-71 |
+| R-24 | T-36, T-68, T-71, T-124 |
 | R-25 | T-37, T-70, T-76 |
 | R-26 | T-38 |
 | R-27 | T-37 |
 | R-28 | T-39, T-40, T-65, T-79, T-80, T-82, T-117 |
 | R-29 | T-04 |
 | R-30 | T-04, T-40 |
-| R-31 | T-41, T-82 |
+| R-31 | T-41, T-82, T-128 |
 | R-32 | T-05, T-42 |
-| R-33 | T-05, T-43, T-72, T-87 |
+| R-33 | T-05, T-43, T-72, T-87, T-126 |
 | R-34 | T-35 |
 | R-35 | T-06, T-44 |
-| R-36 | T-14, T-15, T-45, T-71 |
+| R-36 | T-14, T-15, T-45, T-71, T-127, T-128 |
 | R-37 | T-27, T-46, T-75 |
-| R-38 | T-12, T-47, T-62, T-63, T-73 |
-| R-39 | T-08, T-48, T-64, T-76 |
+| R-38 | T-12, T-47, T-62, T-63, T-73, T-123, T-127 |
+| R-39 | T-08, T-48, T-64, T-76, T-125 |
 | R-40 | T-02 |
 | R-41 | T-08, T-49 |
-| R-42 | T-50, T-66 |
+| R-42 | T-50, T-66, T-129 |
 | R-43 | T-51, T-66, T-67, T-83, T-122 |
-| R-44 | T-52 |
+| R-44 | T-52, T-129 |
 | R-45 | T-53, T-84, T-85 |
 | R-46 | T-54, T-67 |
 | R-47 | T-55 |
@@ -380,4 +388,5 @@ select p.proname, pg_get_function_identity_arguments(p.oid), coalesce(r.rolname,
 
 | 날짜 | 발견한 단계 | 고친 곳 | 이유 | 영향받는 산출물 | 커밋 |
 |---|---|---|---|---|---|
-| 2026-11-29 | 4단계 | 처음 만듦 | 4단계 시험 계획 | 없음 | 이 커밋(다음 커밋에서 채움) |
+| 2026-11-29 | 4단계 | 처음 만듦 | 4단계 시험 계획 | 없음 | 505eefe |
+| 2026-11-29 | 4단계(security-reviewer의 검토 `docs/PLAN_보안검토_초안.md`, 총괄01의 지시) | 1.1절, 1.3절, T-25, T-26, T-31, T-32, T-59, T-63, T-65, T-70, T-71, T-75, T-76, T-78, T-117을 고치고 T-123~T-130을 더함, 11장 | T-31과 T-63이 규칙을 어겨도 통과하는 꼴이었음(지적 9, 수행01의 점검). 직접 요청과 권한 점검의 빈틈(지적 10~19), 경계 값과 함수 수의 불일치(지적 20~22) | `docs/PLAN.md`(같은 커밋에서 고침) | 다음 커밋에서 채움 |
