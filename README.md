@@ -17,7 +17,7 @@
 | 문서 | 경로 | 변경 기록 |
 |---|---|---|
 | PRD | `docs/PRD.md` | 13장 |
-| 설계 | `docs/DESIGN.md` | 설계 문서의 끝 장 |
+| 설계 | `docs/DESIGN.md` | 12장 |
 | 구현 계획 | `docs/PLAN.md` | 4단계에서 씀 |
 | 시험 계획 | `docs/TEST-PLAN.md` | 4단계에서 씀 |
 | 프로젝트 규칙 | `CLAUDE.md` | 9장 |
@@ -27,7 +27,13 @@
 
 ## 3. DB 구조의 변경
 
-- 공고 2.7.3항의 목록에서 바꾼 테이블과 열: 설계(`docs/DESIGN.md`)를 확정한 뒤 채움
+- 공고 2.7.3항의 목록에서 바꾼 테이블과 열(설계 `docs/DESIGN.md` 4.2절, 구현 뒤 다시 대조함)
+  - 더한 테이블: `qz_sources`(대회마다 자료 1개), `qz_ai_calls`(AI 초안의 호출 간격과 횟수)
+  - `qz_profiles`에 더한 열: `created_at`
+  - `qz_contests`에 더한 열: `created_at`
+  - `qz_questions`에 더한 열: `criterion`, `evidence`, `evidence_source`, `origin`, `created_at`
+  - `qz_attempts`에 더한 열: `is_late`, `question_order`, `leave_count`, `last_leave_at`
+  - `qz_responses`에 더한 열: `saved_at`
 
 ## 4. 변경 이력
 
@@ -40,4 +46,7 @@
 | 2026-11-29 | 없음 | 07ba718 | 0단계: `CLAUDE.md`, 서브에이전트 6개, 스킬 `rule-check`, 명령어 `/pre-fix-commit` |
 | 2026-11-29 | `FIN_01_01` | a50aff2 | PRD(요구사항 75개)와 검토 의견 반영 |
 | 2026-11-29 | 없음 | 8347ac5 | PRD에 화면의 품질 요구(R-76~R-78)를 더함 |
-| 2026-11-29 | 없음 | 이 커밋(다음 커밋에서 채움) | 변경 기록 체계: `CLAUDE.md` 7장~9장, PRD 13장, 이 `README.md`, 명령어 `/doc-change` |
+| 2026-11-29 | 없음 | c12b0ed | 변경 기록 체계: `CLAUDE.md` 7장~9장, PRD 13장, 이 `README.md`, 명령어 `/doc-change` |
+| 2026-11-29 | 없음 | 2689fb7 | 설계 초안(보안 검토 전) |
+| 2026-11-29 | 없음 | 3262b9a | 설계 보안 검토 원문 보관(`docs/DESIGN_보안검토_2689fb7.md`) |
+| 2026-11-29 | `FIN_03_01` | 이 커밋(다음 커밋에서 채움) | 설계(`docs/DESIGN.md`): 접근 제한 A안, DB 함수 15개, 보안 검토 지적 17건 반영, 화면 설계 |
