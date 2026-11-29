@@ -1,0 +1,22 @@
+$ TZ=Asia/Seoul date "+%Y-%m-%d %H:%M"
+2026-11-29 12:11
+$ git log -1 --oneline
+9a2badf wip: 고치기 전 상태 - PRD 초안(product-manager 산출물 그대로)
+$ git status --short docs/PRD.md
+$ grep -n '12/10\|12/11' docs/PRD.md
+283:| 12/10(수), 12/11(목) | 강의 노트 8.4절~8.5절(Supabase, 깃허브 로그인, 접근 제한) 수업 | 공고 1.2절 「강의 노트 8.4~8.5절을」 불릿 |
+$ date -j -f %Y-%m-%d 2026-12-10 "+%Y-%m-%d %a"
+2026-12-10 Thu
+$ date -j -f %Y-%m-%d 2026-12-11 "+%Y-%m-%d %a"
+2026-12-11 Fri
+$ cal 12 2026
+   December 2026      
+Su Mo Tu We Th Fr Sa  
+       1  2  3  4  5  
+ 6  7  8  9 10 11 12  
+13 14 15 16 17 18 19  
+20 21 22 23 24 25 26  
+27 28 29 30 31        
+                      
+$ grep -n 'A반 12/10' 'docs/기말 과제 공고 261126.md'
+70:  - 이 내용은 마감 직전 주 수업(A반 12/10, B반 12/11)에서 배울 예정임
