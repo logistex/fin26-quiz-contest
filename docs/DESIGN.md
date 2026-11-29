@@ -52,7 +52,7 @@
 
 ### 3.4 Supabase 문서의 권고와 다르게 한 부분
 
-- 결론: 규칙을 검사하는 `security definer` 함수 15개는 API에 노출된 `public` 스키마에 둠. Supabase RLS 문서는 `security definer` 함수를 노출된 스키마에 두지 말라고 권하므로, 이 부분은 권고와 다름
+- 결론: 규칙을 검사하는 `security definer` 함수 16개는 API에 노출된 `public` 스키마에 둠. Supabase RLS 문서는 `security definer` 함수를 노출된 스키마에 두지 말라고 권하므로, 이 부분은 권고와 다름
 - 다르게 한 이유: 설계 A는 서버가 사용자의 로그인 정보로 함수를 불러야 서버 경로에도 DB의 검사가 걸리고, Supabase의 RPC(`/rest/v1/rpc/…`)는 노출된 스키마의 함수만 부를 수 있음
 - 권고의 목적(아무나 권한이 큰 함수를 부르는 것)은 다른 권고들로 지킴: `search_path = ''`, 실행 권한의 회수와 필요한 역할에만 부여, 본문에서 `auth.uid()`로 소유 검사(Supabase 문서 database/functions의 권고)
 - 도우미 함수(시각 해석, 글 정규화, 소유 판정)는 노출하지 않는 스키마 `qz_private`에 두고, `anon`과 `authenticated`에 그 스키마의 사용 권한(`usage`)을 주지 않음. 규칙 검사 함수만 그 스키마의 함수를 부름
@@ -68,7 +68,7 @@
 | 서버 컴포넌트와 서버 액션 전부 | 공개 키와 사용자의 로그인 정보 | 4.4절의 DB 함수 호출, `qz_contests`와 `qz_profiles` 읽기 |
 | `/api/attempts/[id]/leave`(경로 처리기) | 공개 키와 사용자의 로그인 정보 | `Origin` 확인 뒤 `qz_record_leave` 호출 |
 | `/api/contests/[id]/ai-draft`(경로 처리기) | 공개 키와 사용자의 로그인 정보, 그리고 OpenRouter 키(서버 환경 변수) | `Origin` 확인, `qz_ai_precheck`로 주인과 시작 전과 호출 간격을 확인한 뒤 OpenRouter 호출, 그다음 `qz_save_question` 호출(6.3절) |
-| `scripts/seed-grading-accounts`(로컬에서 1회 실행) | 비밀 키(로컬 `.env.local`) | 채점용 계정 5개와 `qz_profiles` 행 생성(PRD R-73). 비밀번호는 무시 목록에 든 `docs/기말_교수_쪽지용.csv`에서 읽고 출력하지 않음. 배포 앱에 들어가지 않음(보안 검토 S-17) |
+| `scripts/seed-grading-accounts`(로컬에서 1회 실행) | 비밀 키(로컬 `.env.local`) | 채점용 계정 5개와 `qz_profiles` 행 생성(PRD R-73). 이메일 확인을 마친 상태로 만들어 가입 확인 메일 없이 바로 로그인되게 함(공고 4.2절 1번, 검토_261129_09.md 의견 8). 비밀번호는 무시 목록에 든 `docs/기말_교수_쪽지용.csv`에서 읽고 출력하지 않음. 배포 앱에 들어가지 않음(보안 검토 S-17) |
 
 - 서버 코드에서 로그인한 사람을 판정할 때는 `getSession()`을 믿지 않고 토큰 서명을 검증하는 `getClaims()`를 씀(Supabase 문서 server-side/nextjs, 2026-11-29 읽음, 보안 검토 S-13)
 - 경로 처리기 2개는 `Origin`이 배포 주소가 아니면 403을 돌려줌. 서버 액션은 Next.js가 `Origin`과 `Host`를 비교하지만, 경로 처리기에 같은 보호가 붙는다는 문서가 없기 때문임(Next.js 문서 data-security, 보안 검토 S-15)
@@ -185,12 +185,13 @@ erDiagram
 - `qz_contests`는 열 단위 권한으로 줌. 표 단위 권한이면 나중에 열을 더할 때 그 열도 외부인에게 바로 열리기 때문임. `setter_id`는 외부인에게 주지 않고, 로그인한 사용자에게만 「내 대회」 판정용으로 줌(보안 검토 S-16)
 - 트리거 `qz_profiles_lock_role`: `qz_profiles`의 `role`과 `user_id`가 바뀌는 `update`를 거절함. 권한 회수에 더한 두 번째 벽이며, 관리자 화면이나 MCP의 실수도 막음(PRD R-05, R-36)
 - 트리거 `qz_attempts_lock_result`: `submitted_at`이 이미 있는 행의 `submitted_at`, `score`, `is_late` 변경과, 모든 행의 `started_at`, `question_order` 변경을 거절함(PRD R-17, R-24, R-36, 보안 검토 S-10)
+- 트리거 `qz_contests_lock_after_start`: 대회의 시작 시각 뒤 `starts_at`, `ends_at`, `setter_id`의 변경을 거절함. 쓰기 권한이 없어 직접 요청은 이미 막히지만, 다른 테이블의 두 번째 벽과 맞춤(공고 2.2절 3번, PRD R-15, 검토_261129_09.md 의견 7)
 - 트리거 `qz_responses_lock_after_submit`: 응시를 제출한 뒤 그 응시의 `qz_responses` 쓰기를 거절함(PRD R-17, 보안 검토 S-10)
 - 트리거 `qz_questions_lock_after_start`: 대회의 시작 시각 뒤 그 대회의 `qz_questions` 쓰기와, 승인한 행의 내용(`body`, `choices`, `correct_choice`, `criterion`, `evidence`, `evidence_source`) 수정을 거절함(PRD R-15, R-09, 보안 검토 S-10)
 
 ### 4.4 DB 함수 목록
 
-- 결론: 규칙은 `public` 스키마의 15개 함수가 검사함. 모두 `security definer`, `set search_path = ''`이며, 실패하면 `막힘: <이유>` 꼴의 메시지로 예외를 냄. 도우미 함수는 `qz_private`에 둠(3.4절)
+- 결론: 규칙은 `public` 스키마의 16개 함수가 검사함. 모두 `security definer`, `set search_path = ''`이며, 실패하면 `막힘: <이유>` 꼴의 메시지로 예외를 냄. 도우미 함수는 `qz_private`에 둠(3.4절)
 - 공통 검사: 부른 사람은 `auth.uid()`로 정하고, 익명 로그인 토큰은 거절함(3.3절 조건 3)
 - 문항 id를 받는 함수(`qz_save_question`의 수정, `qz_delete_question`, `qz_approve_question`)는 인자의 대회 id가 아니라 `qz_questions.contest_id`에서 대회를 찾아 `setter_id = auth.uid()`와 `starts_at > now()`를 검사함. `qz_save_question`의 수정은 `where id = p_question_id and contest_id = p_contest_id and approved = false`로 하고 `contest_id` 열은 바꾸지 않음(보안 검토 S-1)
 - 편집 함수 4개(`qz_save_source`, `qz_save_question`, `qz_delete_question`, `qz_approve_question`)와 `qz_start_attempt`는 대회 행을 `select … for update`로 잠근 뒤 시각을 검사함. 시작 시각 직전의 편집과 직후의 응시 시작이 겹쳐도 한쪽만 성공함(보안 검토 S-8)
@@ -205,8 +206,9 @@ erDiagram
 | `qz_approve_question(p_question_id)` | authenticated | 문항이 속한 대회가 자기 대회, 시작 전, 초안, 승인 조건 4개(아래 판정 방식)(R-15, R-42~R-45, R-47, R-54) | 없음 |
 | `qz_ai_precheck(p_contest_id)` | authenticated | 자기 대회, 시작 전, 마지막 호출에서 10초가 지남, 오늘 호출이 20회 미만. 통과하면 `qz_ai_calls`를 갱신함(R-39, 보안 검토 S-3) | 대회의 자료(20,000자 이하) |
 | `qz_setter_view(p_contest_id)` | authenticated | 자기 대회(R-26, R-28, R-51) | 자료, 모든 문항(정답 포함), 응시 목록(표시 이름, 시작과 제출 시각, 점수, 지각 여부, `leave_count`) |
+| `qz_contest_status(p_contest_id)` | anon, authenticated | 없음(읽기만 함). 로그인하지 않았으면 응시 상태는 「없음」(R-13, R-14, R-16, R-55, 검토_261129_09.md 의견 1) | 승인한 문항 수, 시작했는지, 끝났는지, 정답 공개 시각이 지났는지, 부른 사람의 응시 상태(없음, 진행 중, 제출함), 부른 사람이 이 대회의 출제자인지. 정답과 남의 응시는 돌려주지 않음 |
 | `qz_start_attempt(p_contest_id)` | authenticated | 프로필이 있음, 자기 대회가 아님, `starts_at <= now() and now() < ends_at`, 승인 문항 5~20개, 응시 기록 없음(R-06, R-13, R-14, R-16, R-24) | 응시 `id` |
-| `qz_get_attempt(p_contest_id)` | authenticated | 자기 응시(R-18, R-24, R-27, R-28) | 저장한 순서의 문항과, 문항마다 보이는 위치(1~4)와 선택지의 글, 고른 위치, `leave_count`, 남은 초, 제출 여부. 섞기 전 번호와 `correct_choice`는 돌려주지 않음(보안 검토 S-7) |
+| `qz_get_attempt(p_contest_id)` | authenticated | 자기 응시. 응시가 없으면 「막힘: 응시 기록이 없음」을 냄(R-18, R-24, R-27, R-28) | 저장한 순서의 문항과, 문항마다 보이는 위치(1~4)와 선택지의 글, 고른 위치, `leave_count`, 남은 초, 제출 여부. 섞기 전 번호와 `correct_choice`는 돌려주지 않음(보안 검토 S-7) |
 | `qz_save_response(p_attempt_id, p_question_id, p_position)` | authenticated | 자기 응시, 제출 전, 그 응시의 문항, 위치 1~4. 위치를 `question_order`로 섞기 전 번호로 바꿔 저장함(R-17, R-18, R-24) | 없음 |
 | `qz_record_leave(p_attempt_id)` | authenticated | 자기 응시, 제출 전, 마지막 기록에서 1초 넘게 지남. 문장 1개(`update … where … and (last_leave_at is null or last_leave_at < now() - interval '1 second') returning leave_count`)로 처리해 동시 요청에서도 1번만 셈(R-25, 보안 검토 S-9) | 지금 `leave_count` |
 | `qz_submit_attempt(p_attempt_id)` | authenticated | 자기 응시, 제출 전. 제출 시각은 `now()`, 지각은 `now() > started_at + interval '5 minutes'`, 점수는 지각이면 0 아니면 맞힌 수(R-17, R-19~R-22, R-36, R-56) | `제출` 또는 `지각`, 점수 |
@@ -219,6 +221,7 @@ erDiagram
   - 최상급 표현(「가장」, 「최초」, 「최고」, 「제일」, 「최대」, 「최소」)은 정규화한 본문과 선택지 4개에서 찾고, 있으면 정규화한 판단 기준의 길이가 0보다 커야 함
   - 선택지 4개는 정규화한 값으로 `count(distinct) = 4`여야 함
 - 도우미 함수(`qz_private`, `anon`과 `authenticated`에 사용 권한 없음): `parse_kst(text)`(6.2절), `norm(text)`(위 판정 방식), `has_superlative(text)`
+- 승인한 문항이 20개를 넘어도 21번째 승인은 막지 않음(공고에 막으라는 문장이 없음). 대신 출제자 화면에 「승인한 문항이 20개를 넘으면 응시를 시작할 수 없습니다」를 보이고, `qz_start_attempt`가 5~20개를 검사함(공고 2.2절 3번, PRD R-14, 검토_261129_09.md 의견 6)
 - 순위는 `rank() over (order by score desc, elapsed asc)`로 계산해 1, 1, 3이 됨(Q-09, PRD R-34)
 - 시각은 모두 DB의 `now()`로 판단함. Vercel 서버의 시계를 쓰지 않음(설계 답 3장)
 - 승인한 문항의 수정은 허용하지 않음. 승인 취소가 없으므로, 수정을 허용하면 승인 조건을 다시 검사하는 경로가 늘어나기 때문임(Q-10)
@@ -258,6 +261,7 @@ erDiagram
 | `/contests/[id]/leaderboard` | 순위표 | 모든 사람 |
 
 - `/login`은 두지 않음. 로그인 칸은 첫 화면에 둠(공고 2.6.1항)
+- 첫 화면의 대회 목록은 쪽으로 나누지 않고 모든 대회를 한 화면에 보이며, 새로 만든 대회가 위에 오게 정렬함. 「진행 중, 예정, 끝남」으로 나누어 보여도 모든 대회의 `contest-link`가 한 화면에 있음. 링크의 글자에는 대회 이름이 들어감. 채점 프로그램은 채점마다 새 대회를 개최하고 첫 화면에서 그 링크를 찾기 때문임(공고 2.6.1항, 3.1.3항, 3.2절 5번, 검토_261129_09.md 의견 2)
 - 로그인했으나 프로필이 없으면 `/role` 밖의 로그인 화면에서 `/role`로 보냄. 채점용 계정은 프로필을 미리 넣으므로 `/role`을 거치지 않음(PRD R-73)
 - 사용자에 따라 내용이 다른 화면(`/`, `/contests/[id]`, `/attempt`, `/my`)에는 `export const dynamic = 'force-dynamic'`을 두고, 응답이 `Cache-Control: private, no-store`인지 배포 뒤 확인함. 출제자에게 그린 정답이 공유 캐시로 다른 사람에게 가지 않게 하기 위함임(보안 검토 S-4). Next.js 16에서 Cache Components를 켜면 이 설정이 없어지므로(Next.js 문서 route-segment-config), 구현 때 쓰는 판과 그 설정을 Context7로 확인함
 - `next.config`의 응답 머리에 `Content-Security-Policy: frame-ancestors 'none'`과 `X-Content-Type-Options: nosniff`를 둠. 다른 사이트가 앱을 틀 안에 띄워 제출이나 승인을 누르게 하는 것을 막음(보안 검토 S-15)
@@ -302,17 +306,30 @@ erDiagram
 | 로그인 | `login-email`, `login-password`, `login-submit` | 첫 화면(로그인 상태, `logout`, 출제자면 `contest-new`) |
 | 깃허브 로그인 | `login-github` | 깃허브 인증 화면 → `/auth/callback` → 첫 화면 또는 `/role` |
 | 대회 개최 | `contest-new` → `contest-title`, `contest-starts`, `contest-ends`, `source-text` → `contest-save` | 대회 화면(출제자) |
-| 문항 넣기와 승인 | `question-body`, `question-choice-1`~`4`, `question-correct`, `question-criterion`, `question-evidence`, `question-evidence-source` → `question-save` → 초안의 `question-approve` | 같은 대회 화면, 승인한 문항 목록에 옮겨짐 |
+| 문항 넣기와 승인 | `source-text`(바꾸었으면) → `question-body`, `question-choice-1`~`4`, `question-correct`, `question-criterion`, `question-evidence`, `question-evidence-source` → `question-save` → 초안의 `question-approve` | 같은 대회 화면, 승인한 문항 목록에 옮겨짐 |
 | AI 초안 | `source-text` → `ai-draft` | 초안 목록에 초안이 생기거나 `result`에 「실패」 |
 | 응시 | 첫 화면의 `contest-link` → `start-attempt` | 응시 화면(`attempt-question`, `answer-choice`) |
-| 제출 | `answer-choice` → `submit-answers` | 같은 응시 화면의 `result`에 「제출」 또는 「지각」 |
+| 제출 | `answer-choice` → `submit-answers` | 같은 응시 화면의 `result`에 「제출」 또는 「지각」, 그 아래 `my-answers-link`와 `leaderboard-link`(검토_261129_09.md 의견 5) |
 | 내 답안 | 대회 화면의 `my-answers-link` | 내 답안(`my-answers`, `my-score`, `my-answer-row`) |
 | 순위표 | 대회 화면의 `leaderboard-link` | 순위표(`leaderboard-row`) |
 | 감독 | 대회 화면(출제자) | 같은 화면의 응시 목록과 `leave-count` |
 
+- `question-save`를 누르면 서버 액션이 화면의 `source-text` 값을 저장된 자료와 비교해, 바뀌었으면 `qz_save_source`를 먼저 부른 뒤 `qz_save_question`을 부름. 채점 프로그램이 `source-save`를 누르지 않아도 근거 문장을 대조할 자료가 저장됨. `source-save`도 그대로 두며, 두 경로 모두 `qz_save_source`의 검사를 거침(공고 2.6.4항, 2.6.10항, 검토_261129_09.md 의견 3)
 - 제출 전 확인 창을 두지 않음. 대신 `submit-answers` 옆에 「답하지 않은 문항 n개」를 보임(검토_261129_05.md 3장)
 - 응시 목록은 출제자의 대회 화면 안에 둠. 그래서 「응시 목록」 링크는 두지 않음(공고 2.6.1항)
 - 이어 풀기 단추(「이어 풀기」)에는 `start-attempt`를 붙이지 않음(PRD R-55)
+
+### 6.6 채점 프로그램이 다루는 요소의 종류
+
+- 결론: 채점 프로그램이 값을 넣거나 누르는 표지 3개는 요소의 종류를 아래처럼 정함. 종류가 틀리면 채우기나 누르기가 실패해 채점이 멈출 수 있음(공고 3.2절 5번, 검토_261129_09.md 의견 4)
+
+| 표지 | 요소 | 이유 |
+|---|---|---|
+| `question-correct` | 글을 채우는 칸(`<input type="text" inputmode="numeric">`). 1~4 밖의 값은 저장할 때 「막힘」 | 공고 2.6.10항이 정답을 「채우는 것」에 넣었음. 공고 2.6.4항은 「넣거나 고름」을 모두 허용함 |
+| `answer-choice` | 라디오 단추(`<input type="radio">`)를 감싸는 이름표(`<label>`). 문항마다 4개 | 이름표를 누르면 단추가 골라짐. 누르는 곳이 넓어 24px 기준(WCAG 2.5.8)도 지킴 |
+| `attempt-question` | 문항 1개를 감싸는 `<fieldset>`. 안에 본문(`<legend>`)과 `answer-choice` 4개 | 공고 2.6.6항의 「문항마다 4개」가 이 요소 안에서 셈해짐 |
+
+- 가정: 채점 프로그램이 `question-correct`를 「고르기」로만 다루면(예: 목록에서 고르기) 글 칸에서 실패할 수 있음. 공고 2.6.10항의 「채우는 것」에 따라 글 칸을 골랐으며, 시험 계획에서 Playwright로 채우기와 누르기를 모두 실행해 확인함
 
 ## 7. 요구사항별 지키는 곳
 
@@ -334,9 +351,9 @@ erDiagram
 | R-11 | 대회 화면에 시작과 종료 시각 | `toTimestamptz` | `qz_create_contest`(시작 > `now()`) |
 | R-12 | 칸 아래에 6분~24시간 안내 | 없음 | `qz_contests` CHECK |
 | R-13 | 시각 밖이면 응시 단추를 숨김 | 없음 | `qz_start_attempt` |
-| R-14 | 문항 수가 모자라면 안내 | 없음 | `qz_start_attempt` |
-| R-15 | 시작 뒤에는 편집 칸과 단추를 숨김 | 없음 | 편집 함수 4개가 대회 행을 잠그고 `starts_at > now()` 검사, `qz_questions_lock_after_start` |
-| R-16 | 응시 기록이 있으면 `start-attempt` 대신 이어 풀기 | 없음 | `unique (contest_id, player_id)`, `qz_start_attempt` |
+| R-14 | 문항 수가 모자라거나 20개를 넘으면 안내 | `qz_contest_status`로 승인한 문항 수를 읽음 | `qz_start_attempt` |
+| R-15 | 시작 뒤에는 편집 칸과 단추를 숨김 | 없음 | 편집 함수 4개가 대회 행을 잠그고 `starts_at > now()` 검사, `qz_questions_lock_after_start`, `qz_contests_lock_after_start` |
+| R-16 | 응시 기록이 있으면 `start-attempt` 대신 이어 풀기 | `qz_contest_status`로 응시 상태를 읽음 | `unique (contest_id, player_id)`, `qz_start_attempt` |
 | R-17 | 제출 뒤 선택지와 제출 단추를 누를 수 없게 함 | 없음 | `qz_save_response`, `qz_submit_attempt`, `qz_attempts_lock_result`, `qz_responses_lock_after_submit` |
 | R-18 | 한 화면에 모든 문항, 고를 때마다 저장 | 서버 액션으로 저장 | `qz_get_attempt`, `qz_save_response` |
 | R-19 | 남은 시간 표시(DB가 준 남은 초로 셈) | 없음 | `qz_submit_attempt`(`now()`) |
@@ -356,7 +373,7 @@ erDiagram
 | R-33 | 순위표 열 4개 | 없음 | `qz_leaderboard`가 4개 값만 돌려줌 |
 | R-34 | 같은 순위 표시 | 없음 | `rank()` |
 | R-35 | 로그인 없이 순위표 | 없음 | `qz_leaderboard`를 `anon`에 줌 |
-| R-36 | 수정 화면 없음 | 수정 경로 없음 | 권한 없음, 트리거 4개(4.3절) |
+| R-36 | 수정 화면 없음 | 수정 경로 없음 | 권한 없음, 트리거 5개(4.3절) |
 | R-37 | 금지 동작은 숨기거나 누를 수 없게 하고, 직접 오면 `result`에 「막힘」 | 함수의 「막힘」 메시지를 보임 | 함수가 `막힘: …` 예외 |
 | R-38 | 없음 | 경로 처리기의 `Origin` 확인 | 모든 쓰기를 함수로만, RLS 켬, 권한 회수, 함수 실행 권한 점검 쿼리(3.3절) |
 | R-39 | `ai-draft` | `/api/contests/[id]/ai-draft`(6.3절) | `qz_ai_precheck`, `qz_save_question(origin='ai')` |
@@ -366,18 +383,18 @@ erDiagram
 | R-46 | 자료 칸, 근거 칸 | 없음 | `qz_sources`, `qz_questions`의 열 |
 | R-47 | 초안 표시에 출처(손, AI)만 표시 | 없음 | `qz_approve_question`은 `origin`을 보지 않음 |
 | R-48 | 8.6절과 9장의 표지 | 없음 | 없음 |
-| R-49 | 6.1절의 배치 | 없음 | 없음 |
+| R-49 | 6.1절의 배치(모든 대회를 한 화면에) | 대회 목록을 나누지 않고 `created_at` 역순으로 읽음 | `qz_contests` 읽기 정책 |
 | R-50 | 대회 화면에 `leaderboard-link` | 없음 | `anon` 권한 |
 | R-51 | 출제자 화면 안의 응시 목록 | 없음 | `qz_setter_view` |
 | R-52 | 첫 화면의 로그인 칸, `logout` | 없음 | Supabase Auth |
 | R-53 | `login-github` | `/auth/callback` | Supabase Auth GitHub 공급자 |
 | R-54 | 초안에만 `question-approve` | 없음 | `qz_approve_question`(초안만) |
-| R-55 | 이어 풀기 단추에 표지 없음 | 없음 | 없음 |
+| R-55 | 이어 풀기 단추에 표지 없음 | 응시 상태가 「진행 중」이면 이어 풀기 단추를 그림 | `qz_contest_status` |
 | R-56 | `result`의 첫 낱말 | 함수 결과를 첫 낱말로 씀 | `qz_submit_attempt` |
 | R-57 | `rank`, `score`, `elapsed`에 숫자만 | 없음 | 숫자형 값 |
 | R-58 | 모든 화면 아래 `build-sha`, `submitter` | `NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA` 앞 7자리 | 없음 |
 | R-59 | `datetime-local` 칸 | `toTimestamptz`(6.2절) | `timestamptz` |
-| R-60 | 양식 1개에 6개 칸 | 서버 액션 | `qz_save_question` |
+| R-60 | 양식 1개에 6개 칸 | 서버 액션(바뀐 자료를 먼저 저장, 6.5절) | `qz_save_source`, `qz_save_question` |
 | R-61 | 화면마다 표지 점검 코드 실행 | 없음 | 없음 |
 | R-62 | 없음 | Next.js App Router, Vercel | 없음 |
 | R-63 | 없음 | 서버가 사용자의 로그인 정보로 함수 호출(3장) | RLS, 함수, 권한(4장) |
@@ -465,13 +482,13 @@ erDiagram
 | 화면 | 배치(위에서 아래로) | 주된 동작 1개 | 표지 |
 |---|---|---|---|
 | 첫 화면(로그인 전) | 앱 이름과 한 줄 설명 → 로그인 카드(이메일, 비밀번호, 깃허브) → 대회 목록 카드 | `login-submit` | `login-email`, `login-password`, `login-submit`, `login-github`, `contest-link`, `build-sha`, `submitter` |
-| 첫 화면(로그인 뒤) | 머리글(표시 이름, `logout`) → 대회 목록 카드(진행 중, 예정, 끝남으로 나눔) | 출제자: `contest-new`. 응시자: 없음(목록의 링크) | `logout`, `contest-new`, `contest-link` |
+| 첫 화면(로그인 뒤) | 머리글(표시 이름, `logout`) → 대회 목록 카드(진행 중, 예정, 끝남으로 나누되 모든 대회를 한 화면에, 새 대회가 위에) | 출제자: `contest-new`. 응시자: 없음(목록의 링크) | `logout`, `contest-new`, `contest-link` |
 | 역할 선택 | 안내(1번만 고를 수 있음) → 역할 2개 카드 → 표시 이름 칸과 「실명을 쓰지 않음」 | 「정하기」 | 없음 |
 | 대회 개최 | 「대회 목록」 링크 → 이름, 시작, 종료(6분~24시간 안내), 자료 칸 | `contest-save` | `contest-title`, `contest-starts`, `contest-ends`, `source-text`, `contest-save` |
-| 대회 화면(출제자) | 머리 정보 → `result` → 자료 카드 → 문항 넣기 카드 → 초안 목록 → 승인한 문항 → 응시 목록 | `question-save` | `source-text`, `source-save`, `ai-draft`, `question-body`, `question-choice-1`, `question-choice-2`, `question-choice-3`, `question-choice-4`, `question-correct`, `question-criterion`, `question-evidence`, `question-evidence-source`, `question-save`, `question-approve`, `leave-count`, `result`, `leaderboard-link` |
+| 대회 화면(출제자) | 머리 정보 → `result` → 자료 카드 → 문항 넣기 카드 → 초안 목록 → 승인한 문항(20개를 넘으면 응시를 시작할 수 없다는 안내) → 응시 목록 | `question-save` | `source-text`, `source-save`, `ai-draft`, `question-body`, `question-choice-1`, `question-choice-2`, `question-choice-3`, `question-choice-4`, `question-correct`, `question-criterion`, `question-evidence`, `question-evidence-source`, `question-save`, `question-approve`, `leave-count`, `result`, `leaderboard-link` |
 | 대회 화면(응시자) | 머리 정보와 남은 시작 시각 → `result` → 응시 안내(5분, 1번) | `start-attempt` 또는 이어 풀기 | `start-attempt`, `my-answers-link`, `leaderboard-link`, `result` |
 | 대회 화면(외부인) | 머리 정보 → 순위표 링크 | `leaderboard-link` | `leaderboard-link` |
-| 응시 화면 | 고정 머리글(남은 시간, 벗어난 횟수) → 문항 카드들 → 답하지 않은 문항 수와 제출 | `submit-answers` | `attempt-question`, `answer-choice`, `submit-answers`, `result` |
+| 응시 화면 | 고정 머리글(남은 시간, 벗어난 횟수) → 문항 카드들 → 답하지 않은 문항 수와 제출. 제출 뒤에는 `result` 아래에 내 답안과 순위표 링크 | `submit-answers` | `attempt-question`, `answer-choice`, `submit-answers`, `result`, 제출 뒤 `my-answers-link`, `leaderboard-link` |
 | 내 답안 | 「대회로 돌아가기」 → 점수 카드 → 문항별 행 | 없음(읽는 화면) | `my-answers`, `my-score`, `my-answer-row`, `my-choice`, `correct-choice` |
 | 순위표 | 「대회로 돌아가기」 → 표(순위, 이름, 점수, 걸린 초) | 없음(읽는 화면) | `leaderboard-row`, `rank`, `name`, `score`, `elapsed` |
 
@@ -532,10 +549,10 @@ erDiagram
 | S-5 승인 조건의 빈 값과 같은 값 | 중 | 수용 | 공고 2.5절 3번. 빈 문자열은 어느 글에서나 부분 문자열임(증거 E01) | 4.2절 `choices` 제약, 4.4절 판정 방식, 5장 Q-07 |
 | S-6 승인 뒤 자료 변경 | 하 | 수용 | 근거 문장이 자료에 없게 됨 | 4.4절 `qz_save_source` |
 | S-7 섞기 전 번호를 화면에 보냄 | 하 | 수용 | 정답은 새지 않으나 섞기의 효과가 줄어듦 | 4.2절 `question_order`, 4.4절 `qz_get_attempt`, `qz_save_response` |
-| S-8 시각 경계와 동시 요청 | 하 | 수용 | 공고 2.2절 3번, 2.6.10항. RPC 직접 호출에서 9시간 어긋남(증거 E01) | 4.4절(경계식, 잠금, `parse_kst`), 6.2절 |
+| S-8 시각 경계와 동시 요청 | 하 | 수용 | 공고 2.2절 3번, 2.6.10항. RPC 직접 호출에서 9시간 어긋남(사례 E02, 증거 파일은 E01 파일과 같음) | 4.4절(경계식, 잠금, `parse_kst`), 6.2절 |
 | S-9 이탈 중복 제거의 동시 요청 | 하 | 수용 | 읽고 비교한 뒤 쓰면 2번 셈 | 4.4절 `qz_record_leave` |
 | S-10 답안과 문항의 두 번째 벽 | 하 | 수용 | 함수의 조건이 빠지면 바뀔 수 있음 | 4.3절 트리거 2개 더함, 1개 넓힘 |
-| S-11 표시 이름의 이메일 | 하 | 수용 | 공고 2.3절 4번(증거 E01) | 4.2절, 4.4절 `qz_choose_role`, 7장 R-04 |
+| S-11 표시 이름의 이메일 | 하 | 수용 | 공고 2.3절 4번(보조 사례 S03, 증거 파일은 E01 파일과 같음) | 4.2절, 4.4절 `qz_choose_role`, 7장 R-04 |
 | S-12 익명 로그인 토큰 | 하 | 수용 | 함께 쓰는 프로젝트의 설정을 알 수 없음 | 3.3절 조건 3, 10장 |
 | S-13 열린 리디렉션과 로그인 판정 | 하 | 수용 | Supabase 문서 server-side/nextjs에서 `getClaims()`를 확인함 | 3.5절, 6.1절 |
 | S-14 오류 노출, 길이, 없는 날짜 | 하 | 수용 | 일반 보안 수칙 | 4.2절 길이 제약, 6.1절 오류 처리, 6.2절 |
@@ -553,4 +570,5 @@ erDiagram
 | 날짜 | 발견한 단계 | 고친 곳 | 이유 | 영향받는 산출물 | 커밋 |
 |---|---|---|---|---|---|
 | 2026-11-29 | 3단계(설계) | 처음 씀 | 설계 답(검토_261129_07.md), 화면의 품질(검토_261129_05.md) | 없음 | 2689fb7 |
-| 2026-11-29 | 3단계(설계 검토) | 3.3절, 3.4절(새로 둠), 3.5절(번호 바뀜), 4.1절~4.4절, 5장 Q-03, Q-07, 6.1절~6.3절, 7장 R-04, R-15, R-17, R-24, R-36, R-38, R-39, R-42~R-45, R-64, R-65, 10장, 11장 | 보안 검토 지적 17건(`docs/DESIGN_보안검토_2689fb7.md`)과 설계 답 2장의 조건 4 | 없음(PRD는 바뀌지 않음. 구현 계획과 시험 계획은 이 판으로 씀) | 이 커밋(다음 커밋에서 채움) |
+| 2026-11-29 | 3단계(설계 검토) | 3.3절, 3.4절(새로 둠), 3.5절(번호 바뀜), 4.1절~4.4절, 5장 Q-03, Q-07, 6.1절~6.3절, 7장 R-04, R-15, R-17, R-24, R-36, R-38, R-39, R-42~R-45, R-64, R-65, 10장, 11장 | 보안 검토 지적 17건(`docs/DESIGN_보안검토_2689fb7.md`)과 설계 답 2장의 조건 4 | 없음(PRD는 바뀌지 않음. 구현 계획과 시험 계획은 이 판으로 씀) | 5600b0b |
+| 2026-11-29 | 3단계(설계 검토, 총괄 세션) | 4.3절(`qz_contests_lock_after_start`), 4.4절(`qz_contest_status`, `qz_get_attempt`, 21번째 승인), 3.4절(함수 16개), 3.5절(계정 스크립트), 6.1절(대회 목록), 6.5절(자료 저장, 제출 뒤 링크), 6.6절(새로 둠), 7장 R-14, R-15, R-16, R-36, R-49, R-55, R-60, 8.6절, 11장 S-8, S-11 | 검토_261129_09.md 의견 1~8(채점 흐름이 멈출 수 있는 곳과 정해지지 않은 곳) | 없음(PRD의 요구사항은 바뀌지 않음. `git grep`으로 R-14, R-15, R-16, R-49, R-55, R-60, R-73, R-75, R-78을 찾은 결과 수행 세션의 산출물은 `docs/DESIGN.md`, `docs/PRD.md`, `README.md`뿐이며, PRD와 `README.md`는 이 고침으로 바뀔 내용이 없음. 구현 계획과 시험 계획은 아직 없음) | 이 커밋(다음 커밋에서 채움) |
