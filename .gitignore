@@ -1,0 +1,19 @@
+# 비밀 값
+.env*
+!.env.example
+
+# 빌드 산출물과 패키지
+node_modules
+.next
+
+# macOS
+.DS_Store
+
+# 채점용 계정 비밀번호(공고 4.2절 1번)
+*쪽지용*.csv
+
+# 개인 설정
+.claude/settings.local.json
+
+# 착수 계획(커밋 여부는 신 교수가 정함)
+docs/착수계획/
