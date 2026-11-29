@@ -1,0 +1,17 @@
+# 사례 E04(구현 계획의 첫 배포에 보안 점검이 없음)의 증거 나: 커밋 505eefe의 docs/PLAN.md
+# 실행한 때: 2026-11-29 18:27 KST, 실행한 쪽: 총괄01 세션(클로드). 같은 출력이 E03_나 파일에도 들어 있어, 사례마다 파일을 나누려고 다시 실행함
+
+$ git log -1 --oneline 505eefe
+505eefe wip: 고치기 전 상태 - 구현·시험 계획 초안이 첫 배포 전 보안 점검을 빠뜨리고 T-31이 지각 0점 위반을 놓침
+
+$ git show 505eefe:docs/PLAN.md | grep -n '^### 4\.[12]'
+45:### 4.1 묶음 A: 최소 판과 첫 배포(12/1~12/3)
+62:### 4.2 묶음 B: 규칙의 두 번째 벽과 허점 차단(12/4~12/6)
+
+$ git show 505eefe:docs/PLAN.md | grep -n '^| P-10 \|^| P-11 \|^| P-13 '
+60:| P-10 | 첫 배포의 기본 기능 확인: Vercel 환경 변수, Supabase의 이동 주소 설정 확인(5장의 신 교수 할 일), 화면마다 공고 2.6.11항의 표지 점검 코드, 채점용 계정으로 기본 기능 ①~⑧ 실행 | R-48, R-61, R-75 | qa-engineer | `docs/TEST-PLAN.md`의 기본 기능 시험이 배포 앱에서 모두 통과함. 표지 점검의 ② 줄이 모든 화면에서 0개임 |
+68:| P-11 | 트리거 6개(설계 4.3절): `qz_profiles_lock_role`, `qz_attempts_lock_result`, `qz_contests_lock_after_start`, `qz_responses_lock_after_submit`, `qz_questions_lock_after_start`, `qz_answer_keys_lock_after_start` | R-05, R-15, R-17, R-24, R-36 | backend-developer | SQL 편집기에서 시작 뒤 문항과 정답, 제출 뒤 답안과 점수, 역할을 바꾸는 `update`가 모두 거절됨 |
+70:| P-13 | 허점 막기: 함수 실행 권한 점검 쿼리(보안 검토 S-2)로 설계 4.4절과 대조, 오류 메시지 변환(설계 6.1절), 사용자별 화면의 `force-dynamic`과 `Cache-Control` 확인, 금지 동작 단추의 숨김과 「막힘」 표시 | R-37, R-38, R-64 | security-reviewer, backend-developer | 점검 쿼리의 결과가 설계 4.4절 표와 같음. 배포 앱의 사용자별 화면 응답이 `private, no-store`임. 브라우저 번들에서 키 이름과 값 모양의 문자열이 나오지 않음 |
+
+# 묶음 A(4.1절 제목과 4.2절 제목 사이)의 태스크 행 가운데 권한 회수나 점검 시험(T-62, T-65, T-117, T-119)을 가리키는 행
+52: | P-02 |
