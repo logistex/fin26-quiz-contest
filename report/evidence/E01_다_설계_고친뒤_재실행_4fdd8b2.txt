@@ -1,0 +1,62 @@
+$ TZ=Asia/Seoul date "+%Y-%m-%d %H:%M"
+2026-11-29 14:52
+$ git log -1 --oneline
+f1b7458 docs: 정답 열의 분리 검토(실행 결과, 독립 검토, 채점에 관한 답)와 결정
+$ git log --oneline -4 -- docs/DESIGN.md
+4fdd8b2 docs: 정답 열을 qz_private.qz_answer_keys로 분리(R-28, R-70, /doc-change 절차)
+ca87ccb docs: 설계 고침(검토_261129_09.md 의견 1~8, /doc-change 절차)
+5600b0b docs: 설계 고침(보안 검토 지적 17건 반영), 변경 기록의 커밋 번호 채움
+2689fb7 wip: 설계 초안(security-reviewer 검토 전)
+$ git status --short docs/DESIGN.md
+$ psql -f after_check.sql (로컬 임시 Postgres 17.11. 고치기 전 증거 E01_나_설계_승인조건과시각_2689fb7.txt와 같은 입력을 고친 설계의 판정 방식에 넣음)
+== 고친 설계(4.4절의 판정 방식, 4.2절의 제약, 6.2절의 시각 규칙)를 SQL로 옮긴 것. 실제 함수가 아니라 설계의 문장을 옮긴 시험용 식임
+CREATE FUNCTION
+CREATE FUNCTION
+== E01 가: 공백만 든 근거 문장(고치기 전에는 통과했음)
+ normalized_len | passes_evidence_check 
+----------------+-----------------------
+              0 | f
+(1 row)
+
+-- 대조: 자료에 실제로 있는 근거 문장은 통과하는가
+ real_evidence_passes 
+----------------------
+ t
+(1 row)
+
+== E01 나: 끝에 공백이 붙은 선택지(고치기 전에는 서로 다른 4개로 판정했음)
+ distinct_normalized | passes_distinct_check 
+---------------------+-----------------------
+                   3 | f
+(1 row)
+
+== E01 다: NULL이 든 배열과 2차원 배열(고치기 전에는 제약을 통과했음)
+ null_element_passes 
+---------------------
+ f
+(1 row)
+
+ two_dim_passes 
+----------------
+ f
+(1 row)
+
+-- 대조: 바른 선택지 4개는 통과하는가
+ normal_passes 
+---------------
+ t
+(1 row)
+
+== E02: DB 세션의 시간대가 UTC일 때 오프셋 없는 값(고치기 전에는 9시간 어긋났음)
+SET
+   no_offset_read_as    |    with_kst_offset     | difference 
+------------------------+------------------------+------------
+ 2026-12-15 00:00:00+00 | 2026-12-15 00:00:00+00 | 00:00:00
+(1 row)
+
+== S-11(보조 사례 S03): 이메일 꼴의 표시 이름(고치기 전에는 통과했음)
+ email_like_name_passes 
+------------------------
+ f
+(1 row)
+
