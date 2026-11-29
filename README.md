@@ -32,6 +32,13 @@
   - `qz_profiles`에 더한 열: `created_at`
   - `qz_contests`에 더한 열: `created_at`
   - `qz_questions`에 더한 열: `criterion`, `evidence`, `evidence_source`, `origin`, `created_at`
+  - 옮긴 열: 정답 `correct_choice`
+    - 원래 자리: `qz_questions.correct_choice`(공고 2.7.3항)
+    - 옮긴 자리: 스키마 `qz_private`, 테이블 `qz_answer_keys`, 열 `correct_choice`(섞기 전 순서의 번호 1~4)
+    - 옮긴 테이블에서 원래 문항을 가리키는 열: `question_id`(`qz_questions.id`를 참조하며, 문항을 지우면 함께 지워짐)
+    - 스키마 `qz_private`는 API에 노출하지 않으며, `anon`과 `authenticated`에 사용 권한이 없음. 정답은 정해 둔 DB 함수 5개(`qz_save_question`, `qz_approve_question`, `qz_setter_view`, `qz_submit_attempt`, `qz_my_answers`)만 다룸
+    - 옮긴 이유: 정답이 문항과 같은 테이블에 있으면, 문항 행 전체를 돌려주는 함수의 실수 1개로 정답이 응답에 섞여 나감. 테이블을 나누고 노출하지 않는 스키마에 두면 그런 실수가 겹쳐도 정답이 새지 않음(`docs/review/검토_261129_10.md` 3장의 실행 결과, 공고 2.7.2항이 허용한 구조 변경)
+  - `qz_questions`에서 없앤 열: `correct_choice`(위로 옮김)
   - `qz_attempts`에 더한 열: `is_late`, `question_order`, `leave_count`, `last_leave_at`
   - `qz_responses`에 더한 열: `saved_at`
 

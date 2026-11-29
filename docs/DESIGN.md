@@ -55,7 +55,7 @@
 - 결론: 규칙을 검사하는 `security definer` 함수 16개는 API에 노출된 `public` 스키마에 둠. Supabase RLS 문서는 `security definer` 함수를 노출된 스키마에 두지 말라고 권하므로, 이 부분은 권고와 다름
 - 다르게 한 이유: 설계 A는 서버가 사용자의 로그인 정보로 함수를 불러야 서버 경로에도 DB의 검사가 걸리고, Supabase의 RPC(`/rest/v1/rpc/…`)는 노출된 스키마의 함수만 부를 수 있음
 - 권고의 목적(아무나 권한이 큰 함수를 부르는 것)은 다른 권고들로 지킴: `search_path = ''`, 실행 권한의 회수와 필요한 역할에만 부여, 본문에서 `auth.uid()`로 소유 검사(Supabase 문서 database/functions의 권고)
-- 도우미 함수(시각 해석, 글 정규화, 소유 판정)는 노출하지 않는 스키마 `qz_private`에 두고, `anon`과 `authenticated`에 그 스키마의 사용 권한(`usage`)을 주지 않음. 규칙 검사 함수만 그 스키마의 함수를 부름
+- 도우미 함수(시각 해석, 글 정규화, 소유 판정)와 정답 테이블 `qz_answer_keys`는 노출하지 않는 스키마 `qz_private`에 두고, `anon`과 `authenticated`에 그 스키마의 사용 권한(`usage`)을 주지 않음. 규칙 검사 함수만 그 스키마의 함수와 테이블을 다룸(정답 테이블은 4.4절의 5개 함수만 다룸)
 
 ### 3.5 접속 주체별 경로 목록
 
@@ -77,7 +77,8 @@
 
 ### 4.1 ER 다이어그램
 
-- 결론: 공고 2.7.3항의 5개 테이블에 `qz_sources`와 `qz_ai_calls` 2개를 더하고, `qz_questions`와 `qz_attempts`에 열을 더함(Q-02, 보안 검토 S-3)
+- 결론: 공고 2.7.3항의 5개 테이블에 `qz_sources`와 `qz_ai_calls` 2개를 더하고, `qz_questions`와 `qz_attempts`에 열을 더함(Q-02, 보안 검토 S-3). 정답 `correct_choice`는 `qz_questions`에서 떼어 노출하지 않는 스키마의 `qz_private.qz_answer_keys`로 옮김(Q-08, 검토_261129_10.md 10장)
+- 다이어그램의 `qz_answer_keys`는 스키마 `qz_private`에 있음. 머메이드 이름에는 점을 쓸 수 없어 스키마를 이름에 붙이지 않았음
 
 ```mermaid
 erDiagram
@@ -89,6 +90,7 @@ erDiagram
   qz_profiles ||--o{ qz_attempts : "player_id"
   qz_attempts ||--o{ qz_responses : "attempt_id"
   qz_questions ||--o{ qz_responses : "question_id"
+  qz_questions ||--|| qz_answer_keys : "question_id"
   qz_profiles ||--o{ qz_ai_calls : "user_id"
 
   qz_profiles {
@@ -115,7 +117,6 @@ erDiagram
     uuid contest_id FK
     text body
     text_array choices "4개"
-    smallint correct_choice "1~4"
     boolean approved
     text criterion
     text evidence
@@ -141,6 +142,10 @@ erDiagram
     smallint choice "1~4"
     timestamptz saved_at
   }
+  qz_answer_keys {
+    uuid question_id PK "qz_private 스키마"
+    smallint correct_choice "1~4"
+  }
   qz_ai_calls {
     uuid user_id PK
     timestamptz last_called_at
@@ -158,9 +163,10 @@ erDiagram
 | `qz_profiles` | `user_id`, `display_name`, `role` | `created_at` | `user_id` PK, `auth.users(id)` 참조. `display_name`은 `btrim` 뒤 1~30자이고 `@`를 넣지 못함(순위표에 이메일이 보이지 않게 함, 보안 검토 S-11). `role in ('setter','player')` |
 | `qz_contests` | `id`, `setter_id`, `title`, `starts_at`, `ends_at` | `created_at` | `setter_id`는 `qz_profiles(user_id)` 참조. `title`은 1~100자. `ends_at - starts_at between interval '6 minutes' and interval '24 hours'` |
 | `qz_sources`(더한 테이블) | 없음 | `contest_id`, `body`, `updated_at` | `contest_id` PK, `qz_contests(id)` 참조. `body`는 1~20,000자 |
-| `qz_questions` | `id`, `contest_id`, `body`, `choices`, `correct_choice`, `approved` | `criterion`, `evidence`, `evidence_source`, `origin`, `created_at` | `choices`는 `text[]`이고 `array_ndims(choices) = 1`, `array_length(choices,1) = 4`, `array_position(choices, null) is null`, 선택지마다 1~200자(보안 검토 S-5, S-14). `body`는 1~1,000자, `criterion`, `evidence`, `evidence_source`는 0~1,000자. `correct_choice between 1 and 4`. `approved` 기본값 `false`. `origin in ('manual','ai')` |
+| `qz_questions` | `id`, `contest_id`, `body`, `choices`, `approved`(`correct_choice`는 `qz_private.qz_answer_keys`로 옮김) | `criterion`, `evidence`, `evidence_source`, `origin`, `created_at` | `choices`는 `text[]`이고 `array_ndims(choices) = 1`, `array_length(choices,1) = 4`, `array_position(choices, null) is null`, 선택지마다 1~200자(보안 검토 S-5, S-14). `body`는 1~1,000자, `criterion`, `evidence`, `evidence_source`는 0~1,000자. `approved` 기본값 `false`. `origin in ('manual','ai')` |
 | `qz_attempts` | `id`, `contest_id`, `player_id`, `started_at`, `submitted_at`, `score` | `is_late`, `question_order`, `leave_count`, `last_leave_at` | `unique (contest_id, player_id)`(1회 응시, PRD R-16). `leave_count >= 0` 기본값 0 |
 | `qz_responses` | `attempt_id`, `question_id`, `choice` | `saved_at` | PK `(attempt_id, question_id)`. `choice between 1 and 4` |
+| `qz_private.qz_answer_keys`(옮긴 테이블) | `correct_choice`(`qz_questions`에서 옮김) | `question_id` | `question_id` PK, `qz_questions(id)` 참조, 문항을 지우면 함께 지움(`on delete cascade`). `correct_choice`는 비어 있을 수 없고 `between 1 and 4` |
 | `qz_ai_calls`(더한 테이블) | 없음 | `user_id`, `last_called_at`, `day`, `day_count` | `user_id` PK, `qz_profiles(user_id)` 참조. AI 초안의 호출 간격(10초)과 하루 횟수(사용자마다 20회)를 셈(보안 검토 S-3) |
 
 - 「시작 시각은 지금 이후」(PRD R-11)는 `now()`를 쓰므로 CHECK 제약에 넣지 않고 `qz_create_contest`가 검사함
@@ -169,17 +175,18 @@ erDiagram
 
 ### 4.3 RLS 정책과 테이블 권한
 
-- 결론: 7개 테이블 모두 RLS를 켜고, 읽기 정책 2개만 둠. 쓰기 정책은 없음
+- 결론: 8개 테이블 모두 RLS를 켜고, 읽기 정책 2개만 둠. 쓰기 정책은 없음. 정답 테이블은 노출하지 않는 스키마에 있어 스키마 사용 권한부터 없음
 
 | 테이블 | RLS | 정책 | `anon` 권한 | `authenticated` 권한 |
 |---|---|---|---|---|
 | `qz_profiles` | 켬 | `qz_profiles_select_own`: `for select to authenticated using (user_id = (select auth.uid()))` | 없음 | `select` |
 | `qz_contests` | 켬 | `qz_contests_select_all`: `for select to anon, authenticated using (true)` | 열 단위 `select (id, title, starts_at, ends_at)` | 열 단위 `select (id, title, starts_at, ends_at, setter_id)` |
 | `qz_sources` | 켬 | 없음 | 없음 | 없음 |
-| `qz_questions` | 켬 | 없음(정답 열을 숨기기 위함, Q-08) | 없음 | 없음 |
+| `qz_questions` | 켬 | 없음(문항의 읽기는 함수로만 함) | 없음 | 없음 |
 | `qz_attempts` | 켬 | 없음 | 없음 | 없음 |
 | `qz_responses` | 켬 | 없음 | 없음 | 없음 |
 | `qz_ai_calls` | 켬 | 없음 | 없음 | 없음 |
+| `qz_private.qz_answer_keys` | 켬 | 없음 | 없음(스키마 `usage`도 없음) | 없음(스키마 `usage`도 없음) |
 
 - 권한은 `revoke all on table public.qz_… from anon, authenticated`로 모두 회수한 뒤 위 표의 것만 줌. 정책이 허용해도 권한이 없으면 거절되고, 권한이 있어도 정책이 없으면 행이 보이지 않음(강의 노트 8.4.3.1목 b.1)의 권한과 정책의 구분)
 - `qz_contests`는 열 단위 권한으로 줌. 표 단위 권한이면 나중에 열을 더할 때 그 열도 외부인에게 바로 열리기 때문임. `setter_id`는 외부인에게 주지 않고, 로그인한 사용자에게만 「내 대회」 판정용으로 줌(보안 검토 S-16)
@@ -187,7 +194,8 @@ erDiagram
 - 트리거 `qz_attempts_lock_result`: `submitted_at`이 이미 있는 행의 `submitted_at`, `score`, `is_late` 변경과, 모든 행의 `started_at`, `question_order` 변경을 거절함(PRD R-17, R-24, R-36, 보안 검토 S-10)
 - 트리거 `qz_contests_lock_after_start`: 대회의 시작 시각 뒤 `starts_at`, `ends_at`, `setter_id`의 변경을 거절함. 쓰기 권한이 없어 직접 요청은 이미 막히지만, 다른 테이블의 두 번째 벽과 맞춤(공고 2.2절 3번, PRD R-15, 검토_261129_09.md 의견 7)
 - 트리거 `qz_responses_lock_after_submit`: 응시를 제출한 뒤 그 응시의 `qz_responses` 쓰기를 거절함(PRD R-17, 보안 검토 S-10)
-- 트리거 `qz_questions_lock_after_start`: 대회의 시작 시각 뒤 그 대회의 `qz_questions` 쓰기와, 승인한 행의 내용(`body`, `choices`, `correct_choice`, `criterion`, `evidence`, `evidence_source`) 수정을 거절함(PRD R-15, R-09, 보안 검토 S-10)
+- 트리거 `qz_questions_lock_after_start`: 대회의 시작 시각 뒤 그 대회의 `qz_questions` 쓰기와, 승인한 행의 내용(`body`, `choices`, `criterion`, `evidence`, `evidence_source`) 수정을 거절함(PRD R-15, R-09, 보안 검토 S-10)
+- 트리거 `qz_answer_keys_lock_after_start`: 문항이 속한 대회의 시작 시각 뒤 `qz_private.qz_answer_keys` 쓰기와, 승인한 문항의 정답 수정을 거절함. 정답을 옮기면서 이 잠금이 빠지지 않게 둠(공고 2.2절 3번, PRD R-15, 검토_261129_10_독립검토_원문.md 3장)
 
 ### 4.4 DB 함수 목록
 
@@ -208,7 +216,7 @@ erDiagram
 | `qz_setter_view(p_contest_id)` | authenticated | 자기 대회(R-26, R-28, R-51) | 자료, 모든 문항(정답 포함), 응시 목록(표시 이름, 시작과 제출 시각, 점수, 지각 여부, `leave_count`) |
 | `qz_contest_status(p_contest_id)` | anon, authenticated | 없음(읽기만 함). 로그인하지 않았으면 응시 상태는 「없음」(R-13, R-14, R-16, R-55, 검토_261129_09.md 의견 1) | 승인한 문항 수, 시작했는지, 끝났는지, 정답 공개 시각이 지났는지, 부른 사람의 응시 상태(없음, 진행 중, 제출함), 부른 사람이 이 대회의 출제자인지. 정답과 남의 응시는 돌려주지 않음 |
 | `qz_start_attempt(p_contest_id)` | authenticated | 프로필이 있음, 자기 대회가 아님, `starts_at <= now() and now() < ends_at`, 승인 문항 5~20개, 응시 기록 없음(R-06, R-13, R-14, R-16, R-24) | 응시 `id` |
-| `qz_get_attempt(p_contest_id)` | authenticated | 자기 응시. 응시가 없으면 「막힘: 응시 기록이 없음」을 냄(R-18, R-24, R-27, R-28) | 저장한 순서의 문항과, 문항마다 보이는 위치(1~4)와 선택지의 글, 고른 위치, `leave_count`, 남은 초, 제출 여부. 섞기 전 번호와 `correct_choice`는 돌려주지 않음(보안 검토 S-7) |
+| `qz_get_attempt(p_contest_id)` | authenticated | 자기 응시. 응시가 없으면 「막힘: 응시 기록이 없음」을 냄(R-18, R-24, R-27, R-28) | 저장한 순서의 문항과, 문항마다 보이는 위치(1~4)와 선택지의 글, 고른 위치, `leave_count`, 남은 초, 제출 여부. 섞기 전 번호와 정답은 돌려주지 않고, 정답 테이블을 읽지 않음(보안 검토 S-7) |
 | `qz_save_response(p_attempt_id, p_question_id, p_position)` | authenticated | 자기 응시, 제출 전, 그 응시의 문항, 위치 1~4. 위치를 `question_order`로 섞기 전 번호로 바꿔 저장함(R-17, R-18, R-24) | 없음 |
 | `qz_record_leave(p_attempt_id)` | authenticated | 자기 응시, 제출 전, 마지막 기록에서 1초 넘게 지남. 문장 1개(`update … where … and (last_leave_at is null or last_leave_at < now() - interval '1 second') returning leave_count`)로 처리해 동시 요청에서도 1번만 셈(R-25, 보안 검토 S-9) | 지금 `leave_count` |
 | `qz_submit_attempt(p_attempt_id)` | authenticated | 자기 응시, 제출 전. 제출 시각은 `now()`, 지각은 `now() > started_at + interval '5 minutes'`, 점수는 지각이면 0 아니면 맞힌 수(R-17, R-19~R-22, R-36, R-56) | `제출` 또는 `지각`, 점수 |
@@ -220,25 +228,38 @@ erDiagram
   - 근거 문장과 근거의 출처는 정규화한 길이가 0보다 커야 함. 근거 문장은 길이를 먼저 검사한 뒤, 정규화한 자료의 부분 문자열인지 대조함(빈 문자열은 어느 글에서나 부분 문자열이기 때문임)
   - 최상급 표현(「가장」, 「최초」, 「최고」, 「제일」, 「최대」, 「최소」)은 정규화한 본문과 선택지 4개에서 찾고, 있으면 정규화한 판단 기준의 길이가 0보다 커야 함
   - 선택지 4개는 정규화한 값으로 `count(distinct) = 4`여야 함
+- 정답 테이블 `qz_private.qz_answer_keys`를 다루는 함수는 아래 5개뿐임(검토_261129_10.md 10장)
+  - 쓰는 함수: `qz_save_question`(문항과 정답을 한 트랜잭션에서 두 테이블에 씀. 새 문항이면 정답 행을 함께 넣고, 초안을 고치면 정답 행도 고침)
+  - 읽는 함수: `qz_approve_question`(정답 행이 있는지 검사함), `qz_setter_view`(출제자에게 정답을 보임), `qz_submit_attempt`(채점), `qz_my_answers`(정답 공개 시각 뒤에만 정답을 보임)
+  - 읽지 않는 함수: `qz_get_attempt`, `qz_contest_status`, `qz_leaderboard`를 포함한 나머지 11개. 이 함수들의 본문에는 `qz_answer_keys`가 나오지 않음
+  - 문항을 지우면(`qz_delete_question`) 정답 행은 `on delete cascade`로 함께 지워지므로, 이 함수는 정답 테이블을 직접 다루지 않음
 - 도우미 함수(`qz_private`, `anon`과 `authenticated`에 사용 권한 없음): `parse_kst(text)`(6.2절), `norm(text)`(위 판정 방식), `has_superlative(text)`
 - 승인한 문항이 20개를 넘어도 21번째 승인은 막지 않음(공고에 막으라는 문장이 없음). 대신 출제자 화면에 「승인한 문항이 20개를 넘으면 응시를 시작할 수 없습니다」를 보이고, `qz_start_attempt`가 5~20개를 검사함(공고 2.2절 3번, PRD R-14, 검토_261129_09.md 의견 6)
 - 순위는 `rank() over (order by score desc, elapsed asc)`로 계산해 1, 1, 3이 됨(Q-09, PRD R-34)
 - 시각은 모두 DB의 `now()`로 판단함. Vercel 서버의 시계를 쓰지 않음(설계 답 3장)
 - 승인한 문항의 수정은 허용하지 않음. 승인 취소가 없으므로, 수정을 허용하면 승인 조건을 다시 검사하는 경로가 늘어나기 때문임(Q-10)
-- `db/schema.sql`에는 테이블, 제약, 정책과 함께 함수, 트리거, 권한(`grant`, `revoke`)을 내보냄. 규칙을 지키는 곳이 함수와 트리거이므로, 저장소를 점검하는 사람이 그것을 확인할 수 있어야 하기 때문임(보안 검토 S-17)
+- `db/schema.sql`에는 테이블, 제약, 정책과 함께 함수, 트리거, 권한(`grant`, `revoke`)을 내보내고, 스키마 `qz_private`(정답 테이블과 도우미 함수)도 함께 내보냄. 규칙을 지키는 곳이 함수와 트리거이므로, 저장소를 점검하는 사람이 그것을 확인할 수 있어야 하기 때문임(보안 검토 S-17)
+
+### 4.5 정답 분리의 점검(시험 계획에 넣음)
+
+- 결론: 정답을 옮긴 구조가 지켜지는지 4개 점검으로 확인하며, 4단계의 시험 계획에 그대로 넣음(검토_261129_10_독립검토_원문.md 3장)
+- 점검 1: `qz_private`의 사용 권한이 `anon`과 `authenticated`에 없음. `has_schema_privilege('anon','qz_private','usage')`와 `authenticated`에 대해 같은 쿼리가 모두 `false`임
+- 점검 2: 정답 테이블을 다루는 함수가 4.4절의 5개뿐임. `pg_proc`에서 본문(`prosrc`)에 `qz_answer_keys`가 든 함수를 뽑아 5개와 같은지 판정함
+- 점검 3: `qz_questions`에 `correct_choice` 열이 없음. `information_schema.columns`에서 확인함
+- 점검 4: 응시자의 로그인 상태로 `anon`과 `authenticated`에 실행 권한이 있는 모든 함수를 부르고, 정답 공개 시각 전의 응답 어디에도 정답 값이 없음. 같은 요청을 직접 요청(`/rest/v1/rpc/…`, `/rest/v1/qz_questions?select=correct_choice`)으로도 보내 확인함
 
 ## 5. 열린 질문의 결정(Q-01~Q-10)
 
 | 번호 | 고른 안 | 고르지 않은 대안 | 이유 |
 |---|---|---|---|
 | Q-01 | A(3장) | B, B', C(3.2절) | 서버 경로와 직접 요청에 같은 DB 함수의 검사가 걸림 |
-| Q-02 | `qz_sources` 테이블과 열 9개를 더함(4.2절) | 자료와 근거를 `qz_contests`나 별도 JSON 열에 넣음 | 대회마다 자료 1개(탐색 답 8번)를 PK로 강제할 수 있음 |
+| Q-02 | `qz_sources`와 `qz_ai_calls`를 더하고, 정답을 `qz_private.qz_answer_keys`로 옮김(4.2절) | 자료와 근거를 `qz_contests`나 별도 JSON 열에 넣음, 정답을 `qz_questions`에 그대로 둠 | 대회마다 자료 1개(탐색 답 8번)를 PK로 강제할 수 있음. 정답을 옮긴 이유는 Q-08 |
 | Q-03 | 값에 오프셋(`+09:00`, `Z`)이 있으면 그대로, 없으면 `+09:00`을 붙여 `timestamptz`로 바꿈. 서버와 DB(`qz_private.parse_kst`) 모두 같은 규칙을 씀(6.2절) | 서버의 시간대 설정에 맡김, 브라우저가 UTC로 바꿔 보냄 | 공고 2.6.10항이 두 형식을 모두 예로 듦. Vercel 서버는 UTC로 동작함(설계 답 3장) |
 | Q-04 | `qz_choose_role`이 행이 없을 때만 넣고, 수정 권한과 정책이 없으며, 트리거가 역할 변경을 거절함 | 가입 화면에서 선택, 서버 코드만 검사 | 강의 노트 8.5.4항의 「역할은 DB 함수만 정하게 함」 |
 | Q-05 | `qz_start_attempt`가 순서를 만들어 `question_order`에 저장함 | 화면을 열 때마다 응시 번호를 씨앗으로 섞음 | 이어 풀 때 순서가 같아야 함(PRD R-18). 저장하면 검증할 수 있음 |
 | Q-06 | `visibilitychange`(hidden)와 창의 `blur`를 함께 받되, 화면이 돌아오기 전의 두 번째 이벤트는 버림. 서버도 1초 안의 기록을 버림(6.4절) | `visibilitychange`만 셈 | 창을 옮기면 탭이 가려지지 않을 수 있음(설계 답 3장) |
 | Q-07 | 최상급 표현을 본문과 선택지 4개에서 찾음. 글은 NFC, 형식 문자 제거, 공백 정규화, 앞뒤 공백 제거를 거친 뒤 판정하고, 근거 문장은 길이가 0보다 클 때만 부분 문자열로 대조함(4.4절) | 본문에서만 찾음 | 공고 2.5절 3번은 「문항」이라고만 함. 넓게 잡으면 규칙 위반의 승인을 놓치지 않음 |
-| Q-08 | `qz_questions`에 직접 읽기를 열지 않고 함수로만 읽음 | 열 권한, 뷰 | 열린 경로가 없으면 숨김을 시험할 경로도 적음 |
+| Q-08 | 정답을 노출하지 않는 스키마의 `qz_private.qz_answer_keys`로 옮기고, 정해 둔 함수 5개만 다룸(4.4절). `qz_questions`에도 직접 읽기를 열지 않음 | 가. 같은 테이블에 두고 읽기를 닫음, 나. `public`의 별도 테이블, 라. 열 단위 권한 | 같은 실수 3개를 4개 구조에 넣어 실행한 결과, 가는 함수가 문항 행 전체를 돌려주는 실수 1개로 정답이 샜고, 나는 정답 테이블에 권한을 더하는 실수로 샜으며, 다(고른 안)는 3개 모두에서 새지 않았음. 라는 함수를 통한 실수를 막지 못하고 Supabase 문서가 권하지 않음(검토_261129_10.md 3장, 5장, 10장). 옮긴 자리는 `README.md` 3장에 명시함(공고 2.7.2항, 3.2절 5번) |
 | Q-09 | `rank()`(4.4절) | `dense_rank()`, 앱 코드에서 계산 | `rank()`가 공고의 1, 1, 3과 같음 |
 | Q-10 | 승인한 문항은 수정 불가, 시작 전 삭제만 가능 | 수정 뒤 다시 검사 | 승인 취소가 없어 다시 검사할 경로가 늘어남 |
 
@@ -352,7 +373,7 @@ erDiagram
 | R-12 | 칸 아래에 6분~24시간 안내 | 없음 | `qz_contests` CHECK |
 | R-13 | 시각 밖이면 응시 단추를 숨김 | 없음 | `qz_start_attempt` |
 | R-14 | 문항 수가 모자라거나 20개를 넘으면 안내 | `qz_contest_status`로 승인한 문항 수를 읽음 | `qz_start_attempt` |
-| R-15 | 시작 뒤에는 편집 칸과 단추를 숨김 | 없음 | 편집 함수 4개가 대회 행을 잠그고 `starts_at > now()` 검사, `qz_questions_lock_after_start`, `qz_contests_lock_after_start` |
+| R-15 | 시작 뒤에는 편집 칸과 단추를 숨김 | 없음 | 편집 함수 4개가 대회 행을 잠그고 `starts_at > now()` 검사, `qz_questions_lock_after_start`, `qz_contests_lock_after_start`, `qz_answer_keys_lock_after_start` |
 | R-16 | 응시 기록이 있으면 `start-attempt` 대신 이어 풀기 | `qz_contest_status`로 응시 상태를 읽음 | `unique (contest_id, player_id)`, `qz_start_attempt` |
 | R-17 | 제출 뒤 선택지와 제출 단추를 누를 수 없게 함 | 없음 | `qz_save_response`, `qz_submit_attempt`, `qz_attempts_lock_result`, `qz_responses_lock_after_submit` |
 | R-18 | 한 화면에 모든 문항, 고를 때마다 저장 | 서버 액션으로 저장 | `qz_get_attempt`, `qz_save_response` |
@@ -365,7 +386,7 @@ erDiagram
 | R-25 | 이벤트 받기와 중복 버림(6.4절) | `/api/attempts/[id]/leave` | `qz_record_leave` |
 | R-26 | 출제자 화면의 응시 목록에 `leave-count` | 없음 | `qz_setter_view` |
 | R-27 | 응시 화면에 횟수와 안내 | 없음 | `qz_get_attempt` |
-| R-28 | 공개 전에는 정답을 그리지 않음 | 없음 | `qz_questions` 직접 읽기 없음, `qz_get_attempt`, `qz_my_answers` |
+| R-28 | 공개 전에는 정답을 그리지 않음 | 없음 | 정답은 `qz_private.qz_answer_keys`(스키마 사용 권한 없음), 정답을 다루는 함수 5개(4.4절), `qz_my_answers`의 공개 시각 검사, 4.5절의 점검 |
 | R-29 | 제출 직후 점수 | 없음 | `qz_submit_attempt`, `qz_my_answers` |
 | R-30 | 공개 전 `my-answer-row`에 정답 낱말 없음 | 없음 | `qz_my_answers` |
 | R-31 | 남의 답안 화면 없음 | 없음 | `qz_my_answers`는 `auth.uid()`의 응시만 |
@@ -373,7 +394,7 @@ erDiagram
 | R-33 | 순위표 열 4개 | 없음 | `qz_leaderboard`가 4개 값만 돌려줌 |
 | R-34 | 같은 순위 표시 | 없음 | `rank()` |
 | R-35 | 로그인 없이 순위표 | 없음 | `qz_leaderboard`를 `anon`에 줌 |
-| R-36 | 수정 화면 없음 | 수정 경로 없음 | 권한 없음, 트리거 5개(4.3절) |
+| R-36 | 수정 화면 없음 | 수정 경로 없음 | 권한 없음, 트리거 6개(4.3절) |
 | R-37 | 금지 동작은 숨기거나 누를 수 없게 하고, 직접 오면 `result`에 「막힘」 | 함수의 「막힘」 메시지를 보임 | 함수가 `막힘: …` 예외 |
 | R-38 | 없음 | 경로 처리기의 `Origin` 확인 | 모든 쓰기를 함수로만, RLS 켬, 권한 회수, 함수 실행 권한 점검 쿼리(3.3절) |
 | R-39 | `ai-draft` | `/api/contests/[id]/ai-draft`(6.3절) | `qz_ai_precheck`, `qz_save_question(origin='ai')` |
@@ -400,7 +421,9 @@ erDiagram
 | R-63 | 없음 | 서버가 사용자의 로그인 정보로 함수 호출(3장) | RLS, 함수, 권한(4장) |
 | R-64 | 없음 | 키는 서버 환경 변수, `NEXT_PUBLIC_` 금지. 로그인 판정은 `getClaims()` | 비밀 키는 실행 중인 앱에서 쓰지 않음 |
 | R-65 | 없음 | 없음 | `db/schema.sql` 내보내기(함수, 트리거, 권한 포함) |
-| R-66~R-72 | 없음 | 없음 | 4.2절의 테이블과 열 |
+| R-66~R-69 | 없음 | 없음 | 4.2절의 테이블과 열 |
+| R-70 | 없음 | 없음 | `qz_questions`(정답 열 없음), `qz_private.qz_answer_keys`(`question_id`, `correct_choice`). 옮긴 구조는 `README.md` 3장 |
+| R-71~R-72 | 없음 | 없음 | 4.2절의 테이블과 열 |
 | R-73 | 없음 | `scripts/seed-grading-accounts`(비밀 키, 로컬) | `auth.users`, `qz_profiles` |
 | R-74 | 없음 | `README.md` | 없음 |
 | R-75 | 6.5절의 흐름 | 서버 액션 뒤 다음 화면으로 보냄 | 없음 |
@@ -571,4 +594,5 @@ erDiagram
 |---|---|---|---|---|---|
 | 2026-11-29 | 3단계(설계) | 처음 씀 | 설계 답(검토_261129_07.md), 화면의 품질(검토_261129_05.md) | 없음 | 2689fb7 |
 | 2026-11-29 | 3단계(설계 검토) | 3.3절, 3.4절(새로 둠), 3.5절(번호 바뀜), 4.1절~4.4절, 5장 Q-03, Q-07, 6.1절~6.3절, 7장 R-04, R-15, R-17, R-24, R-36, R-38, R-39, R-42~R-45, R-64, R-65, 10장, 11장 | 보안 검토 지적 17건(`docs/DESIGN_보안검토_2689fb7.md`)과 설계 답 2장의 조건 4 | 없음(PRD는 바뀌지 않음. 구현 계획과 시험 계획은 이 판으로 씀) | 5600b0b |
-| 2026-11-29 | 3단계(설계 검토, 총괄 세션) | 4.3절(`qz_contests_lock_after_start`), 4.4절(`qz_contest_status`, `qz_get_attempt`, 21번째 승인), 3.4절(함수 16개), 3.5절(계정 스크립트), 6.1절(대회 목록), 6.5절(자료 저장, 제출 뒤 링크), 6.6절(새로 둠), 7장 R-14, R-15, R-16, R-36, R-49, R-55, R-60, 8.6절, 11장 S-8, S-11 | 검토_261129_09.md 의견 1~8(채점 흐름이 멈출 수 있는 곳과 정해지지 않은 곳) | 없음(PRD의 요구사항은 바뀌지 않음. `git grep`으로 R-14, R-15, R-16, R-49, R-55, R-60, R-73, R-75, R-78을 찾은 결과 수행 세션의 산출물은 `docs/DESIGN.md`, `docs/PRD.md`, `README.md`뿐이며, PRD와 `README.md`는 이 고침으로 바뀔 내용이 없음. 구현 계획과 시험 계획은 아직 없음) | 이 커밋(다음 커밋에서 채움) |
+| 2026-11-29 | 3단계(설계 검토, 총괄 세션) | 4.3절(`qz_contests_lock_after_start`), 4.4절(`qz_contest_status`, `qz_get_attempt`, 21번째 승인), 3.4절(함수 16개), 3.5절(계정 스크립트), 6.1절(대회 목록), 6.5절(자료 저장, 제출 뒤 링크), 6.6절(새로 둠), 7장 R-14, R-15, R-16, R-36, R-49, R-55, R-60, 8.6절, 11장 S-8, S-11 | 검토_261129_09.md 의견 1~8(채점 흐름이 멈출 수 있는 곳과 정해지지 않은 곳) | 없음(PRD의 요구사항은 바뀌지 않음. `git grep`으로 R-14, R-15, R-16, R-49, R-55, R-60, R-73, R-75, R-78을 찾은 결과 수행 세션의 산출물은 `docs/DESIGN.md`, `docs/PRD.md`, `README.md`뿐이며, PRD와 `README.md`는 이 고침으로 바뀔 내용이 없음. 구현 계획과 시험 계획은 아직 없음) | ca87ccb |
+| 2026-11-29 | 3단계(설계 검토, 신 교수의 문제 제기) | 3.4절, 4.1절(ER), 4.2절, 4.3절(정답 테이블의 권한과 트리거 `qz_answer_keys_lock_after_start`), 4.4절(정답을 다루는 함수 5개, `schema.sql`의 `qz_private`), 4.5절(새로 둠), 5장 Q-02와 Q-08, 7장 R-15, R-28, R-36, R-70 | 정답을 노출하지 않는 스키마의 테이블로 옮김(검토_261129_10.md 10장, 독립 검토 원문 3장의 고칠 곳 목록) | `docs/PRD.md` R-70과 13장, `README.md` 3장(같은 커밋에서 고침). 구현 계획과 시험 계획은 아직 없음 | 이 커밋(다음 커밋에서 채움) |
