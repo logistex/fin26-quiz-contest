@@ -17,3 +17,11 @@ node_modules
 
 # 착수 계획(커밋 여부는 신 교수가 정함)
 docs/착수계획/
+
+# 대화 기록과 제출용 압축 파일(공고 4.1절 6번)
+session-export-*.zip
+*_대화기록.zip
+*_저장소.zip
+
+# Vercel 연결 정보
+.vercel
