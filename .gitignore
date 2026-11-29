@@ -16,7 +16,7 @@ node_modules
 .claude/settings.local.json
 
 # 착수 계획(커밋 여부는 신 교수가 정함)
-docs/착수계획/
+docs/1_착수계획/
 
 # 대화 기록과 제출용 압축 파일(공고 4.1절 6번)
 session-export-*.zip
