@@ -1,0 +1,52 @@
+사례 E03의 구현 수준 「다」와 경계값 5개: 원격 DB의 실제 함수에 넣은 실행
+실행 시각(한국): 2026-11-30 15:32~15:34
+실행: 총괄02, Supabase MCP execute_sql(원격 DB recipe4fridge, 마이그레이션 0001~0009 적용 상태)
+방법: DO 블록 1개 안에서 request.jwt.claims를 채점용 계정의 사용자 번호로 바꿔 가며 public의 qz_ 함수를 부르고,
+      결과를 글로 모은 뒤 마지막에 예외를 던져 블록 전체를 되돌림(원격에 남는 행 없음).
+      시각을 옮길 때만 set local session_replication_role = replica로 트리거를 잠시 끄고 곧 origin으로 되돌림.
+      트랜잭션 안에서 now()는 고정되므로 「정확히 5분」과 「종료 시각 정각」을 넣을 수 있음.
+
+== 1. 대회 길이와 시작 시각(출제자1, 시작 = 지금 + 1분)
+$ do $$ ... for c in (5분 59초, 6분, 24시간, 24시간 1초) loop perform public.qz_create_contest('[시험용] 경계-'||label, 시작, 시작+길이, ''); ... end loop;
+        perform public.qz_create_contest('[시험용] 경계-과거', 시작-2분, 시작+10분, ''); raise exception 'RESULT ...'; end $$;
+ERROR:  P0001: RESULT(모두 되돌림) start=now+1m: len 5m59s => 막힘: 대회 길이는 6분 이상 24시간 이하임; len 6m => 저장됨; len 24h => 저장됨; len 24h1s => 막힘: 대회 길이는 6분 이상 24시간 이하임; start 1분 전 => 막힘: 시작 시각은 지금 이후여야 함;
+
+== 2. 응시 시작, 문항 수, 지각, 제출 뒤 변경, 정답 공개, 순위표
+절차(DO 블록 1개):
+ - 출제자1이 대회 2개를 만듦(c4: 승인 4개, c5: 승인 5개. 정답은 모두 섞기 전 2번)
+ - 응시자1이 시작 전의 c5에 qz_start_attempt
+ - 두 대회의 starts_at을 now()로 옮김 → 응시자1이 c4, c5에 qz_start_attempt, c5에 한 번 더
+ - 응시자1의 qz_get_attempt 응답의 열쇠를 뽑음
+ - 응시자2, 응시자3이 c5에 응시 시작. 세 응시 모두 qz_save_response로 정답 5개를 고름
+ - started_at을 응시자1은 2분 전, 응시자2는 5분 1초 전, 응시자3은 정확히 5분 전으로 옮김 → 차례로 qz_submit_attempt
+ - 응시자1이 한 번 더 제출, 제출 뒤 qz_save_response
+ - T-71: update public.qz_attempts set score = 99 (응시자2의 응시), update public.qz_responses set choice = 1 (응시자1의 응시)
+ - 응시자1의 qz_my_answers(공개 전), 로그인 없는 역할의 qz_leaderboard
+ - c5의 ends_at을 now()로 옮김 → 깃허브시험 계정의 qz_start_attempt, 응시자1의 qz_my_answers
+ - c5의 ends_at을 now() - 5분으로 옮김 → 응시자1의 qz_my_answers
+출력:
+ERROR:  P0001: RESULT(모두 되돌림): [replica 가능] 시작 전 응시 => 막힘: 대회 시간이 아님; 승인 4개 => 막힘: 승인한 문항이 5개 이상 20개 이하여야 응시할 수 있음; 시작 시각 정각, 승인 5개 => 시작됨; 두 번째 응시 => 막힘: 이미 응시했음; get_attempt 열쇠: score,is_late,questions,submitted,attempt_id,leave_count,remaining_seconds / 문항 열쇠: body,choices,question_id,chosen_position; 2분 제출 => {"score": 5, "result": "제출"}; 두 번째 제출 => 막힘: 이미 제출했음; 제출 뒤 답 저장 => 막힘: 제출한 답안은 바꿀 수 없음; 5분 1초 제출(정답 5개) => {"score": 0, "result": "지각"}; 정확히 5분 제출 => {"score": 5, "result": "제출"}; T-71 점수 고침 => 막힘: 제출한 응시의 결과는 바꿀 수 없음; T-71 제출한 답 고침 => 막힘: 제출한 답안은 바꿀 수 없음; 공개 전 내 답안: score=5 revealed=false 정답 글이 있는 행=0 행의 열쇠=body,my_choice,correct_choice; 순위표(로그인 없음) => [{"name": "응시자1", "rank": 1, "score": 5, "elapsed": 120}, {"name": "응시자3", "rank": 2, "score": 5, "elapsed": 300}]; 종료 시각 정각 응시 => 막힘: 대회 시간이 아님; 종료 정각(공개 5분 전): revealed=false; 종료+5분 정각: revealed=true 정답 글이 있는 행=5;
+
+판정
+ - 사례 E03: 정답 5개를 고른 뒤 5분 1초에 제출하면 「지각」이고 0점임. 정확히 5분은 「제출」이고 5점임(공고 2.2절 5번 「제한 시간이 지난 뒤」)
+ - 지각한 응시자2는 순위표에 없음(공고 2.3절 4번)
+ - 공개 전의 내 답안에는 정답 글이 0개이고 문항별 맞고 틀림의 열쇠가 없음(공고 2.3절 2번)
+ - 응시 화면의 응답에 정답과 섞기 전 번호의 열쇠가 없음(보안 검토 S-7)
+
+== 3. 트리거(T-15, T-26). 문장마다 begin; …; rollback;
+$ update public.qz_profiles set role='setter' where user_id='<응시자1>';
+ERROR:  P0001: 막힘: 역할은 바꿀 수 없음 / CONTEXT: qz_private.qz_profiles_lock_role()
+$ update public.qz_contests set ends_at = ends_at + interval '1 minute' where id='<시작한 대회>';
+ERROR:  P0001: 막힘: 시작한 대회의 시각과 출제자는 바꿀 수 없음 / CONTEXT: qz_private.qz_contests_lock_after_start()
+$ update qz_private.qz_answer_keys set correct_choice = 1 where question_id='<그 대회의 문항>';
+ERROR:  P0001: 막힘: 시작한 대회의 정답은 바꿀 수 없음 / CONTEXT: qz_private.qz_answer_keys_lock_after_start()
+$ update public.qz_questions set approved = true where id='<그 대회의 문항>';
+ERROR:  P0001: 막힘: 시작한 대회의 문항은 바꿀 수 없음 / CONTEXT: qz_private.qz_questions_lock_after_start()
+$ insert into public.qz_questions (contest_id, body, choices) values ('<시작한 대회>', 'x', array['a','b','c','d']);
+ERROR:  P0001: 막힘: 시작한 대회의 문항은 바꿀 수 없음 / CONTEXT: qz_private.qz_questions_lock_after_start()
+ - 실행하지 않은 것: delete from public.qz_questions(되돌리는 트랜잭션 안이어도 답변 검사 훅이 행을 지우는 문장을 막음)
+
+== 4. 실행 뒤의 원격 상태
+$ select … from public.qz_contests where title like '%경계%' …
+[{"boundary_left":0,"contests":8,"attempts":0,"submitted":0,"p1_role":"player","other_tables":26}]
+git log -1: b3898d1 docs: 보고서 초안 5.1절의 칸 이름 2개를 화면에서 확인해 고침

@@ -1,0 +1,39 @@
+묶음 A 첫 배포 검토: 배포 앱에서 응시자의 화면 흐름과 표지 점검
+실행 시각(한국): 2026-11-30 15:36~15:40
+실행: 총괄02, 어사이드 브라우저(깃허브 로그인으로 들어가 있던 응시자 계정 「깃허브시험」), https://fin26-quiz-contest.vercel.app
+build-sha: b3898d1(화면 아래의 표지에서 읽음. 마지막 코드 커밋은 09b9425)
+방법: 표지(data-testid)만 눌러 이동함. 화면마다 공고 2.6.11항의 점검 코드와 같은 목록으로 ① 공고 표지와 ② 공고에 없는 이름을 뽑음(×n은 그 표지의 개수)
+
+1. 첫 화면 /
+ ① logout, contest-link×8, build-sha, submitter  ② 없음
+ 글: 「깃허브시험(응시자)로 로그인했습니다」, 「시험용 대회」 묶음에 대회 8개(접혀 있지 않음)
+2. contest-link(「[시험용] 시험-P10-15:31」) → 대회 화면
+ ① result, start-attempt, leaderboard-link, build-sha, submitter  ② 없음
+ 글: 「진행 중 · 시작 2026년 11월 30일 15:33 · 종료 2026년 11월 30일 15:43(한국 시각)」
+3. start-attempt → 응시 화면 /contests/<id>/attempt (다른 단추 없이 바로 열림)
+ ① attempt-question×5, answer-choice×20, submit-answers, result, build-sha, submitter  ② 없음
+ 글: 「남은 시간 4분 58초(시간이 지나도 낼 수 있으나 지각으로 0점입니다)」, 「응시 화면을 0번 벗어났습니다. 이 횟수는 출제자에게 보입니다.」
+ 문항 순서: 5번, 3번, 2번, 4번, 1번(스크립트로 응시한 응시자1의 순서 1번, 3번, 4번, …과 다름)
+ answer-choice의 요소: <label data-testid="answer-choice"><input type="radio" …>15</label>
+4. 문항마다 정답의 answer-choice를 누른 뒤 새로 고침
+ 고른 5개가 그대로 표시됨(15, 13, 12, 14, 11), 문항 순서가 같음, 「남은 시간 4분 35초」, start-attempt는 없음
+5. submit-answers
+ result: 「제출: 답안을 냈습니다. 점수는 5점입니다」
+ ① attempt-question×5, answer-choice×20, submit-answers(disabled), result, my-answers-link, leaderboard-link, build-sha, submitter  ② 없음
+6. my-answers-link → /contests/<id>/my
+ ① my-answers, my-score, my-answer-row×5, my-choice×5, leaderboard-link, build-sha, submitter  ② 없음. correct-choice는 없음(정답 공개 전)
+ 글: 「점수 5」, 「문항별 결과는 2026년 11월 30일 15:48(한국 시각)부터 볼 수 있습니다.」
+ my-answer-row 안에 「정답」, 「오답」, 「맞음」, 「틀림」, ✓가 든 행: 0개
+7. 대회 화면으로 돌아감
+ ① result, my-answers-link, leaderboard-link, build-sha, submitter  ② 없음. start-attempt는 없음
+8. leaderboard-link → /contests/<id>/leaderboard
+ ① leaderboard-row×2, rank×2, name×2, score×2, elapsed×2, build-sha, submitter  ② 없음
+ 행: 「1|응시자1|5|0」, 「2|깃허브시험|5|27」(숫자만 있음)
+9. 로그인하지 않은 요청(curl)
+ /contests/<id>            200  build-sha, leaderboard-link, result, submitter
+ /contests/<id>/leaderboard 200  leaderboard-row×2, rank×2, name×2, score×2, elapsed×2, build-sha, submitter
+ /contests/<id>/my          307 → /
+ /contests/<id>/attempt     307 → /
+ /contests/new              307 → /
+
+하지 않은 것: 출제자의 화면(대회 개최, 문항 넣기와 승인, 응시 목록)과 ai-draft의 실제 호출. 채점용 출제자 계정의 비밀번호를 운영 주소의 로그인 칸에 넣어야 하는데, 총괄02는 비밀번호를 웹 화면의 입력 칸에 넣지 않음
