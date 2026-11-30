@@ -22,6 +22,7 @@ export function AttemptForm({ contestId, data }: { contestId: string; data: Atte
     data.submitted ? (data.is_late ? "지각: 점수는 0점입니다" : `제출: 점수는 ${data.score ?? 0}점입니다`) : "",
   );
   const [remaining, setRemaining] = useState(data.remaining_seconds);
+  const [leaveCount, setLeaveCount] = useState(data.leave_count);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -29,6 +30,35 @@ export function AttemptForm({ contestId, data }: { contestId: string; data: Atte
     const timer = setInterval(() => setRemaining((s) => Math.max(0, s - 1)), 1000);
     return () => clearInterval(timer);
   }, [submitted]);
+
+  // Leaving the screen (DESIGN 6.4): hidden tab or window blur counts once until the screen
+  // is visible and focused again. The server drops a second record within 1 second.
+  useEffect(() => {
+    if (submitted) return;
+    let away = false;
+    const leave = () => {
+      if (away) return;
+      away = true;
+      fetch(`/api/attempts/${data.attempt_id}/leave`, { method: "POST", keepalive: true })
+        .then((r) => r.json())
+        .then((j: { leave_count?: number }) => {
+          if (typeof j.leave_count === "number") setLeaveCount(j.leave_count);
+        })
+        .catch(() => {});
+    };
+    const back = () => {
+      if (document.visibilityState === "visible" && document.hasFocus()) away = false;
+    };
+    const onVisibility = () => (document.visibilityState === "hidden" ? leave() : back());
+    document.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener("blur", leave);
+    window.addEventListener("focus", back);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("blur", leave);
+      window.removeEventListener("focus", back);
+    };
+  }, [submitted, data.attempt_id]);
 
   async function pick(questionId: string, position: number) {
     setChosen((c) => ({ ...c, [questionId]: position }));
@@ -51,7 +81,7 @@ export function AttemptForm({ contestId, data }: { contestId: string; data: Atte
   return (
     <>
       {!submitted && <p>남은 시간 {mm}분 {ss}초(시간이 지나도 낼 수 있으나 지각으로 0점입니다)</p>}
-      <p>응시 화면을 {data.leave_count}번 벗어났습니다. 이 횟수는 출제자에게 보입니다.</p>
+      <p>응시 화면을 {leaveCount}번 벗어났습니다. 이 횟수는 출제자에게 보입니다.</p>
       {data.questions.map((q, i) => (
         <fieldset key={q.question_id} data-testid="attempt-question" disabled={submitted}>
           <legend>{i + 1}. {q.body}</legend>
