@@ -16,6 +16,8 @@ const ALL = ["login-email", "login-password", "login-submit", "login-github", "l
 
 // Same check as the notice's 2.6.11 code: every data-testid on the page must be one of the notice's names.
 async function tagCheck(page: Page, mustHave: string[]) {
+  // wait until the screen that should hold these tags has rendered (review: checks ran before the screen changed)
+  for (const t of mustHave) await expect(page.getByTestId(t).first()).toBeAttached();
   const here = await page.evaluate(() => [...new Set([...document.querySelectorAll("[data-testid]")].map((e) => e.getAttribute("data-testid")))]);
   const unknown = here.filter((t) => !ALL.includes(t as string));
   expect(unknown, "notice에 없는 표지").toEqual([]);
@@ -105,6 +107,7 @@ test("setter: open a contest, save and approve 5 questions; player flow with RUN
   const player = await playerCtx.newPage();
   await login(player, "haewoong150+player1@gmail.com", process.env.GRADING_PLAYER1_PASSWORD);
   await player.getByTestId("contest-link").filter({ hasText: title }).click();
+  await expect(player.getByTestId("start-attempt")).toBeVisible();
   await tagCheck(player, ["start-attempt", "leaderboard-link"]); // T-95
   await player.getByTestId("start-attempt").click();
   await expect(player.getByTestId("attempt-question")).toHaveCount(5);
@@ -116,6 +119,7 @@ test("setter: open a contest, save and approve 5 questions; player flow with RUN
   }
   await player.getByTestId("submit-answers").click();
   await expect(player.getByTestId("result")).toHaveText(/^제출/);
+  await expect(player.getByTestId("my-answers-link")).toBeVisible();
   await tagCheck(player, ["my-answers-link", "leaderboard-link"]); // T-98
   await player.getByTestId("my-answers-link").click();
   await expect(player.getByTestId("my-score")).toHaveText("5");
