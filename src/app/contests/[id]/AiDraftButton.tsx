@@ -24,8 +24,12 @@ export function AiDraftButton({ contestId }: { contestId: string }) {
     }
     setBusy(false);
     // The route handler already set the one-time result cookie when it failed.
-    void result;
     router.refresh();
+    // On failure, move focus to the manual question fields (PRD R-41). autoFocus cannot do this:
+    // the field is already on screen, so React does not focus it again when the page is redrawn.
+    if (result.startsWith("실패")) {
+      (document.querySelector('[data-testid="question-body"]') as HTMLTextAreaElement | null)?.focus();
+    }
   }
 
   return (
