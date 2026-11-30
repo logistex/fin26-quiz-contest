@@ -54,6 +54,11 @@ a { color: var(--color-accent); text-underline-offset: 3px; }
 a:hover { text-decoration-thickness: 2px; }
 
 :focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+/* The calendar button inside a datetime-local field takes focus itself, and the field then stops matching
+   :focus and :focus-visible. Keep the field's outline and draw the button's ring with the same values
+   (DESIGN 8.5). Chromium ignores :focus-visible written on the button, so the field's state is used. */
+input[type="datetime-local"]:focus-within { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+input[type="datetime-local"]:focus-within:not(:focus)::-webkit-calendar-picker-indicator { outline: 2px solid var(--color-accent); outline-offset: 2px; }
 
 .site-main { flex: 1; width: 100%; max-width: 960px; margin: 0 auto; padding: var(--sp-6) var(--sp-4); }
 .narrow { max-width: 720px; }
@@ -119,7 +124,7 @@ fieldset { border: 1px solid var(--color-divider); border-radius: var(--radius-l
 legend { font-weight: 600; padding: 0 var(--sp-2); }
 fieldset:disabled { opacity: 0.8; }
 
-/* Choices on the attempt screen: one per line with room around each (was stuck together) */
+/* Choices on the attempt and role screens: one per line with room around each (was stuck together) */
 .choice {
   display: flex;
   align-items: center;
@@ -133,7 +138,21 @@ fieldset:disabled { opacity: 0.8; }
   cursor: pointer;
 }
 .choice:has(input:checked) { border-color: var(--color-accent); }
-.choice input { width: 20px; height: 20px; margin: 0; accent-color: var(--color-accent); }
+/* Radios: drawn with the design values instead of the browser's default look (DESIGN 8.3, PRD R-77).
+   A radio stays round, so 50% is the one corner value outside the 6px/12px steps. */
+input[type="radio"] {
+  appearance: none;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  border: 1px solid var(--color-border);
+  border-radius: 50%;
+  background: var(--color-surface);
+  color: inherit;
+  cursor: pointer;
+}
+input[type="radio"]:checked { border: 6px solid var(--color-accent); }
 
 /* Tables */
 table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }

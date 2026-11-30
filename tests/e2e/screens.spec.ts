@@ -38,7 +38,9 @@ async function measure(page: Page, name: string, mustHave: string[]) {
       const s = getComputedStyle(e);
       colors.add(s.color); colors.add(s.backgroundColor);
       if (s.borderTopStyle !== "none" && parseFloat(s.borderTopWidth) > 0) colors.add(s.borderTopColor);
-      if (["BUTTON", "INPUT", "TEXTAREA", "FIELDSET", "LABEL", "SECTION", "FORM", "DIV", "P", "A"].includes(e.tagName)) radii.add(s.borderTopLeftRadius);
+      // a radio is round by convention: its 50% is the only value allowed outside the 6px/12px steps (DESIGN 8.4)
+      const roundRadio = e instanceof HTMLInputElement && e.type === "radio" && s.borderTopLeftRadius === "50%";
+      if (!roundRadio && ["BUTTON", "INPUT", "TEXTAREA", "FIELDSET", "LABEL", "SECTION", "FORM", "DIV", "P", "A"].includes(e.tagName)) radii.add(s.borderTopLeftRadius);
     }
     const here = [...new Set([...document.querySelectorAll("[data-testid]")].map((e) => e.getAttribute("data-testid") as string))];
     const buttons = [...document.querySelectorAll<HTMLElement>("button, .btn, .btn-primary")].filter((e) => e.offsetParent !== null);

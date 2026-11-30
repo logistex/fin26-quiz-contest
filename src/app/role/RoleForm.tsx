@@ -8,10 +8,10 @@ export function RoleForm() {
     <form action={action} className="card narrow">
       <fieldset>
         <legend>역할(한 번 정하면 바꿀 수 없습니다)</legend>
-        <label>
+        <label className="choice">
           <input type="radio" name="role" value="setter" required /> 출제자: 대회를 열고 문항을 넣습니다
         </label>
-        <label>
+        <label className="choice">
           <input type="radio" name="role" value="player" /> 응시자: 대회에 응시합니다
         </label>
       </fieldset>
