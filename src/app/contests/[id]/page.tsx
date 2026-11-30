@@ -8,6 +8,7 @@ import { contestState, hasStarted, type ContestRow } from "@/lib/contests";
 import { formatKst } from "@/lib/time";
 import { getViewer } from "@/lib/viewer";
 import { readFlash } from "@/lib/flash";
+import { SessionBar } from "@/components/SessionBar";
 import { ResultMessage } from "./ResultMessage";
 import { SetterPanel, type SetterData } from "./SetterPanel";
 import { PlayerPanel, type ContestStatus } from "./PlayerPanel";
@@ -45,6 +46,7 @@ export default async function ContestPage({ params, searchParams }: PageProps<"/
       <p className="breadcrumb">
         <Link href="/">대회 목록</Link>
       </p>
+      <SessionBar viewer={viewer} />
       <h1>{c.title}</h1>
       <p className="lead">
         {contestState(c)} · 시작 {formatKst(c.starts_at)} · 종료 {formatKst(c.ends_at)}(한국 시각)

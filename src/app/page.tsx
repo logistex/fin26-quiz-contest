@@ -3,7 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ContestList } from "@/components/ContestList";
 import { LoginForm } from "@/components/LoginForm";
-import { LogoutButton } from "@/components/LogoutButton";
+import { SessionBar } from "@/components/SessionBar";
 import { listContests } from "@/lib/contests";
 import { getViewer } from "@/lib/viewer";
 
@@ -18,14 +18,7 @@ export default async function Home() {
     <>
       <h1>대회 목록</h1>
       <p className="lead">출제자가 대회를 열고, 응시자는 5분 안에 풀며, 누구나 순위표를 볼 수 있습니다.</p>
-      {viewer.profile ? (
-        <p className="actions">
-          {viewer.profile.display_name}({viewer.profile.role === "setter" ? "출제자" : "응시자"})로 로그인했습니다.{" "}
-          <LogoutButton />
-        </p>
-      ) : (
-        <LoginForm />
-      )}
+      {viewer.profile ? <SessionBar viewer={viewer} /> : <LoginForm />}
       {viewer.profile?.role === "setter" && (
         <p>
           <Link data-testid="contest-new" href="/contests/new" className="btn-primary">

@@ -7,6 +7,7 @@ import { createClient } from "@/lib/supabase/server";
 import { formatKst } from "@/lib/time";
 import { getViewer } from "@/lib/viewer";
 
+import { SessionBar } from "@/components/SessionBar";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "내 답안" };
 
@@ -29,6 +30,7 @@ export default async function MyAnswersPage({ params }: PageProps<"/contests/[id
       <p className="breadcrumb">
         <Link href="/">대회 목록</Link> · <Link href={`/contests/${id}`}>대회로 돌아가기</Link>
       </p>
+      <SessionBar viewer={viewer} />
       <h1>내 답안</h1>
       <section data-testid="my-answers" className="card">
         <p>

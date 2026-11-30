@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getViewer } from "@/lib/viewer";
+import { SessionBar } from "@/components/SessionBar";
 import { NewContestForm } from "./NewContestForm";
 
 export const dynamic = "force-dynamic";
@@ -16,6 +17,7 @@ export default async function NewContestPage() {
       <p className="breadcrumb">
         <Link href="/">대회 목록</Link>
       </p>
+      <SessionBar viewer={viewer} />
       <h1>새 대회 열기</h1>
       <NewContestForm />
     </>

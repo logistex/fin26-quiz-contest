@@ -4,6 +4,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 
+import { SessionBar } from "@/components/SessionBar";
+import { getViewer } from "@/lib/viewer";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "순위표" };
 
@@ -17,11 +19,13 @@ export default async function LeaderboardPage({ params }: PageProps<"/contests/[
   if (!contest) notFound();
   const { data } = await supabase.rpc("qz_leaderboard", { p_contest_id: id });
   const rows = (data as Row[] | null) ?? [];
+  const viewer = await getViewer();
   return (
     <>
       <p className="breadcrumb">
         <Link href="/">대회 목록</Link> · <Link href={`/contests/${id}`}>대회로 돌아가기</Link>
       </p>
+      <SessionBar viewer={viewer} />
       <h1>{(contest as { title: string }).title} 순위표</h1>
       <p className="lead">제한 시간 안에 제출한 응시만 보입니다. 점수가 같으면 걸린 시간이 짧은 사람이 앞섭니다.</p>
       {rows.length === 0 ? (

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getViewer } from "@/lib/viewer";
+import { SessionBar } from "@/components/SessionBar";
 import { AttemptForm, type AttemptData } from "./AttemptForm";
 
 export const dynamic = "force-dynamic";
@@ -23,6 +24,7 @@ export default async function AttemptPage({ params }: PageProps<"/contests/[id]/
       <p className="breadcrumb">
         <Link href="/">대회 목록</Link> · <Link href={`/contests/${id}`}>대회로 돌아가기</Link>
       </p>
+      <SessionBar viewer={viewer} />
       <h1>{(contest as { title: string } | null)?.title ?? "응시"}</h1>
       <AttemptForm contestId={id} data={data as AttemptData} />
     </>
