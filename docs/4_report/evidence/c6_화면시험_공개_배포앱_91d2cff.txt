@@ -1,0 +1,57 @@
+6단계 묶음(배포 앱): 로그인 없는 화면 시험(stage6-public)을 배포 앱에 실행
+기록 시각(한국): 2026-11-30 21:59 (date 실행)
+실행: 검토·총괄 세션(총괄03). 실행물은 수행02가 만듦(로그인 도우미는 커밋 149c0b0)
+실행한 곳: 배포 앱(build-sha 91d2cff)
+
+$ BASE_URL=https://fin26-quiz-contest.vercel.app EXPECT_SHA=91d2cff npx playwright test stage6-public
+2026-11-30 21:58:24
+
+Running 5 tests using 1 worker
+
+T-91 | 기대: 첫 화면(로그인 전): ① 설계 8.6절의 표지 7개가 모두 있음 | 실제: 7개 모두 있음 | 통과
+T-91 | 기대: 첫 화면(로그인 전): ② 공고에 없는 표지 0개 | 실제: 0개 | 통과
+T-120 | 기대: 첫 화면(로그인 전): build-sha가 커밋 번호 7자리(91d2cff), submitter가 「9999 신해웅」 | 실제: build-sha 91d2cff, submitter 9999 신해웅 | 통과
+T-106 | 기대: 로그인 칸 4개가 첫 화면에 1개씩 있음 | 실제: 1, 1, 1, 1 | 통과
+T-106 | 기대: 문항 칸, 승인 단추, start-attempt는 첫 화면에 없음 | 실제: 0, 0, 0 | 통과
+T-106 | 기대: 대회 목록에 접힌 묶음(details)이 없음 | 실제: details 0개 | 통과
+T-106 | 기대: 모든 대회의 contest-link가 한 화면에 있고, 새 대회가 위, 시험용 대회가 그 아래 | 실제: DB 89개, 화면 89개, 순서 같음 | 통과
+T-106 | 기대: 링크 글이 대회 이름임 | 실제: 모두 같음 | 통과
+T-106 | 기대: 시험용 대회가 있으면 「시험용 대회」 묶음의 제목이 보임 | 실제: 제목 1개, 시험용 대회 89개 | 통과
+  ✓  1 tests/e2e/stage6-public.spec.ts:13:1 › T-91, T-106, T-120: 첫 화면(로그인 전) (1.9s)
+T-96 | 기대: 대회 화면(외부인): ① 설계 8.6절의 표지 3개가 모두 있음 | 실제: 3개 모두 있음 | 통과
+T-96 | 기대: 대회 화면(외부인): ② 공고에 없는 표지 0개 | 실제: 0개 | 통과
+T-11 | 기대: 외부인의 대회 화면에는 머리 정보와 leaderboard-link만 있음(표지: build-sha, leaderboard-link, result, submitter) | 실제: build-sha, leaderboard-link, result, submitter | 통과
+T-120 | 기대: 대회 화면(외부인): build-sha가 커밋 번호 7자리(91d2cff), submitter가 「9999 신해웅」 | 실제: build-sha 91d2cff, submitter 9999 신해웅 | 통과
+T-11 | 기대: 외부인이 /contests/new를 열면 첫 화면으로 보내짐 | 실제: / | 통과
+T-11 | 기대: 외부인이 /contests/<대회>/attempt를 열면 첫 화면으로 보내짐 | 실제: / | 통과
+T-11 | 기대: 외부인이 /contests/<대회>/my를 열면 첫 화면으로 보내짐 | 실제: / | 통과
+T-120 | 기대: 순위표: build-sha가 커밋 번호 7자리(91d2cff), submitter가 「9999 신해웅」 | 실제: build-sha 91d2cff, submitter 9999 신해웅 | 통과
+T-06 | 기대: 로그인 없이 첫 화면의 contest-link와 leaderboard-link만 눌러 leaderboard-row가 보임 | 실제: 행 3개 | 통과
+T-100 | 기대: 순위표: ① 설계 8.6절의 표지 7개가 모두 있음 | 실제: 7개 모두 있음 | 통과
+T-100 | 기대: 순위표: ② 공고에 없는 표지 0개 | 실제: 0개 | 통과
+T-43 | 기대: leaderboard-row 안의 표지는 rank, name, score, elapsed뿐 | 실제: rank, name, score, elapsed | 통과
+T-43 | 기대: 순위표 화면에 @가 없음 | 실제: @ 없음 | 통과
+T-105 | 기대: rank, score, elapsed의 글이 숫자뿐(^\d+$) | 실제: 1 5 10 1 5 10 3 5 20 | 통과
+T-05 | 기대: 동점 대회의 순위표: 이름은 표시 이름, 순위는 1, 1, 3 | 실제: 응시자1,응시자2,응시자3 / 1,1,3 | 통과
+T-112 | 기대: 첫 화면, 대회 화면, 순위표의 탭 제목이 있고 서로 다름 | 실제: 대회 목록 · 공정한 온라인 퀴즈 대회 / 대회 · 공정한 온라인 퀴즈 대회 / 순위표 · 공정한 온라인 퀴즈 대회 | 통과
+T-112 | 기대: 순위표의 「대회로 돌아가기」가 그 대회 화면으로 감 | 실제: /contests/<대회> | 통과
+T-112 | 기대: 대회 화면의 「대회 목록」이 첫 화면으로 감 | 실제: / | 통과
+  ✓  2 tests/e2e/stage6-public.spec.ts:46:1 › T-06, T-11, T-43, T-96, T-100, T-105, T-112, T-120: 외부인의 대회 화면과 순위표 (14.2s)
+T-07 | 기대: 주소가 https://github.com/의 인증 화면으로 바뀜(인증 뒤의 주소는 사람이 확인함) | 실제: https://github.com/login | 통과
+  ✓  3 tests/e2e/stage6-public.spec.ts:101:1 › T-07: login-github를 누르면 깃허브의 인증 화면으로 감 (2.7s)
+T-90 | 기대: UTC: 시작 2026년 12월 15일 09:00, 종료 09:10(한국 시각) | 실제: 예정 · 시작 2026년 12월 15일 09:00 · 종료 2026년 12월 15일 09:10(한국 시각) | 통과
+T-90 | 기대: America/New_York: 시작 2026년 12월 15일 09:00, 종료 09:10(한국 시각) | 실제: 예정 · 시작 2026년 12월 15일 09:00 · 종료 2026년 12월 15일 09:10(한국 시각) | 통과
+T-90 | 기대: 두 시간대에서 같은 글 | 실제: 같음 | 통과
+  ✓  4 tests/e2e/stage6-public.spec.ts:109:1 › T-90: 브라우저 시간대가 달라도 대회의 시각이 한국 시각으로 보임 (3.2s)
+T-76 | 기대: /api/contests/<대회>/result에 다른 출처(Origin: https://evil.example) → 403 | 실제: HTTP 403 | 통과
+T-76 | 기대: /api/contests/<대회>/result에 Origin 머리 없이 → 403 | 실제: HTTP 403 | 통과
+T-76 | 기대: /api/attempts/<응시>/leave에 다른 출처(Origin: https://evil.example) → 403 | 실제: HTTP 403 | 통과
+T-76 | 기대: /api/attempts/<응시>/leave에 Origin 머리 없이 → 403 | 실제: HTTP 403 | 통과
+T-76 | 기대: /api/contests/<대회>/ai-draft에 다른 출처(Origin: https://evil.example) → 403 | 실제: HTTP 403 | 통과
+T-76 | 기대: /api/contests/<대회>/ai-draft에 Origin 머리 없이 → 403 | 실제: HTTP 403 | 통과
+T-64 | 기대: 쿠키 없는 ai-draft 요청 5회(같은 출처) → 모두 401이나 403 | 실제: 401, 401, 401, 401, 401 | 통과
+  ✓  5 tests/e2e/stage6-public.spec.ts:128:1 › T-64, T-76: 쿠키 없이 경로 처리기에 보낸 요청 (5.9s)
+
+  5 passed (28.2s)
+exit=0
+2026-11-30 21:58:53
