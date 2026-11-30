@@ -1,7 +1,10 @@
-// First screen: login fields (P-03). The contest list is added in P-05.
+// First screen: login, contest list, and contest-new for setters (PRD R-49, R-52, DESIGN 6.1).
+import Link from "next/link";
 import { redirect } from "next/navigation";
+import { ContestList } from "@/components/ContestList";
 import { LoginForm } from "@/components/LoginForm";
 import { LogoutButton } from "@/components/LogoutButton";
+import { listContests } from "@/lib/contests";
 import { getViewer } from "@/lib/viewer";
 
 export const dynamic = "force-dynamic";
@@ -9,6 +12,7 @@ export const dynamic = "force-dynamic";
 export default async function Home() {
   const viewer = await getViewer();
   if (viewer.userId && !viewer.profile) redirect("/role");
+  const { main, tests } = await listContests();
 
   return (
     <>
@@ -21,7 +25,23 @@ export default async function Home() {
       ) : (
         <LoginForm />
       )}
-      <p>대회 목록은 준비 중입니다.</p>
+      {viewer.profile?.role === "setter" && (
+        <p>
+          <Link data-testid="contest-new" href="/contests/new">
+            새 대회 열기
+          </Link>
+        </p>
+      )}
+      <section aria-labelledby="contests-title">
+        <h2 id="contests-title">대회</h2>
+        <ContestList rows={main} />
+      </section>
+      {tests.length > 0 && (
+        <section aria-labelledby="test-contests-title">
+          <h2 id="test-contests-title">시험용 대회</h2>
+          <ContestList rows={tests} />
+        </section>
+      )}
     </>
   );
 }
