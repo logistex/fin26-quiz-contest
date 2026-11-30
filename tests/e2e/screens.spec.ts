@@ -10,6 +10,7 @@ import fs from "node:fs";
 import path from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
+import { login } from "./stage6-helpers";
 
 const OUT = process.env.SCREEN_DIR ?? "screens-out";
 const PUBLIC_ONLY = process.env.SCREENS_PUBLIC_ONLY === "1";
@@ -155,16 +156,6 @@ async function measure(page: Page, name: string, mustHave: string[]) {
   });
 }
 
-async function login(page: Page, email: string, envName: string) {
-  const pw = process.env[envName];
-  if (!pw) throw new Error(`${envName}이 비어 있음`);
-  await page.goto("/");
-  await page.getByTestId("login-email").fill(email);
-  await page.getByTestId("login-password").fill(pw);
-  await page.getByTestId("login-submit").click();
-  await expect(page.getByTestId("login-email")).toHaveCount(0); // the form is gone before any capture
-}
-
 const kst = (ms: number) => { const d = new Date(ms); d.setUTCSeconds(0, 0); d.setUTCMinutes(d.getUTCMinutes() + 1); return { value: new Date(d.getTime() + 9 * 3600e3).toISOString().slice(0, 16), ms: d.getTime() }; };
 
 test("screens and screen quality", async ({ browser }) => {
@@ -179,14 +170,14 @@ test("screens and screen quality", async ({ browser }) => {
     // role screen: test account N1 has no profile (nothing is submitted)
     const nCtx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
     const n = await nCtx.newPage();
-    await login(n, "qz-test-n1@example.com", "TEST_N1_PASSWORD");
+    await login(n, "N1");
     await expect(n).toHaveURL(/\/role$/);
     await measure(n, "02-역할선택", ["result"]);
     await nCtx.close();
 
     const sCtx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
     const s = await sCtx.newPage();
-    await login(s, "haewoong150+setter1@gmail.com", "GRADING_SETTER1_PASSWORD");
+    await login(s, "A");
     await measure(s, "03-첫화면-출제자", ["logout", "contest-new"]);
     await s.getByTestId("contest-new").click();
     await expect(s.getByTestId("contest-title")).toBeVisible();
@@ -217,7 +208,7 @@ test("screens and screen quality", async ({ browser }) => {
     await s.waitForTimeout(Math.max(0, start.ms - Date.now() + 3000));
     const pCtx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
     const p = await pCtx.newPage();
-    await login(p, "haewoong150+player1@gmail.com", "GRADING_PLAYER1_PASSWORD");
+    await login(p, "P");
     await p.goto(contestPath);
     await expect(p.getByTestId("start-attempt")).toBeVisible();
     await measure(p, "06-대회화면-응시자", ["start-attempt", "leaderboard-link"]);

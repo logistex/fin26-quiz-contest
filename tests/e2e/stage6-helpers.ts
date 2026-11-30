@@ -19,6 +19,7 @@ export const ACCOUNTS = {
   P: { email: "haewoong150+player1@gmail.com", env: "GRADING_PLAYER1_PASSWORD", name: "응시자1", role: "응시자" },
   Q: { email: "haewoong150+player2@gmail.com", env: "GRADING_PLAYER2_PASSWORD", name: "응시자2", role: "응시자" },
   R: { email: "haewoong150+player3@gmail.com", env: "GRADING_PLAYER3_PASSWORD", name: "응시자3", role: "응시자" },
+  N1: { email: "qz-test-n1@example.com", env: "TEST_N1_PASSWORD", name: "", role: "" },
   N2: { email: "qz-test-n2@example.com", env: "TEST_N2_PASSWORD", name: "", role: "" },
 } as const;
 export type Who = keyof typeof ACCOUNTS;
@@ -34,14 +35,36 @@ export function skipLine(id: string, expected: string, why: string) {
   console.log(`${id} | 기대: ${expected} | 실제: ${why} | 건너뜀`);
 }
 
+// Signs in. On a local address the login form is filled in. On any other address (the deployed app) no password is
+// typed into the page: the session is asked from Supabase directly and put into the browser as the cookie that
+// @supabase/ssr reads (name sb-<project ref>-auth-token, value "base64-" + base64url of the session JSON, split into
+// .0, .1, … when longer than 3180 characters). The password, the token and the cookie are never printed.
+// LOGIN_BY_COOKIE=1 forces the cookie way on a local address too (to try it out).
 export async function login(page: Page, who: Who) {
   const a = ACCOUNTS[who];
   const pw = process.env[a.env];
   if (!pw) throw new Error(`${a.env}이 비어 있음(.env.local을 확인함)`);
-  await page.goto("/");
-  await page.getByTestId("login-email").fill(a.email);
-  await page.getByTestId("login-password").fill(pw);
-  await page.getByTestId("login-submit").click();
+  const base = process.env.BASE_URL ?? "http://localhost:3000";
+  if (isLocal(base) && process.env.LOGIN_BY_COOKIE !== "1") {
+    await page.goto("/");
+    await page.getByTestId("login-email").fill(a.email);
+    await page.getByTestId("login-password").fill(pw);
+    await page.getByTestId("login-submit").click();
+  } else {
+    const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+    if (!url || !key) throw new Error("NEXT_PUBLIC_SUPABASE_URL이나 공개 키가 비어 있음");
+    const r = await fetch(`${url}/auth/v1/token?grant_type=password`, {
+      method: "POST", headers: { apikey: key, "Content-Type": "application/json" }, body: JSON.stringify({ email: a.email, password: pw }),
+    });
+    const session = (await r.json()) as { access_token?: string };
+    if (!session.access_token) throw new Error(`${who} 로그인 요청 실패(HTTP ${r.status})`);
+    const name = `sb-${new URL(url).hostname.split(".")[0]}-auth-token`;
+    const value = `base64-${Buffer.from(JSON.stringify(session)).toString("base64url")}`;
+    const parts = value.length <= 3180 ? [{ name, value }] : Array.from({ length: Math.ceil(value.length / 3180) }, (_, i) => ({ name: `${name}.${i}`, value: value.slice(i * 3180, (i + 1) * 3180) }));
+    await page.context().addCookies(parts.map((c) => ({ ...c, domain: new URL(base).hostname, path: "/", httpOnly: false, secure: base.startsWith("https"), sameSite: "Lax" as const })));
+    await page.goto("/");
+  }
   await expect(page.getByTestId("login-email")).toHaveCount(0); // the login form is gone before anything else is checked
 }
 
