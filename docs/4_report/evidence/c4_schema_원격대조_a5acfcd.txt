@@ -1,0 +1,26 @@
+P-16의 db/schema.sql이 원격 DB의 정의와 같은지: 원격과 로컬의 카탈로그를 같은 꼴로 묶어 해시로 비교
+기록 시각(한국): 2026-11-30 16:19 (date 실행)
+실행: 총괄02. 원격은 Supabase MCP execute_sql(읽기), 로컬은 backend-developer 에이전트가 남긴 db/checks/2026-11-30_P16_schema대조.txt의 조회 출력(마이그레이션 0001~0010을 적용한 로컬 DB. 그 기록에서 db/schema.sql만 적용한 DB와 diff 0줄)
+git log -1: a5acfcd docs: P-15 뒤 배포 앱의 응시자 화면 캡처와 지각 제출, 정답 공개 확인(O-60)
+방법: 항목마다 행을 「칸|칸|…」 글로 만들고, 글을 C 정렬로 늘어놓아 줄바꿈으로 이은 뒤 md5를 냄. 원격은 SQL의 md5(string_agg(t, E'\n' order by t collate "C")), 로컬은 파이썬으로 같은 글을 만들어 hashlib.md5. 권한 3종은 grantee가 anon, authenticated, PUBLIC인 행만(원격에는 Supabase가 관리하는 역할의 행이 더 있음)
+ - cols: 스키마|표|순번|열|udt_name|is_nullable|기본값      - cons: 스키마|표|제약 이름|종류|pg_get_constraintdef
+ - pol: 정책의 표, 이름, 역할, 명령, 조건                  - trg: 스키마|표|트리거 이름|tgenabled|tgtype|pg_get_triggerdef
+ - fn: 스키마|함수|인자|결과|언어|md5(prosrc)|prosecdef|proconfig|provolatile|proisstrict
+ - tblpriv, colpriv, fnpriv: grantee|스키마|대상|권한
+
+원격의 출력(execute_sql)
+[{"k":"colpriv","n":15,"h":"32666ee1ea6a9c39fac1d2d59322676d"},{"k":"cols","n":43,"h":"525c61d630897bd88f24c86f0572dcfd"},{"k":"cons","n":34,"h":"c545440cd6ee3a5ec4ee43f689de1c07"},{"k":"fn","n":25,"h":"f1a3af08cd2524b3e8f78c5432a9e064"},{"k":"fnpriv","n":18,"h":"9404476bcf25b31f283fe210025f16a1"},{"k":"pol","n":2,"h":"37e11d54cb6420134057c325f9b9b11a"},{"k":"tblpriv","n":1,"h":"1f47f3117c7b0641c68f65f8ff874e9f"},{"k":"trg","n":6,"h":"2d6ad9ce5d99b08563c91e28e3d03ad8"}]
+
+로컬의 출력(파이썬)
+colpriv (15, '32666ee1ea6a9c39fac1d2d59322676d')
+cols (43, '525c61d630897bd88f24c86f0572dcfd')
+cons (34, 'c545440cd6ee3a5ec4ee43f689de1c07')
+fn (25, 'f1a3af08cd2524b3e8f78c5432a9e064')
+fnpriv (18, '9404476bcf25b31f283fe210025f16a1')
+pol (2, '37e11d54cb6420134057c325f9b9b11a')
+tblpriv (1, '1f47f3117c7b0641c68f65f8ff874e9f')
+trg (6, '2d6ad9ce5d99b08563c91e28e3d03ad8')
+
+판정: 8개 항목의 행 수와 해시가 모두 같음. 원격 DB의 열 43개, 제약 34개, 정책 2개, 트리거 6개, 함수 25개(본문의 md5 포함), anon·authenticated·PUBLIC의 표·열·함수 권한이 db/schema.sql로 만든 DB와 같음
+셈(grep -ci, db/schema.sql): create (or replace )?function 25, create trigger 6, create table 8, create policy 2 (시험 계획 T-59)
+하지 않은 것: 인덱스와 RLS 켬 여부, 스키마 권한의 원격 비교(RLS는 list_tables에서 8개 모두 켜짐을 앞서 읽었음)
