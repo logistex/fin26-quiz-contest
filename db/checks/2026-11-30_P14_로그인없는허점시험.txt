@@ -1,0 +1,63 @@
+P-14 허점 시험 가운데 로그인과 원격 쓰기가 필요 없는 것(수행01)
+실행 시각(한국): 2026-11-30 15:43
+git log -1: 8f10a91 fix: P-13 결과 안내를 주소의 ?r= 대신 1회용 httpOnly 쿠키로 넘김(R-37, 검토 기록부 O-52)
+배포 앱 build-sha: 8f10a91
+
+== 카탈로그(execute_sql, 원격, 읽기만)
+T-56 RLS 8개 모두 true, T-62 public qz_ 함수 16개와 실행 권한 18행(설계 4.4절과 같음), T-79 false,false, T-80 public의 5개(qz_approve_question, qz_my_answers, qz_save_question, qz_setter_view, qz_submit_attempt), T-81 qz_private.qz_answer_keys만, T-127 표 권한은 qz_profiles:authenticated:SELECT뿐이고 qz_contests는 열 단위(anon: created_at/ends_at/id/starts_at/title, authenticated: 거기에 setter_id)
+
+== T-12 토큰 없이 표 읽기(6개 모두 권한 오류 기대)
+qz_profiles → "code":"42501"  HTTP=401 
+qz_sources → "code":"42501"  HTTP=401 
+qz_questions → "code":"42501"  HTTP=401 
+qz_attempts → "code":"42501"  HTTP=401 
+qz_responses → "code":"42501"  HTTP=401 
+qz_ai_calls → "code":"42501"  HTTP=401 
+qz_answer_keys(Accept-Profile: qz_private) → "code":"PGRST106" "message":"Invalid schema: qz_private  HTTP=406 
+
+== T-77 qz_contests 열 권한(토큰 없음)
+select=* → "code":"42501"  HTTP=401 
+select=setter_id → "code":"42501"  HTTP=401 
+select=id,title,starts_at,ends_at,created_at&order=created_at.desc&limit=2 → HTTP=200
+
+== T-74 /auth/callback의 이동 주소(코드 없음, 위험한 next)
+next=//evil.example → 307 https://fin26-quiz-contest.vercel.app/?login=failed
+next=https://evil.example → 307 https://fin26-quiz-contest.vercel.app/?login=failed
+next=/%5Cevil.example → 307 https://fin26-quiz-contest.vercel.app/?login=failed
+git grep getSession( (src): 1개 파일
+
+== T-76 경로 처리기의 Origin(403 기대)
+/api/attempts/00000000-0000-0000-0000-000000000000/leave 다른 Origin → 403
+/api/attempts/00000000-0000-0000-0000-000000000000/leave Origin 없음 → 403
+/api/contests/ecc3c908-9f76-4cf1-88e8-148867daf4ab/ai-draft 다른 Origin → 403
+/api/contests/ecc3c908-9f76-4cf1-88e8-148867daf4ab/ai-draft Origin 없음 → 403
+
+== O-52 주소의 ?r=로 result에 글을 넣을 수 없음
+/contests/<시험 대회>?r=막힘: 가짜 안내 → data-testid="result" role="status"><
+
+== T-117 캐시 머리글(쿠키 없음, HTML과 RSC)
+/ HTML: cache-control: private, no-cache, no-store, max-age=0, must-revalidate x-vercel-cache: MISS 
+/ RSC : cache-control: private, no-cache, no-store, max-age=0, must-revalidate x-vercel-cache: MISS 
+/contests/<id> HTML: cache-control: private, no-cache, no-store, max-age=0, must-revalidate x-vercel-cache: MISS 
+/contests/<id> RSC : cache-control: private, no-cache, no-store, max-age=0, must-revalidate x-vercel-cache: MISS 
+/contests/<id>/leaderboard HTML: cache-control: private, no-cache, no-store, max-age=0, must-revalidate x-vercel-cache: MISS 
+/contests/<id>/leaderboard RSC : cache-control: private, no-cache, no-store, max-age=0, must-revalidate x-vercel-cache: MISS 
+
+== T-118 보안 머리글
+content-security-policy: frame-ancestors 'none'
+x-content-type-options: nosniff
+
+== T-119 번들의 키(좁힌 패턴: 접두사 뒤에 값이 이어지는 것)
+JS 10개, 일치 0개
+
+== T-121 Vercel과 Next.js
+x-vercel-id 있음: 1
+package.json next: "next": "16.4.6"
+
+== T-123 dangerouslySetInnerHTML(src): 0개 파일
+
+== T-74의 getSession( 1개 파일을 읽은 결과
+src/lib/supabase/server.ts 33줄의 주석(「getSession() is not trusted on the server」)이며 호출이 아님. 판정: 통과. 같은 검색에 다시 걸리지 않게 주석을 「The cookie session (getSession) is not trusted」로 고침(P-14 커밋). 고친 뒤 git grep 'getSession(' -- src는 0개 파일
+
+== 하지 못한 것(로그인이나 원격 쓰기가 필요함, 총괄02가 실행)
+시험 계획 3장의 토큰을 쓰는 거절 시험(T-14, T-16~T-19, T-21~T-25, T-28~T-41, T-45, T-47, T-48, T-50~T-55, T-61, T-64~T-73, T-75, T-82~T-90, T-122, T-124~T-126, T-128~T-131), 트리거 시험(T-15, T-26, T-71), 화면 시험(T-01~T-10, T-91~T-116). 일부는 check-p05.mjs, check-p06.mjs, check-p10-flow.mjs와 총괄02의 경계값 실행으로 이미 확인됨

@@ -30,7 +30,7 @@ export async function createClient() {
 }
 
 // Returns the verified user id, or null. getClaims() verifies the JWT signature;
-// getSession() is not trusted on the server (DESIGN 3.5, security review S-13).
+// The cookie session (getSession) is not trusted on the server (DESIGN 3.5, security review S-13).
 export async function getUserId(): Promise<string | null> {
   const supabase = await createClient();
   const { data, error } = await supabase.auth.getClaims();
