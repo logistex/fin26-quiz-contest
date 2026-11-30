@@ -1,0 +1,23 @@
+묶음 C의 P-15 뒤: 배포 앱에서 응시자의 화면, 지각 제출, 정답 공개 뒤의 내 답안
+기록 시각(한국): 2026-11-30 16:09 (date 실행)
+실행: 총괄02, 어사이드 브라우저(깃허브 로그인 계정 「깃허브시험」, 응시자), https://fin26-quiz-contest.vercel.app, 화면 아래의 판 번호 47fc2b1(화면 설계를 적용한 커밋 34d0c2d를 담은 판)
+캡처: docs/4_report/evidence/c2_화면/ 의 7개 파일(첫 화면, 대회 화면, 응시 화면, 지각 제출 뒤, 내 답안, 지각 응시의 내 답안, 순위표). 이메일과 실제 사람의 이름이 보이지 않음을 캡처 7개에서 읽음(첫 화면과 응시 화면, 내 답안은 직접 열어 확인하고 나머지는 화면의 글을 뽑아 확인함)
+
+1. 화면마다의 표지(공고 2.6.11항의 목록으로 뽑음. ② 공고에 없는 이름은 5개 화면 모두 없음)
+ /                        logout, contest-link×16, build-sha, submitter
+ /contests/<끝난 대회>     result, leaderboard-link, build-sha, submitter (진행 중인 내 응시가 있어 「이어 풀기」 링크가 보임. start-attempt는 없음)
+ /contests/<id>/attempt   attempt-question×5, answer-choice×20, submit-answers, result, build-sha, submitter
+ /contests/<id>/my        my-answers, my-score, my-answer-row×5, my-choice×5, correct-choice×5, leaderboard-link, build-sha, submitter (정답 공개 시각 뒤)
+ /contests/<id>/leaderboard leaderboard-row×2, rank×2, name×2, score×2, elapsed×2, build-sha, submitter
+ 탭 제목: 「대회 목록 · 공정한 온라인 퀴즈 대회」, 「대회 · …」, 「응시 · …」, 「내 답안 · …」, 「순위표 · …」
+
+2. 지각 제출(대회가 끝난 뒤, 응시를 시작한 지 5분이 넘은 응시)
+ 대회 화면의 「이어 풀기」 → 응시 화면(「남은 시간 0분 00초」, 「시간이 지나도 낼 수 있으나 지각으로 0점입니다.」)
+ answer-choice 1개를 고르고 submit-answers → result: 「지각: 제한 시간 5분이 지나 제출되었습니다. 점수는 0점입니다」
+ my-answers-link → 「점수 0(지각 제출이라 0점)」, my-score의 글은 「0」, 「문항별 결과는 2026년 11월 30일 16:09(한국 시각)부터 볼 수 있습니다.」, correct-choice 없음
+ 그 대회의 순위표: 「1|응시자1|5|0」 1개 행(지각한 깃허브시험은 없음)
+
+3. 정답 공개 시각이 지난 대회의 내 답안
+ my-score: 「5」, my-choice: 15, 13, 12, 14, 11, correct-choice: 15, 13, 12, 14, 11 (행마다 「고른 선택지: …」, 「정답: …」)
+
+판정: 공고 2.2절 5번(지각 제출을 접수하고 「지각」을 보임, 0점), 2.3절 2번(공개 전에는 정답이 없고 공개 뒤에는 자기 답안과 정답을 함께 봄), 2.3절 4번(지각은 순위표에서 제외)이 배포 앱의 화면에서 확인됨
