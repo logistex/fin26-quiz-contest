@@ -1,0 +1,24 @@
+사례 E07의 「다」: 고친 뒤 같은 쿼리의 재실행(원격 DB)
+실행 시각(한국): 2026-11-30 15:17
+실행: 총괄02, Supabase MCP execute_sql(원격 DB recipe4fridge, 마이그레이션 0001~0006 적용 상태)
+git log -1: fba91ca feat: 0007 응시 함수 5개(적용 전, R-06, R-13, R-14, R-16~R-24, R-27, R-55, R-56)
+고치기 전 커밋: 13b8bc5 wip: 고치기 전 상태 - 설계의 대회 목록 정렬 열(created_at)에 읽기 권한이 없음
+고친 커밋(설계): 82e7155 docs: 설계 4.3절 qz_contests 열 권한에 created_at(R-49, 검토 기록부 F-29, 고치기 전 커밋 13b8bc5, /doc-change), 시험 T-77, T-127
+고친 커밋(마이그레이션 0005): 0df0076 feat: 0005 qz_create_contest와 qz_contests.created_at 열 권한(적용 전, R-07, R-11, R-12, R-49, R-59)
+발견의 출력: db/checks/2026-11-30_목록정렬_열권한_발견.txt (수행01, 로컬, ERROR: permission denied for table qz_contests)
+
+1. 발견할 때와 같은 쿼리(anon 역할)
+$ begin; set local role anon; select count(*) as anon_rows from (select id, title from public.qz_contests order by created_at desc) s; rollback;
+[{"anon_rows":0}]
+- 권한 오류 없이 실행됨. 대회가 아직 없어 0행임
+
+2. 열 권한의 조회
+$ select r as role, c as col, has_column_privilege(r, 'public.qz_contests', c, 'select') as can_select from unnest(array['anon','authenticated']) r, unnest(array['id','title','starts_at','ends_at','created_at','setter_id']) c order by 1,2;
+[{"role":"anon","col":"created_at","can_select":true},{"role":"anon","col":"ends_at","can_select":true},{"role":"anon","col":"id","can_select":true},{"role":"anon","col":"setter_id","can_select":false},{"role":"anon","col":"starts_at","can_select":true},{"role":"anon","col":"title","can_select":true},{"role":"authenticated","col":"created_at","can_select":true},{"role":"authenticated","col":"ends_at","can_select":true},{"role":"authenticated","col":"id","can_select":true},{"role":"authenticated","col":"setter_id","can_select":true},{"role":"authenticated","col":"starts_at","can_select":true},{"role":"authenticated","col":"title","can_select":true}]
+- anon과 authenticated 모두 created_at을 읽을 수 있음. anon은 setter_id를 여전히 읽지 못함
+
+3. 배포 앱의 첫 화면(로그인하지 않음)
+$ curl -s -o x.html -w '%{http_code}' https://fin26-quiz-contest.vercel.app/
+200
+build-sha 표지: data-testid="build-sha">884be4a</span>
+- HTTP 200이고 배포 판은 884be4a임. 응답 본문에 「권한」, 「오류」, permission이 0건임(grep). 대회가 없어 contest-link는 0개임
