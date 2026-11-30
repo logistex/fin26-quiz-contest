@@ -1,0 +1,64 @@
+사례 E08(후보)의 둘째 「나」: 1번째 고침(b68c920) 뒤, 결과 글이 나타났다가 4초 안에 사라짐
+기록 시각(한국): 2026-11-30 15:51 (date 실행). 실행 시각은 아래 출력의 첫 줄
+실행: 총괄02, 로컬 주소 http://localhost:3000 (npm run dev, 원격 DB), Playwright
+고치기 전 커밋(1번째 고침이 든 판): b68c920 fix: 결과 쿠키를 성공하면 지우고 1번 보인 뒤 지움(R-37, R-56, 검토 기록부 F-30, 고치기
+명령: BASE_URL=http://localhost:3000 RUN_PLAYER=1 npx playwright test zz-chonggwal-tmp
+  (tests/e2e/setter-flow.spec.ts의 사본에 4줄을 더함: 「실패:」가 보인 뒤 4초를 기다려 다시 같은 글을 기대하고, 새로 고친 뒤 빈 글을 기대함)
+$ diff tests/e2e/setter-flow.spec.ts tests/e2e/zz-chonggwal-tmp.spec.ts
+74a75,78
+>     await page.waitForTimeout(4000);
+>     await expect(page.getByTestId("result")).toHaveText(/^실패: .*손으로 문항을 넣을 수 있습니다/);
+>     await page.reload();
+>     await expect(page.getByTestId("result")).toHaveText("");
+
+== 출력
+2026-11-30 15:48:57
+b68c920 fix: 결과 쿠키를 성공하면 지우고 1번 보인 뒤 지움(R-37, R-56, 검토 기록부 F-30, 고치기 전 커밋 e677bf4), Playwright에 화면 바뀜 기다림 1줄
+
+Running 2 tests using 1 worker
+
+  ✓  1 tests/e2e/zz-chonggwal-tmp.spec.ts:46:1 › first screen tags without login (T-91) (624ms)
+  ✘  2 tests/e2e/zz-chonggwal-tmp.spec.ts:52:1 › setter: open a contest, save and approve 5 questions; player flow with RUN_PLAYER=1 (13.8s)
+
+
+  1) tests/e2e/zz-chonggwal-tmp.spec.ts:52:1 › setter: open a contest, save and approve 5 questions; player flow with RUN_PLAYER=1 
+
+    Error: expect(locator).toHaveText(expected) failed
+
+    Locator: getByTestId('result')
+    Expected pattern: /^실패: .*손으로 문항을 넣을 수 있습니다/
+    Received string:  ""
+    Timeout: 5000ms
+
+    Call log:
+      - Expect "toHaveText" getByTestId('result') with timeout 5000ms
+      - waiting for getByTestId('result')
+        14 × locator resolved to <p role="status" data-testid="result"></p>
+           - unexpected value ""
+
+
+      74 |     await expect(page.getByTestId("result")).toHaveText(/^실패: .*손으로 문항을 넣을 수 있습니다/);
+      75 |     await page.waitForTimeout(4000);
+    > 76 |     await expect(page.getByTestId("result")).toHaveText(/^실패: .*손으로 문항을 넣을 수 있습니다/);
+         |                                              ^
+      77 |     await page.reload();
+      78 |     await expect(page.getByTestId("result")).toHaveText("");
+      79 |   }
+        at /Users/logistex/Library/CloudStorage/SynologyDrive-gDrive/연도/yr26/DS26/vibe coding for DSMP/과제/yr26-2 wk13 기말과제/tests/e2e/zz-chonggwal-tmp.spec.ts:76:46
+
+    Error Context: test-results/zz-chonggwal-tmp-setter-op-874d0-ayer-flow-with-RUN-PLAYER-1/error-context.md
+
+  1 failed
+    tests/e2e/zz-chonggwal-tmp.spec.ts:52:1 › setter: open a contest, save and approve 5 questions; player flow with RUN_PLAYER=1 
+  1 passed (15.4s)
+exit 1
+15:49:13
+
+== 원인을 가리는 코드(같은 커밋)
+$ cat src/app/contests/[id]/ResultMessage.tsx | sed -n 6,9p
+export function ResultMessage({ contestId, message }: { contestId: string; message: string }) {
+  useEffect(() => {
+    if (message) void consumeFlash(contestId);
+  }, [contestId, message]);
+- 화면이 글을 보인 직후 서버 액션 consumeFlash를 부름. 서버 액션이 쿠키를 바꾸면 Next.js가 그 화면을 다시 그리고, 다시 그릴 때는 쿠키가 없어 빈 글이 됨
+- 74줄의 기대(글이 한 번 보임)는 통과했고 76줄의 기대(4초 뒤에도 보임)가 실패함
