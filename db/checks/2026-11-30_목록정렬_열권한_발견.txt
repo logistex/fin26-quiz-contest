@@ -1,0 +1,18 @@
+발견: 대회 목록의 정렬 열(created_at)에 읽기 권한이 없음
+실행 시각(한국): 2026-11-30 15:00
+git log -1: ce3bf14 docs: 검토 기록부와 작업일지(마이그레이션 적용, 키 노출 사고)
+실행: 수행01, 로컬 임시 Postgres 17.11(마이그레이션 0001~0004를 적용한 판, Supabase 역할은 로컬에 따로 만듦)
+
+설계의 두 곳
+- 3_설계.md 7장 R-49 「서버」 칸: 대회 목록을 나누지 않고 `created_at` 역순으로 읽음
+- 3_설계.md 4.3절 표: qz_contests의 anon 권한은 열 단위 select (id, title, starts_at, ends_at), authenticated는 거기에 setter_id. created_at이 없음
+
+실행한 쿼리와 출력
+$ set role anon; select id, title from public.qz_contests order by created_at desc;
+ERROR:  permission denied for table qz_contests
+$ set role anon; select id, title from public.qz_contests order by starts_at desc;   (대조)
+(0 rows)
+$ set role authenticated; select id from public.qz_contests order by created_at desc;
+ERROR:  permission denied for table qz_contests
+
+판단: Postgres는 order by에 쓰는 열에도 select 권한을 요구함. 설계대로 구현하면 외부인과 로그인한 사용자의 첫 화면 목록이 권한 오류를 냄(PRD R-49, 공고 2.6.1항, 기본 기능 ⑥에 영향)
