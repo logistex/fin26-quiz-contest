@@ -1,0 +1,78 @@
+# 사례 E04의 직접 확인한 증거: 구현 계획 초안(커밋 505eefe)의 순서대로 함수를 만들면 로그인하지 않은 역할이 본문을 실행함
+# 실행한 때: 2026-11-30 14:07 KST, 실행한 쪽: 총괄01 세션(저자를 대신한 클로드). 임시 로컬 Postgres 17.11에서 실행하고 서버를 내림
+# 구현 전이므로 설계의 함수가 아니라 판정 방식만 옮긴 축소판으로 실행함. 실제 함수에는 5단계 뒤에 같은 입력을 다시 넣음(검토 기록부 O-12, O-15)
+
+$ git log -1 --oneline
+33f510a docs: 시험용 대회의 묶음과 시험용 계정 2개를 반영(R-49, R-73, 검토 기록부 O-16, O-38, /doc-change)
+
+$ git show 505eefe:docs/PLAN.md | grep -n '^| P-10 \|^| P-13 ' | cut -c1-260
+60:| P-10 | 첫 배포의 기본 기능 확인: Vercel 환경 변수, Supabase의 이동 주소 설정 확인(5장의 신 교수 할 일), 화면마다 공고 2.6.11항의 표지 점검 코드, 채점용 계정으로 기본 기능 ①~⑧ 실행 | R-48, R-61, 
+70:| P-13 | 허점 막기: 함수 실행 권한 점검 쿼리(보안 검토 S-2)로 설계 4.4절과 대조, 오류 메시지 변환(설계 6.1절), 사용자별 화면의 `force-dynamic`과 `Cache-Control` 확인, 금지 동작 단추의 숨김과 「막힘�
+
+$ psql -a -f e04.sql   # 명령과 출력의 원문
+\set VERBOSITY verbose
+-- Supabase의 역할 이름을 본뜬 역할 2개(로그인하지 않은 요청은 anon, 로그인한 요청은 authenticated)
+create role anon nologin; create role authenticated nologin;
+CREATE ROLE
+CREATE ROLE
+grant usage on schema public to anon, authenticated;
+GRANT
+create table qz_demo_log(who text, at timestamptz default now());
+CREATE TABLE
+-- 구현 계획 초안(커밋 505eefe)의 순서대로: 함수를 만들고 실행 권한을 회수하지 않음(회수와 점검은 뒤 묶음 P-13)
+create function qz_demo_write() returns text language plpgsql security definer set search_path = '' as $$
+begin
+  insert into public.qz_demo_log(who) values (current_setting('role'));
+  return '본문이 실행됨';
+end $$;
+CREATE FUNCTION
+-- 점검 쿼리(보안 검토 S-2의 꼴): 역할마다 실행 권한이 있는지
+select r as 역할, has_function_privilege(r, 'public.qz_demo_write()', 'execute') as 실행_권한 from (values ('anon'),('authenticated')) v(r);
+     역할      | 실행_권한 
+---------------+-----------
+ anon          | t
+ authenticated | t
+(2 rows)
+
+-- 로그인하지 않은 역할로 직접 호출
+set role anon;
+SET
+select qz_demo_write();
+ qz_demo_write 
+---------------
+ 본문이 실행됨
+(1 row)
+
+reset role;
+RESET
+select count(*) as 로그인하지_않은_요청이_쓴_행 from qz_demo_log where who = 'anon';
+ 로그인하지_않은_요청이_쓴_행 
+------------------------------
+                            1
+(1 row)
+
+-- 고친 계획(커밋 a579c54)의 순서대로: 같은 마이그레이션에서 실행 권한을 회수하고 authenticated에만 줌
+revoke execute on function qz_demo_write() from public, anon;
+REVOKE
+grant execute on function qz_demo_write() to authenticated;
+GRANT
+select r as 역할, has_function_privilege(r, 'public.qz_demo_write()', 'execute') as 실행_권한 from (values ('anon'),('authenticated')) v(r);
+     역할      | 실행_권한 
+---------------+-----------
+ anon          | f
+ authenticated | t
+(2 rows)
+
+set role anon;
+SET
+select qz_demo_write();
+psql:e04.sql:28: ERROR:  42501: permission denied for function qz_demo_write
+LOCATION:  aclcheck_error, aclchk.c:2845
+reset role;
+RESET
+select count(*) as 로그인하지_않은_요청이_쓴_행 from qz_demo_log where who = 'anon';
+ 로그인하지_않은_요청이_쓴_행 
+------------------------------
+                            1
+(1 row)
+
