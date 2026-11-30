@@ -1,0 +1,71 @@
+T-13의 마지막 입력(시험용 계정 N2가 역할을 정함)과 T-72: RUN_ROLE_ONCE=1로 1번 실행
+기록 시각(한국): 2026-11-30 20:44 (date 실행)
+실행: 검토·총괄 세션(총괄03). 실행물은 수행02가 만듦(커밋 6220369)
+실행한 곳: localhost:3000의 운영 빌드(커밋 b33ae5d), 원격 DB. 되돌릴 수 없는 실행임(N2의 프로필이 생김)
+
+$ RUN_ROLE_ONCE=1 BASE_URL=http://localhost:3000 npx playwright test stage6-role
+2026-11-30 20:43:34
+
+Running 1 test using 1 worker
+
+T-13 | 기대: 프로필이 없는 계정은 첫 로그인 뒤 /role로 보내짐 | 실제: /role | 통과
+T-13 | 기대: 역할을 정하기 전에 첫 화면(/)을 열면 /role로 보내짐 | 실제: /role | 통과
+T-13 | 기대: 표시 이름 칸에 「실명을 쓰지 않음」 안내가 있음 | 실제: 안내 1개 | 통과
+T-72 | 기대: 표시 이름 이메일 꼴(a@b.com) → 「막힘」이고 /role에 그대로 있음 | 실제: 막힘: 표시 이름에 이메일을 쓰지 않음 (/role) | 통과
+T-72 | 기대: 표시 이름 공백 3개 → 「막힘」이고 /role에 그대로 있음 | 실제: 막힘: 표시 이름은 1~30자임 (/role) | 통과
+T-72 | 기대: 표시 이름 31자 → 「막힘」 | 실제: 입력 칸이 값을 바꿈(길이 30). 보내지 않음. DB의 거절은 T-126(직접 요청)으로 확인함 | 건너뜀
+T-13 | 기대: 응시자, 표시 이름 「시험응시자」로 정한 뒤 첫 화면에 「시험응시자(응시자)」가 보임 | 실제: /role 로그인했습니다. 아직 역할을 정하지 않았습니다. 로그아 | 실패
+  ✘  1 tests/e2e/stage6-role.spec.ts:11:1 › T-13, T-72: 역할을 정하기 전의 계정과 거절되는 표시 이름 (3.5s)
+
+
+  1) tests/e2e/stage6-role.spec.ts:11:1 › T-13, T-72: 역할을 정하기 전의 계정과 거절되는 표시 이름 ────────────────────
+
+    Error: T-13 응시자, 표시 이름 「시험응시자」로 정한 뒤 첫 화면에 「시험응시자(응시자)」가 보임 (실제: /role 로그인했습니다. 아직 역할을 정하지 않았습니다. 로그아)
+
+    expect(received).toBe(expected) // Object.is equality
+
+    Expected: true
+    Received: false
+
+       at stage6-helpers.ts:31
+
+      29 | export function rec(id: string, expected: string, actual: string, ok: boolean) {
+      30 |   console.log(`${id} | 기대: ${expected} | 실제: ${actual} | ${ok ? "통과" : "실패"}`);
+    > 31 |   expect.soft(ok, `${id} ${expected} (실제: ${actual})`).toBe(true);
+         |                                                        ^
+      32 | }
+      33 | export function skipLine(id: string, expected: string, why: string) {
+      34 |   console.log(`${id} | 기대: ${expected} | 실제: ${why} | 건너뜀`);
+        at rec (/Users/logistex/Library/CloudStorage/SynologyDrive-gDrive/연도/yr26/DS26/vibe coding for DSMP/과제/yr26-2 wk13 기말과제/tests/e2e/stage6-helpers.ts:31:56)
+        at /Users/logistex/Library/CloudStorage/SynologyDrive-gDrive/연도/yr26/DS26/vibe coding for DSMP/과제/yr26-2 wk13 기말과제/tests/e2e/stage6-role.spec.ts:46:3
+
+    Error Context: test-results/stage6-role-T-13-T-72-역할을-정하기-전의-계정과-거절되는-표시-이름/error-context.md
+
+  1 failed
+    tests/e2e/stage6-role.spec.ts:11:1 › T-13, T-72: 역할을 정하기 전의 계정과 거절되는 표시 이름 ─────────────────────
+exit=1
+
+== 마지막 줄의 「실패」를 가림
+- 시험 코드는 역할을 정한 뒤 logout 표지가 보일 때까지 기다린 다음 주소를 읽음. F-33의 고침으로 /role에도 logout이 생겨, 첫 화면으로 옮겨 가기 전에 읽었음(시험 코드가 기다리는 조건이 고친 화면과 맞지 않게 된 것임)
+- 원격 DB의 조회(Supabase MCP execute_sql): N2의 프로필이 role=player, display_name=시험응시자, 만든 시각 20:43:39. N1은 프로필 없음
+- 같은 계정으로 다시 로그인해 읽음:
+$ node --env-file=.env.local --input-type=module < n2.mjs
+로그인 뒤: 주소 / | 시험응시자(응시자)로 로그인했습니다. 로그아웃
+/role을 연 뒤: 주소 / | 시험응시자(응시자)로 로그인했습니다. 로그아웃
+- 판정: 앱의 동작은 기대와 같음(첫 화면으로 가고 「시험응시자(응시자)」가 보이며, /role을 열면 /로 보내짐). T-13의 마지막 입력은 통과, 시험 코드의 결함 1개
+
+== n2.mjs 원문
+// N2가 역할을 정한 뒤의 상태: 로그인하면 첫 화면(/)에 머물고 「시험응시자(응시자)」가 보이는지, /role을 열면 /로 보내지는지.
+import { chromium } from "@playwright/test";
+const browser = await chromium.launch();
+const page = await (await browser.newContext({ baseURL: "http://localhost:3000" })).newPage();
+await page.goto("/");
+await page.getByTestId("login-email").fill("qz-test-n2@example.com");
+await page.getByTestId("login-password").fill(process.env.TEST_N2_PASSWORD);
+await page.getByTestId("login-submit").click();
+await page.getByTestId("logout").waitFor(); await page.waitForLoadState("networkidle");
+const line = async () => (await page.locator("p.actions").first().innerText()).replace(/\s+/g, " ");
+console.log(`로그인 뒤: 주소 ${new URL(page.url()).pathname} | ${await line()}`);
+await page.goto("/role"); await page.waitForLoadState("networkidle");
+console.log(`/role을 연 뒤: 주소 ${new URL(page.url()).pathname} | ${await line()}`);
+await browser.close();

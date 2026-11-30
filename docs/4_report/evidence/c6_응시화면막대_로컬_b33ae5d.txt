@@ -1,0 +1,37 @@
+응시 화면의 고정 막대(남은 시간, 이탈 횟수)가 고친 판에서 보이는지
+기록 시각(한국): 2026-11-30 20:44 (date 실행)
+실행: 검토·총괄 세션(총괄03). 실행물은 수행02가 만듦(커밋 6220369)
+실행한 곳: localhost:3000의 운영 빌드(커밋 b33ae5d), 원격 DB. 까닭: 화면 품질 시험이 찍은 c2_07-응시화면_로컬_b33ae5d.png에서 막대의 글이 보이지 않고 빈 띠가 화면 중간에 찍혔음
+
+$ node --env-file=.env.local --input-type=module < bar.mjs
+대회: [시험용] 시험2-문항20-11302013 | 주소 /contests/<대회>/attempt
+맨 위: {"글":"남은 시간 0분 00초 응시 화면을 1번 벗어났습니다. 이 횟수는 출제자에게 보입니다.","top":196,"height":50,"scrollY":0,"글자색":"rgb(25, 31, 40)","logout":1}
+600px 내린 뒤: {"글":"남은 시간 0분 00초 응시 화면을 1번 벗어났습니다. 이 횟수는 출제자에게 보입니다.","top":0,"height":50,"scrollY":600,"글자색":"rgb(25, 31, 40)","logout":1}
+
+- 판정: 실제 화면에서는 막대의 글이 맨 위와 600px 내린 뒤에 모두 보임(캡처 c2_07-응시화면-맨위_로컬_b33ae5d.png, c2_07-응시화면-내린뒤_로컬_b33ae5d.png를 열어 읽음). 화면 품질 시험의 캡처는 Tab을 30번 누른 뒤(화면이 내려간 채) 전체 화면을 찍어 생긴 것으로, 앱의 문제가 아님
+- 남은 시간이 0분 00초인 것은 그 응시가 시작한 지 5분이 지났기 때문임
+
+== bar.mjs 원문
+// 응시 화면의 고정 막대가 실제 화면에서 보이는지: 맨 위와 600px 내린 뒤의 화면(보이는 부분만)을 찍고 막대의 글과 자리를 읽음.
+import { chromium } from "@playwright/test";
+import fs from "node:fs";
+const out = process.argv[2] ?? process.env.OUT;
+const K = JSON.parse(fs.readFileSync("screens-out/stage6-contests.json", "utf8"));
+const k20 = Object.values(K).find((v) => v && typeof v === "object" && String(v.title ?? "").includes("문항20"));
+const browser = await chromium.launch();
+const page = await (await browser.newContext({ baseURL: "http://localhost:3000", viewport: { width: 1280, height: 800 } })).newPage();
+await page.goto("/");
+await page.getByTestId("login-email").fill("haewoong150+player1@gmail.com");
+await page.getByTestId("login-password").fill(process.env.GRADING_PLAYER1_PASSWORD);
+await page.getByTestId("login-submit").click();
+await page.getByTestId("logout").waitFor();
+await page.goto(`/contests/${k20.id}/attempt`); await page.waitForLoadState("networkidle");
+const read = async (label) => console.log(label, JSON.stringify(await page.evaluate(() => { const b = document.querySelector(".attempt-bar"); const r = b.getBoundingClientRect(); return { 글: b.innerText.replace(/\s+/g, " "), top: Math.round(r.top), height: Math.round(r.height), scrollY: Math.round(scrollY), 글자색: getComputedStyle(b.querySelector("strong")).color, logout: document.querySelectorAll('[data-testid="logout"]').length }; })));
+console.log(`대회: ${k20.title} | 주소 ${new URL(page.url()).pathname.replace(k20.id, "<대회>")}`);
+await read("맨 위:");
+await page.screenshot({ path: `${out}/bar_top.png` });
+await page.evaluate(() => scrollTo(0, 600)); await page.waitForTimeout(300);
+await read("600px 내린 뒤:");
+await page.screenshot({ path: `${out}/bar_scrolled.png` });
+await page.screenshot({ path: `${out}/bar_full_scrolled.png`, fullPage: true });
+await browser.close();
