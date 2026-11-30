@@ -25,3 +25,7 @@ session-export-*.zip
 
 # Vercel 연결 정보
 .vercel
+
+# Next.js
+next-env.d.ts
+*.tsbuildinfo
