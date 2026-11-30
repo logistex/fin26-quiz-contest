@@ -46,7 +46,7 @@ export default async function ContestPage({ params, searchParams }: PageProps<"/
         {contestState(c)} · 시작 {formatKst(c.starts_at)} · 종료 {formatKst(c.ends_at)}(한국 시각)
       </p>
       <p data-testid="result" role="status">{r}</p>
-      {isOwner && setterData && <SetterPanel contestId={id} started={started} data={setterData} edit={edit} />}
+      {isOwner && setterData && <SetterPanel contestId={id} started={started} data={setterData} edit={edit} focusManual={r.startsWith("실패:")} />}
       {!isOwner && status && <PlayerPanel contestId={id} status={status} signedIn={Boolean(viewer.profile)} />}
       {isOwner && (
         <p>

@@ -1,6 +1,7 @@
 // Setter part of the contest screen (PRD R-08~R-10, R-15, R-26, R-51, R-54, R-60; DESIGN 6.5, 6.6).
 import Link from "next/link";
 import { approveQuestion, deleteQuestion, saveQuestion, saveSource } from "./actions";
+import { AiDraftButton } from "./AiDraftButton";
 import { formatKst } from "@/lib/time";
 
 export type SetterQuestion = {
@@ -13,8 +14,8 @@ export type SetterAttempt = {
 };
 export type SetterData = { source: string | null; questions: SetterQuestion[]; attempts: SetterAttempt[] };
 
-export function SetterPanel({ contestId, started, data, edit }: {
-  contestId: string; started: boolean; data: SetterData; edit: SetterQuestion | null;
+export function SetterPanel({ contestId, started, data, edit, focusManual }: {
+  contestId: string; started: boolean; data: SetterData; edit: SetterQuestion | null; focusManual: boolean;
 }) {
   const drafts = data.questions.filter((q) => !q.approved);
   const approved = data.questions.filter((q) => q.approved);
@@ -28,11 +29,12 @@ export function SetterPanel({ contestId, started, data, edit }: {
             자료(문항의 근거 문장을 따올 글)
             <textarea data-testid="source-text" name="source" rows={6} maxLength={20000} defaultValue={data.source ?? ""} />
           </label>
-          <button data-testid="source-save" formAction={saveSource}>자료 저장</button>
+          <button data-testid="source-save" formAction={saveSource}>자료 저장</button>{" "}
+          <AiDraftButton contestId={contestId} />
           <h2>{edit ? "초안 고치기" : "문항 넣기"}</h2>
           <label>
             본문
-            <textarea data-testid="question-body" name="body" rows={3} maxLength={1000} defaultValue={edit?.body ?? ""} />
+            <textarea data-testid="question-body" name="body" rows={3} maxLength={1000} defaultValue={edit?.body ?? ""} autoFocus={focusManual} />
           </label>
           {[1, 2, 3, 4].map((n) => (
             <label key={n}>
