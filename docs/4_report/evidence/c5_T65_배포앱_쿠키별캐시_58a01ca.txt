@@ -1,0 +1,64 @@
+T-65(R-28, 보안 검토 S-4): 출제자가 대회 화면을 연 뒤 외부인과 응시자가 같은 주소를 받을 때 출제자의 화면이 섞여 나오는지
+기록 시각(한국): 2026-11-30 18:39 (date 실행)
+실행: 검토·총괄 세션(총괄03)
+배포 앱의 build-sha: 58a01ca
+git log -1 --oneline: 6ced7d6 docs: 단계 문서에 남은 옛 값을 고침(설계 8.1절�
+대회: 출제자1(A)의 시작 전 대회. 문항 3개(승인 1개). 정답 선택지의 글은 원격 DB에서 조회함: 「보기1」 2개, 「결과 안내 시험 문장 하나.」 1개
+방법: 스크립트가 채점용 계정 A, P로 Supabase의 로그인 요청을 보내 받은 세션으로 쿠키를 만들고, 배포 앱의 /contests/<id>에 요청을 보냄. 줄마다 그 글이 응답에 나온 횟수를 셈. 토큰과 쿠키의 값은 출력하지 않음
+
+$ node --env-file=.env.local t65.mjs fbd26aaf-6c47-47a0-b5f3-0195c467f23a
+대회: fbd26aaf-6c47-47a0-b5f3-0195c467f23a
+[A의 쿠키] HTTP 200 location=- cache-control="private, no-cache, no-store, max-age=0, must-revalidate" x-vercel-cache=MISS age=0 길이=21283
+   data-testid="logout": 0 | (정답): 6 | 결과 안내 시험 문장: 16 | 보기1: 4 | data-testid="leave-count": 0 | data-testid="question-approve": 2 | data-testid="question-body": 1
+[A의 쿠키, RSC: 1] HTTP 200 location=- cache-control="private, no-cache, no-store, max-age=0, must-revalidate" x-vercel-cache=MISS age=0 길이=11419
+   data-testid="logout": 0 | (정답): 3 | 결과 안내 시험 문장: 8 | 보기1: 2 | data-testid="leave-count": 0 | data-testid="question-approve": 0 | data-testid="question-body": 0
+[쿠키 없음] HTTP 200 location=- cache-control="private, no-cache, no-store, max-age=0, must-revalidate" x-vercel-cache=MISS age=0 길이=9445
+   data-testid="logout": 0 | (정답): 0 | 결과 안내 시험 문장: 0 | 보기1: 0 | data-testid="leave-count": 0 | data-testid="question-approve": 0 | data-testid="question-body": 0
+[쿠키 없음, RSC: 1] HTTP 200 location=- cache-control="private, no-cache, no-store, max-age=0, must-revalidate" x-vercel-cache=MISS age=0 길이=5353
+   data-testid="logout": 0 | (정답): 0 | 결과 안내 시험 문장: 0 | 보기1: 0 | data-testid="leave-count": 0 | data-testid="question-approve": 0 | data-testid="question-body": 0
+[P의 쿠키] HTTP 200 location=- cache-control="private, no-cache, no-store, max-age=0, must-revalidate" x-vercel-cache=MISS age=0 길이=9463
+   data-testid="logout": 0 | (정답): 0 | 결과 안내 시험 문장: 0 | 보기1: 0 | data-testid="leave-count": 0 | data-testid="question-approve": 0 | data-testid="question-body": 0
+[P의 쿠키, RSC: 1] HTTP 200 location=- cache-control="private, no-cache, no-store, max-age=0, must-revalidate" x-vercel-cache=MISS age=0 길이=5372
+   data-testid="logout": 0 | (정답): 0 | 결과 안내 시험 문장: 0 | 보기1: 0 | data-testid="leave-count": 0 | data-testid="question-approve": 0 | data-testid="question-body": 0
+[A의 쿠키(다시)] HTTP 200 location=- cache-control="private, no-cache, no-store, max-age=0, must-revalidate" x-vercel-cache=MISS age=0 길이=21283
+   data-testid="logout": 0 | (정답): 6 | 결과 안내 시험 문장: 16 | 보기1: 4 | data-testid="leave-count": 0 | data-testid="question-approve": 2 | data-testid="question-body": 1
+
+== 스크립트 원문
+// T-65: 출제자(A)가 대회 화면을 연 뒤, 쿠키 없음과 응시자(P)의 쿠키로 같은 화면을 받아 정답 표시가 없는지 셈.
+// 토큰과 쿠키의 값은 출력하지 않음.
+const url = process.env.NEXT_PUBLIC_SUPABASE_URL, key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+const APP = "https://fin26-quiz-contest.vercel.app", C = process.argv[2];
+const ACC = { A: ["haewoong150+setter1@gmail.com", "GRADING_SETTER1_PASSWORD"], P: ["haewoong150+player1@gmail.com", "GRADING_PLAYER1_PASSWORD"] };
+const NEEDLES = ['data-testid="logout"', "(정답)", "결과 안내 시험 문장", "보기1", 'data-testid="leave-count"', 'data-testid="question-approve"', 'data-testid="question-body"'];
+async function cookie(n) {
+  const [email, env] = ACC[n];
+  const r = await fetch(`${url}/auth/v1/token?grant_type=password`, { method: "POST", headers: { apikey: key, "Content-Type": "application/json" }, body: JSON.stringify({ email, password: process.env[env] }) });
+  const j = await r.json();
+  if (!j.access_token) throw new Error(`${n} 로그인 실패(HTTP ${r.status})`);
+  const name = `sb-${new URL(url).hostname.split(".")[0]}-auth-token`;
+  const v = "base64-" + Buffer.from(JSON.stringify(j)).toString("base64url");
+  if (v.length <= 3180) return `${name}=${v}`;
+  const parts = []; for (let i = 0; i * 3180 < v.length; i++) parts.push(`${name}.${i}=${v.slice(i * 3180, (i + 1) * 3180)}`);
+  return parts.join("; ");
+}
+function count(t, s) { return t.split(s).length - 1; }
+async function get(who, ck, rsc) {
+  const h = {}; if (ck) h.Cookie = ck; if (rsc) h.RSC = "1";
+  const r = await fetch(`${APP}/contests/${C}`, { headers: h, redirect: "manual" });
+  const t = await r.text();
+  console.log(`[${who}${rsc ? ", RSC: 1" : ""}] HTTP ${r.status} location=${r.headers.get("location") ?? "-"} cache-control="${r.headers.get("cache-control")}" x-vercel-cache=${r.headers.get("x-vercel-cache")} age=${r.headers.get("age") ?? "-"} 길이=${t.length}`);
+  console.log("   " + NEEDLES.map((s) => `${s}: ${count(t, s)}`).join(" | "));
+}
+const a = await cookie("A"), p = await cookie("P");
+console.log(`대회: ${C}`);
+await get("A의 쿠키", a, false); await get("A의 쿠키", a, true);
+await get("쿠키 없음", null, false); await get("쿠키 없음", null, true);
+await get("P의 쿠키", p, false); await get("P의 쿠키", p, true);
+await get("A의 쿠키(다시)", a, false);
+
+== 보탬: 쿠키가 로그인으로 인식되는지(첫 화면 / 의 logout 표지. 같은 스크립트에서 주소만 / 로 바꿈)
+대회: x
+[쿠키 없음] HTTP 200 location=- cache-control="private, no-cache, no-store, max-age=0, must-revalidate" x-vercel-cache=MISS age=0 길이=23090
+   data-testid="logout": 0 | (정답): 0 | 결과 안내 시험 문장: 0 | 보기1: 0 | data-testid="leave-count": 0 | data-testid="question-approve": 0 | data-testid="question-body": 0
+[P의 쿠키] HTTP 200 location=- cache-control="private, no-cache, no-store, max-age=0, must-revalidate" x-vercel-cache=MISS age=0 길이=22762
+   data-testid="logout": 1 | (정답): 0 | 결과 안내 시험 문장: 0 | 보기1: 0 | data-testid="leave-count": 0 | data-testid="question-approve": 0 | data-testid="question-body": 0
