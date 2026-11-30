@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { contestState, hasStarted, type ContestRow } from "@/lib/contests";
 import { formatKst } from "@/lib/time";
 import { getViewer } from "@/lib/viewer";
+import { readFlash } from "@/lib/flash";
 import { SetterPanel, type SetterData } from "./SetterPanel";
 import { PlayerPanel, type ContestStatus } from "./PlayerPanel";
 
@@ -34,7 +35,7 @@ export default async function ContestPage({ params, searchParams }: PageProps<"/
 
   const editId = typeof sp.edit === "string" ? sp.edit : "";
   const edit = setterData?.questions.find((q) => q.id === editId && !q.approved) ?? null;
-  const r = typeof sp.r === "string" && /^(막힘|실패):/.test(sp.r) ? sp.r : "";
+  const r = await readFlash();
 
   return (
     <>

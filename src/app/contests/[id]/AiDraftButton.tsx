@@ -23,7 +23,8 @@ export function AiDraftButton({ contestId }: { contestId: string }) {
       result = "실패: AI 서비스에 연결하지 못함. 아래 칸에 손으로 문항을 넣을 수 있습니다";
     }
     setBusy(false);
-    router.push(result ? `/contests/${contestId}?r=${encodeURIComponent(result)}` : `/contests/${contestId}`);
+    // The route handler already set the one-time result cookie when it failed.
+    void result;
     router.refresh();
   }
 

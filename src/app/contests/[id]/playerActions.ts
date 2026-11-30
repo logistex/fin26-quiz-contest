@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { toBlockedMessage } from "@/lib/errors";
+import { setFlash } from "@/lib/flash";
 
 const UUID = /^[0-9a-f-]{36}$/i;
 
@@ -11,7 +12,10 @@ export async function startAttempt(form: FormData) {
   if (!UUID.test(contestId)) redirect("/");
   const supabase = await createClient();
   const { error } = await supabase.rpc("qz_start_attempt", { p_contest_id: contestId });
-  if (error) redirect(`/contests/${contestId}?r=${encodeURIComponent(toBlockedMessage(error))}`);
+  if (error) {
+    await setFlash(contestId, toBlockedMessage(error));
+    redirect(`/contests/${contestId}`);
+  }
   redirect(`/contests/${contestId}/attempt`);
 }
 

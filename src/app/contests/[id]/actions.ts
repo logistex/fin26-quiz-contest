@@ -1,14 +1,16 @@
 "use server";
 // Setter actions on the contest screen (PRD R-08~R-10, R-40, R-60, DESIGN 6.5).
-// Every check is done again by the DB functions; errors come back as `?r=막힘: …`.
+// Every check is done again by the DB functions; errors are shown through a one-time cookie (lib/flash).
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { toBlockedMessage } from "@/lib/errors";
+import { setFlash } from "@/lib/flash";
 
 const UUID = /^[0-9a-f-]{36}$/i;
 
-function back(contestId: string, message?: string): never {
-  redirect(message ? `/contests/${contestId}?r=${encodeURIComponent(message)}` : `/contests/${contestId}`);
+async function back(contestId: string, message?: string): Promise<never> {
+  if (message) await setFlash(contestId, message);
+  redirect(`/contests/${contestId}`);
 }
 function field(form: FormData, name: string): string {
   return String(form.get(name) ?? "");
@@ -35,7 +37,7 @@ export async function saveSource(form: FormData) {
   const contestId = contestIdOf(form);
   const supabase = await createClient();
   const { error } = await supabase.rpc("qz_save_source", { p_contest_id: contestId, p_body: field(form, "source") });
-  back(contestId, error ? toBlockedMessage(error) : undefined);
+  await back(contestId, error ? toBlockedMessage(error) : undefined);
 }
 
 export async function saveQuestion(form: FormData) {
@@ -57,19 +59,19 @@ export async function saveQuestion(form: FormData) {
     p_evidence_source: field(form, "evidence_source"),
     p_origin: "manual",
   });
-  back(contestId, error ? toBlockedMessage(error) : undefined);
+  await back(contestId, error ? toBlockedMessage(error) : undefined);
 }
 
 export async function approveQuestion(form: FormData) {
   const contestId = contestIdOf(form);
   const supabase = await createClient();
   const { error } = await supabase.rpc("qz_approve_question", { p_question_id: field(form, "question_id") });
-  back(contestId, error ? toBlockedMessage(error) : undefined);
+  await back(contestId, error ? toBlockedMessage(error) : undefined);
 }
 
 export async function deleteQuestion(form: FormData) {
   const contestId = contestIdOf(form);
   const supabase = await createClient();
   const { error } = await supabase.rpc("qz_delete_question", { p_question_id: field(form, "question_id") });
-  back(contestId, error ? toBlockedMessage(error) : undefined);
+  await back(contestId, error ? toBlockedMessage(error) : undefined);
 }
