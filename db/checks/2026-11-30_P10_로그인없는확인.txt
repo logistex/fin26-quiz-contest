@@ -1,0 +1,52 @@
+P-10 첫 배포 확인 중 로그인이 필요 없는 부분(수행01)
+실행 시각(한국): 2026-11-30 15:23
+git log -1: 09b9425 feat: P-09 AI 초안 경로 처리기와 단추(R-39, R-41, R-47)
+T-120 배포 앱 build-sha: 09b9425(git log -1과 같아야 함), submitter: 9999 신해웅
+
+== T-62 함수 실행 권한(execute_sql, 원격): 14개 함수, 16행. qz_contest_status와 qz_leaderboard만 anon과 authenticated, 나머지 12개는 authenticated만, PUBLIC 행 없음, 오버로드 없음(qz_ai_precheck는 0009 적용 전이라 없음)
+
+== T-63 토큰 없이 authenticated 전용 함수 호출(모두 42501 기대)
+qz_choose_role → "code":"42501" "message":"permission denied for function qz_choose_role" 
+qz_create_contest → "code":"42501" "message":"permission denied for function qz_create_contest" 
+qz_save_source → "code":"42501" "message":"permission denied for function qz_save_source" 
+qz_save_question → "code":"42501" "message":"permission denied for function qz_save_question" 
+qz_delete_question → "code":"42501" "message":"permission denied for function qz_delete_question" 
+qz_approve_question → "code":"42501" "message":"permission denied for function qz_approve_question" 
+qz_setter_view → "code":"42501" "message":"permission denied for function qz_setter_view" 
+qz_start_attempt → "code":"42501" "message":"permission denied for function qz_start_attempt" 
+qz_get_attempt → "code":"42501" "message":"permission denied for function qz_get_attempt" 
+qz_save_response → "code":"42501" "message":"permission denied for function qz_save_response" 
+qz_submit_attempt → "code":"42501" "message":"permission denied for function qz_submit_attempt" 
+qz_my_answers → "code":"42501" "message":"permission denied for function qz_my_answers" 
+qz_contest_status(anon 허용, 없는 대회) → {"code":"P0001","details":null,"hint":null,"message":"막힘: 대회가 없음"}
+qz_leaderboard(anon 허용, 없는 대회) → []
+
+== T-117 캐시 머리글(쿠키 없음, HTML과 RSC)
+/ HTML: cache-control: private, no-cache, no-store, max-age=0, must-revalidate x-vercel-cache: MISS 
+/ RSC : cache-control: private, no-cache, no-store, max-age=0, must-revalidate x-vercel-cache: MISS 
+/contests/new HTML: cache-control: private, no-cache, no-store, max-age=0, must-revalidate x-vercel-cache: MISS 
+/contests/new RSC : cache-control: private, no-cache, no-store, max-age=0, must-revalidate x-vercel-cache: MISS 
+/role HTML: cache-control: private, no-cache, no-store, max-age=0, must-revalidate x-vercel-cache: MISS 
+/role RSC : cache-control: private, no-cache, no-store, max-age=0, must-revalidate x-vercel-cache: MISS 
+
+== T-118 보안 머리글
+content-security-policy: frame-ancestors 'none'
+x-content-type-options: nosniff
+
+== T-119 브라우저 번들의 키 모양 문자열
+JS 파일 10개
+키 모양 일치: 1개
+git grep NEXT_PUBLIC_(src): NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY NEXT_PUBLIC_SUPABASE_URL NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA 
+
+== 공개 화면의 표지(공고 2.6.11항의 점검 코드와 같은 목록으로 셈)
+첫 화면(로그인 전): 있는 표지 8개: build-sha contest-link login-email login-github login-password login-submit result submitter , 공고에 없는 이름: 없음
+
+== T-119의 일치 1개를 읽은 결과(값은 출력하지 않음)
+/_next/static/immutable/chunks/1366vg_ww98uv.js: 'sb_secret_' 1개. 앞뒤 글: ss=e=>e.startsWith("sb_publishable_")||e.startsWith("sb_secret_")
+판정: supabase-js 라이브러리가 키의 접두사를 검사하는 코드이며 키 값이 아님. 통과
+다음 점검부터 패턴을 sb_secret_[A-Za-z0-9_-]{10,}와 sk-or-v1-[0-9a-f]{10,}로 좁혀, 접두사만 있는 코드가 걸리지 않게 함
+
+== 하지 못한 것과 까닭
+- 로그인한 화면(출제자 대회 화면, 응시 화면, 내 답안)의 표지 점검과 T-01~T-10의 화면 흐름: 수행01은 운영 주소에 채점용 비밀번호로 로그인하지 않음(이 세션의 안전 규칙). scripts/check-p10-flow.mjs(DB 함수로 같은 흐름을 실행)와 Playwright 화면 시험은 총괄 세션이 실행함
+- T-15, T-26, T-71(트리거): 원격에 쓰기 문장을 보내야 하므로 수행01은 실행하지 않음(원격 DB에 쓰지 않음). 로컬 Postgres에서는 확인했음(P-11 행)
+- AI 초안의 실제 호출(T-08, P-09): 0009가 원격에 적용되지 않았음(qz_ai_precheck 없음, 15:23 조회)
