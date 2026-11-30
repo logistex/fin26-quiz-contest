@@ -1,23 +1,37 @@
-// Contest screen. P-05: header only (title and times). Setter and player parts come in P-06, P-07.
+// Contest screen: header for everyone; setter panel for the contest's own setter (P-06).
+// Player parts come in P-07.
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { contestState, type ContestRow } from "@/lib/contests";
+import { contestState, hasStarted, type ContestRow } from "@/lib/contests";
 import { formatKst } from "@/lib/time";
+import { getViewer } from "@/lib/viewer";
+import { SetterPanel, type SetterData } from "./SetterPanel";
 
 export const dynamic = "force-dynamic";
 
-export default async function ContestPage({ params }: PageProps<"/contests/[id]">) {
+export default async function ContestPage({ params, searchParams }: PageProps<"/contests/[id]">) {
   const { id } = await params;
+  const sp = await searchParams;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
+  const viewer = await getViewer();
   const supabase = await createClient();
-  const { data } = await supabase
-    .from("qz_contests")
-    .select("id, title, starts_at, ends_at")
-    .eq("id", id)
-    .maybeSingle();
+  const columns = viewer.userId ? "id, title, starts_at, ends_at, setter_id" : "id, title, starts_at, ends_at";
+  const { data } = await supabase.from("qz_contests").select(columns).eq("id", id).maybeSingle();
   if (!data) notFound();
-  const c = data as ContestRow;
+  const c = data as unknown as ContestRow & { setter_id?: string };
+  const isOwner = Boolean(viewer.userId && c.setter_id === viewer.userId);
+  const started = hasStarted(c);
+
+  let setterData: SetterData | null = null;
+  if (isOwner) {
+    const { data: view } = await supabase.rpc("qz_setter_view", { p_contest_id: id });
+    setterData = (view as SetterData | null) ?? null;
+  }
+  const editId = typeof sp.edit === "string" ? sp.edit : "";
+  const edit = setterData?.questions.find((q) => q.id === editId && !q.approved) ?? null;
+  const r = typeof sp.r === "string" && /^(막힘|실패):/.test(sp.r) ? sp.r : "";
+
   return (
     <>
       <p>
@@ -27,6 +41,8 @@ export default async function ContestPage({ params }: PageProps<"/contests/[id]"
       <p>
         {contestState(c)} · 시작 {formatKst(c.starts_at)} · 종료 {formatKst(c.ends_at)}(한국 시각)
       </p>
+      <p data-testid="result" role="status">{r}</p>
+      {isOwner && setterData && <SetterPanel contestId={id} started={started} data={setterData} edit={edit} />}
     </>
   );
 }

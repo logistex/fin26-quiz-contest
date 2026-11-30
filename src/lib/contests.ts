@@ -27,3 +27,8 @@ export function contestState(c: ContestRow, now = Date.now()): "예정" | "진�
   if (now < Date.parse(c.ends_at)) return "진행 중";
   return "끝남";
 }
+
+// Display only: the DB functions decide with now() (DESIGN 4.4).
+export function hasStarted(c: ContestRow, now = Date.now()): boolean {
+  return now >= Date.parse(c.starts_at);
+}
