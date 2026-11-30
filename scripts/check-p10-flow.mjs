@@ -29,7 +29,7 @@ const P = await token("haewoong150+player1@gmail.com", process.env.GRADING_PLAYE
 const start = new Date(Date.now() + 75_000);
 start.setSeconds(0, 0); start.setMinutes(start.getMinutes() + 1);
 const end = new Date(start.getTime() + 10 * 60_000);
-const source = Array.from({ length: 5 }, (_, i) => `시험 문장 ${i + 1}번은 숫자 ${i + 10}을 담고 있다.`).join("\n");
+const source = Array.from({ length: 5 }, (_, i) => `시험 문장 ${i + 1}번은 숫자 ${i + 11}을 담고 있다.`).join("\n");
 console.log(`P-10 흐름 확인, ${new Date().toISOString()}, 시작 ${kst(start)} 한국 시각`);
 
 const c = await rpc("qz_create_contest", { p_title: `[시험용] 시험-P10-${kst(new Date()).slice(11)}`, p_starts_at: kst(start), p_ends_at: kst(end), p_source: source }, A);
