@@ -9,7 +9,7 @@ export function LogoutButton() {
     router.refresh();
   }
   return (
-    <button data-testid="logout" type="button" onClick={onLogout}>
+    <button data-testid="logout" type="button" onClick={onLogout} className="btn">
       로그아웃
     </button>
   );

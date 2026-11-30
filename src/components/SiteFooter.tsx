@@ -5,7 +5,7 @@ export function SiteFooter() {
   const sha = process.env.NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA ?? "";
   return (
     <footer className="site-footer">
-      <span data-testid="build-sha">{sha ? sha.slice(0, 7) : "local"}</span>
+      <span>커밋 <span data-testid="build-sha">{sha ? sha.slice(0, 7) : "local"}</span></span>
       <span data-testid="submitter">{SUBMITTER}</span>
     </footer>
   );

@@ -80,13 +80,16 @@ export function AttemptForm({ contestId, data }: { contestId: string; data: Atte
 
   return (
     <>
-      {!submitted && <p>남은 시간 {mm}분 {ss}초(시간이 지나도 낼 수 있으나 지각으로 0점입니다)</p>}
-      <p>응시 화면을 {leaveCount}번 벗어났습니다. 이 횟수는 출제자에게 보입니다.</p>
+      <div className="attempt-bar">
+        {!submitted ? <strong className="num">남은 시간 {mm}분 {ss}초</strong> : <strong>제출함</strong>}
+        <span className="meta">응시 화면을 {leaveCount}번 벗어났습니다. 이 횟수는 출제자에게 보입니다.</span>
+      </div>
+      {!submitted && <p className="hint">시간이 지나도 낼 수 있으나 지각으로 0점입니다.</p>}
       {data.questions.map((q, i) => (
         <fieldset key={q.question_id} data-testid="attempt-question" disabled={submitted}>
           <legend>{i + 1}. {q.body}</legend>
           {q.choices.map((c) => (
-            <label key={c.position} data-testid="answer-choice">
+            <label key={c.position} data-testid="answer-choice" className="choice">
               <input
                 type="radio"
                 name={`q-${q.question_id}`}
@@ -99,15 +102,15 @@ export function AttemptForm({ contestId, data }: { contestId: string; data: Atte
           ))}
         </fieldset>
       ))}
-      <p>
-        <button data-testid="submit-answers" type="button" onClick={submit} disabled={submitted || busy}>
+      <p className="actions">
+        <button data-testid="submit-answers" className="btn-primary" type="button" onClick={submit} disabled={submitted || busy}>
           {busy ? "내는 중" : "답안 제출"}
-        </button>{" "}
-        {!submitted && <span>답하지 않은 문항 {unanswered}개</span>}
+        </button>
+        {!submitted && <span className="meta">답하지 않은 문항 {unanswered}개</span>}
       </p>
-      <p data-testid="result" role="status">{result}</p>
+      <p data-testid="result" role="status" className={`result${/^(막힘|실패):/.test(result) ? " is-error" : ""}`}>{result}</p>
       {submitted && (
-        <p>
+        <p className="actions">
           <Link data-testid="my-answers-link" href={`/contests/${contestId}/my`}>내 답안</Link>{" "}
           <Link data-testid="leaderboard-link" href={`/contests/${contestId}/leaderboard`}>순위표</Link>
         </p>

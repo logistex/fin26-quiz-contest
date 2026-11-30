@@ -17,8 +17,9 @@ export default async function Home() {
   return (
     <>
       <h1>대회 목록</h1>
+      <p className="lead">출제자가 대회를 열고, 응시자는 5분 안에 풀며, 누구나 순위표를 볼 수 있습니다.</p>
       {viewer.profile ? (
-        <p>
+        <p className="actions">
           {viewer.profile.display_name}({viewer.profile.role === "setter" ? "출제자" : "응시자"})로 로그인했습니다.{" "}
           <LogoutButton />
         </p>
@@ -27,17 +28,17 @@ export default async function Home() {
       )}
       {viewer.profile?.role === "setter" && (
         <p>
-          <Link data-testid="contest-new" href="/contests/new">
+          <Link data-testid="contest-new" href="/contests/new" className="btn-primary">
             새 대회 열기
           </Link>
         </p>
       )}
-      <section aria-labelledby="contests-title">
+      <section className="card" aria-labelledby="contests-title">
         <h2 id="contests-title">대회</h2>
         <ContestList rows={main} />
       </section>
       {tests.length > 0 && (
-        <section aria-labelledby="test-contests-title">
+        <section className="card" aria-labelledby="test-contests-title">
           <h2 id="test-contests-title">시험용 대회</h2>
           <ContestList rows={tests} />
         </section>

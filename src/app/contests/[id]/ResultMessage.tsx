@@ -8,7 +8,7 @@ export function ResultMessage({ contestId, message }: { contestId: string; messa
     if (message) void fetch(`/api/contests/${contestId}/result`, { method: "POST" }).catch(() => {});
   }, [contestId, message]);
   return (
-    <p data-testid="result" role="status">
+    <p data-testid="result" role="status" className={`result${/^(막힘|실패):/.test(message) ? " is-error" : ""}`}>
       {message}
     </p>
   );

@@ -37,7 +37,7 @@ export function LoginForm() {
   }
 
   return (
-    <section aria-labelledby="login-title">
+    <section className="card" aria-labelledby="login-title">
       <h2 id="login-title">로그인</h2>
       <form onSubmit={onSubmit}>
         <label>
@@ -48,14 +48,16 @@ export function LoginForm() {
           비밀번호
           <input data-testid="login-password" name="password" type="password" autoComplete="current-password" required />
         </label>
-        <button data-testid="login-submit" type="submit" disabled={busy}>
+        <button data-testid="login-submit" className="btn-primary" type="submit" disabled={busy}>
           {busy ? "로그인하는 중" : "로그인"}
         </button>
       </form>
-      <button data-testid="login-github" type="button" onClick={onGithub}>
-        깃허브로 로그인
-      </button>
-      <p data-testid="result" role="status">{result}</p>
+      <div className="actions">
+        <button data-testid="login-github" type="button" onClick={onGithub}>
+          깃허브로 로그인
+        </button>
+      </div>
+      <p data-testid="result" role="status" className={`result${/^(막힘|실패):/.test(result) ? " is-error" : ""}`}>{result}</p>
     </section>
   );
 }

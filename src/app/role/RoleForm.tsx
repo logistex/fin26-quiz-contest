@@ -5,7 +5,7 @@ import { chooseRole, type RoleState } from "./actions";
 export function RoleForm() {
   const [state, action, pending] = useActionState<RoleState, FormData>(chooseRole, { result: "" });
   return (
-    <form action={action}>
+    <form action={action} className="card narrow">
       <fieldset>
         <legend>역할(한 번 정하면 바꿀 수 없습니다)</legend>
         <label>
@@ -19,11 +19,11 @@ export function RoleForm() {
         표시 이름(순위표에 보입니다)
         <input name="display_name" maxLength={30} required aria-describedby="name-help" />
       </label>
-      <p id="name-help">실명을 쓰지 않습니다. 이메일도 쓰지 않습니다(1~30자).</p>
-      <button type="submit" disabled={pending}>
+      <p id="name-help" className="hint">실명을 쓰지 않습니다. 이메일도 쓰지 않습니다(1~30자).</p>
+      <button type="submit" className="btn-primary" disabled={pending}>
         {pending ? "정하는 중" : "역할 정하기"}
       </button>
-      <p data-testid="result" role="status">{state.result}</p>
+      <p data-testid="result" role="status" className={`result${/^(막힘|실패):/.test(state.result) ? " is-error" : ""}`}>{state.result}</p>
     </form>
   );
 }

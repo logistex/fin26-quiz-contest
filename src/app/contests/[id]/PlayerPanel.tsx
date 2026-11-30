@@ -11,7 +11,7 @@ export function PlayerPanel({ contestId, status, signedIn }: { contestId: string
   const open = status.started && !status.ended;
   const enough = status.approved_count >= 5 && status.approved_count <= 20;
   return (
-    <section aria-labelledby="play-title">
+    <section className="card" aria-labelledby="play-title">
       <h2 id="play-title">응시</h2>
       {!signedIn && <p>응시하려면 첫 화면에서 로그인하십시오.</p>}
       {signedIn && status.attempt === "none" && (
@@ -22,7 +22,7 @@ export function PlayerPanel({ contestId, status, signedIn }: { contestId: string
           {open && enough && (
             <form action={startAttempt}>
               <input type="hidden" name="contest_id" value={contestId} />
-              <button data-testid="start-attempt" type="submit">응시 시작(제한 시간 5분)</button>
+              <button data-testid="start-attempt" className="btn-primary" type="submit">응시 시작(제한 시간 5분)</button>
             </form>
           )}
         </>
@@ -37,7 +37,7 @@ export function PlayerPanel({ contestId, status, signedIn }: { contestId: string
           <Link data-testid="my-answers-link" href={`/contests/${contestId}/my`}>내 답안</Link>
         </p>
       )}
-      <p>
+      <p className="actions">
         <Link data-testid="leaderboard-link" href={`/contests/${contestId}/leaderboard`}>순위표</Link>
       </p>
     </section>

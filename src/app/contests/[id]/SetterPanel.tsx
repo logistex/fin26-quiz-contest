@@ -22,15 +22,18 @@ export function SetterPanel({ contestId, started, data, edit, focusManual }: {
   return (
     <>
       {!started && (
-        <form>
+        <form className="card">
+          <h2>자료</h2>
           <input type="hidden" name="contest_id" value={contestId} />
           <input type="hidden" name="question_id" value={edit?.id ?? ""} />
           <label>
             자료(문항의 근거 문장을 따올 글)
             <textarea data-testid="source-text" name="source" rows={6} maxLength={20000} defaultValue={data.source ?? ""} />
           </label>
-          <button data-testid="source-save" formAction={saveSource}>자료 저장</button>{" "}
-          <AiDraftButton contestId={contestId} />
+          <div className="actions">
+            <button data-testid="source-save" formAction={saveSource}>자료 저장</button>
+            <AiDraftButton contestId={contestId} />
+          </div>
           <h2>{edit ? "초안 고치기" : "문항 넣기"}</h2>
           <label>
             본문
@@ -58,21 +61,23 @@ export function SetterPanel({ contestId, started, data, edit, focusManual }: {
             근거의 출처(자료를 어디서 가져왔는지)
             <input data-testid="question-evidence-source" name="evidence_source" maxLength={1000} defaultValue={edit?.evidence_source ?? ""} />
           </label>
-          <button data-testid="question-save" formAction={saveQuestion}>{edit ? "초안 고쳐 저장" : "초안 저장"}</button>
-          {edit && <Link href={`/contests/${contestId}`}>고치기 그만두기</Link>}
+          <div className="actions">
+            <button data-testid="question-save" className="btn-primary" formAction={saveQuestion}>{edit ? "초안 고쳐 저장" : "초안 저장"}</button>
+            {edit && <Link href={`/contests/${contestId}`}>고치기 그만두기</Link>}
+          </div>
         </form>
       )}
-      {started && <p>대회가 시작되어 문항과 자료를 고칠 수 없습니다.</p>}
+      {started && <p className="card muted">대회가 시작되어 문항과 자료를 고칠 수 없습니다.</p>}
 
-      <section aria-labelledby="drafts-title">
+      <section className="card" aria-labelledby="drafts-title">
         <h2 id="drafts-title">초안({drafts.length}개)</h2>
-        {drafts.length === 0 ? <p>초안이 없습니다.</p> : (
-          <ul>
+        {drafts.length === 0 ? <p className="muted">초안이 없습니다.</p> : (
+          <ul className="list-plain">
             {drafts.map((q) => (
               <li key={q.id}>
                 <QuestionView q={q} />
                 {!started && (
-                  <form>
+                  <form className="actions">
                     <input type="hidden" name="contest_id" value={contestId} />
                     <input type="hidden" name="question_id" value={q.id} />
                     <button data-testid="question-approve" formAction={approveQuestion}>승인</button>
@@ -86,17 +91,17 @@ export function SetterPanel({ contestId, started, data, edit, focusManual }: {
         )}
       </section>
 
-      <section aria-labelledby="approved-title">
+      <section className="card" aria-labelledby="approved-title">
         <h2 id="approved-title">승인한 문항({approved.length}개)</h2>
         {approved.length > 20 && <p>승인한 문항이 20개를 넘으면 응시를 시작할 수 없습니다.</p>}
         {approved.length < 5 && <p>승인한 문항이 5개 이상이어야 응시를 시작할 수 있습니다.</p>}
-        {approved.length === 0 ? <p>승인한 문항이 없습니다.</p> : (
-          <ul>
+        {approved.length === 0 ? <p className="muted">승인한 문항이 없습니다.</p> : (
+          <ul className="list-plain">
             {approved.map((q) => (
               <li key={q.id}>
                 <QuestionView q={q} />
                 {!started && (
-                  <form>
+                  <form className="actions">
                     <input type="hidden" name="contest_id" value={contestId} />
                     <input type="hidden" name="question_id" value={q.id} />
                     <button formAction={deleteQuestion}>삭제</button>
@@ -108,12 +113,12 @@ export function SetterPanel({ contestId, started, data, edit, focusManual }: {
         )}
       </section>
 
-      <section aria-labelledby="attempts-title">
+      <section className="card" aria-labelledby="attempts-title">
         <h2 id="attempts-title">응시 목록</h2>
-        {data.attempts.length === 0 ? <p>아직 응시가 없습니다.</p> : (
-          <table>
+        {data.attempts.length === 0 ? <p className="muted">아직 응시가 없습니다.</p> : (
+          <div className="table-wrap"><table>
             <thead>
-              <tr><th>이름</th><th>시작</th><th>제출</th><th>점수</th><th>화면 이탈</th></tr>
+              <tr><th>이름</th><th>시작</th><th>제출</th><th className="num">점수</th><th className="num">화면 이탈</th></tr>
             </thead>
             <tbody>
               {data.attempts.map((a, i) => (
@@ -121,12 +126,12 @@ export function SetterPanel({ contestId, started, data, edit, focusManual }: {
                   <td>{a.display_name}</td>
                   <td>{formatKst(a.started_at)}</td>
                   <td>{a.submitted_at ? `${formatKst(a.submitted_at)}${a.is_late ? "(지각)" : ""}` : "제출 안 함"}</td>
-                  <td>{a.score ?? "-"}</td>
-                  <td data-testid="leave-count">{a.leave_count}</td>
+                  <td className="num">{a.score ?? "-"}</td>
+                  <td className="num" data-testid="leave-count">{a.leave_count}</td>
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
         )}
       </section>
     </>
@@ -142,7 +147,7 @@ function QuestionView({ q }: { q: SetterQuestion }) {
           <li key={i}>{c}{q.correct_choice === i + 1 ? "(정답)" : ""}</li>
         ))}
       </ol>
-      <p>판단 기준: {q.criterion || "없음"} · 근거: {q.evidence || "없음"} · 출처: {q.evidence_source || "없음"}</p>
+      <p className="meta">판단 기준: {q.criterion || "없음"} · 근거: {q.evidence || "없음"} · 출처: {q.evidence_source || "없음"}</p>
     </div>
   );
 }
