@@ -1,0 +1,28 @@
+# 2026-11-30 18:34 KST
+# 실행: 수행02(수행 세션), 로컬(키 없음, fetch를 가짜로 바꾼 단위 시험)
+# git log -1 --oneline: dc84bbe docs: 검토 기록부(O-61의 결과: 수행02 세션을 엶)
+# 명령: node --conditions=react-server --test tests/unit/ai-draft.test.mjs
+# 시험 번호: T-132
+(node:81917) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///Users/logistex/Library/CloudStorage/SynologyDrive-gDrive/%E1%84%8B%E1%85%A7%E1%86%AB%E1%84%83%E1%85%A9/yr26/DS26/vibe%20coding%20for%20DSMP/%EA%B3%BC%EC%A0%9C/yr26-2%20wk13%20%E1%84%80%E1%85%B5%E1%84%86%E1%85%A1%E1%86%AF%E1%84%80%E1%85%AA%E1%84%8C%E1%85%A6/src/lib/ai/draft.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /Users/logistex/Library/CloudStorage/SynologyDrive-gDrive/연도/yr26/DS26/vibe coding for DSMP/과제/yr26-2 wk13 기말과제/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ 1. 정한 모델이 성공하면 초안을 돌려줌 (24.194834ms)
+✔ 2. 정한 모델이 「모델 없음」 오류면 목록을 받아 무료 글 모델로 다시 부름 (2.116834ms)
+✔ 2-1. 정한 모델이 목록에 모두 있는데 실패했으면 다른 무료 글 모델을 부름 (0.495583ms)
+✔ 3. 목록에 무료 글 모델이 없으면 「쓸 수 있는 AI 모델이 없음」 (0.820375ms)
+✔ 4. 401과 403이면 인증 실패의 글, 목록을 받지 않음 (0.234667ms)
+✔ 5. 429와 402면 한도의 글, 200 본문의 오류도 같음 (0.243875ms)
+✔ 6. 응답이 JSON이 아니거나 문항의 꼴이 아니면 형식의 글 (0.57825ms)
+✔ 7. 유료 모델만 있는 목록에서는 유료 모델을 고르지 않음 (0.309333ms)
+✔ 8. JSON 앞뒤의 글, 코드 울타리, <think> 표시가 있어도 초안을 읽음 (1.201375ms)
+✔ 9. 실패 이유의 글에 OpenRouter의 오류 본문이 들어가지 않고, 키가 없으면 부르지 않음 (0.306709ms)
+ℹ tests 10
+ℹ suites 0
+ℹ pass 10
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 185.089042
+# 끝 상태: 0
