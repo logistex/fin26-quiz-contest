@@ -29,3 +29,7 @@ session-export-*.zip
 # Next.js
 next-env.d.ts
 *.tsbuildinfo
+
+# Playwright 출력
+/test-results
+/playwright-report
