@@ -133,6 +133,9 @@ async function measure(page: Page, name: string, mustHave: string[]) {
   await page.setViewportSize({ width: 1280, height: 900 });
   const hasSecret = await page.evaluate(() => [...document.querySelectorAll<HTMLInputElement>("input")].some((i) => (i.type === "password" || i.type === "email") && i.value !== ""));
   if (!hasSecret) {
+    // back to the top and no focused element: after 30 Tab presses the page is scrolled, and a full-page
+    // screenshot then shows the fixed bar of the attempt screen as an empty band (review log O-72의 결과)
+    await page.evaluate(() => { (document.activeElement as HTMLElement | null)?.blur(); window.scrollTo(0, 0); });
     fs.mkdirSync(OUT, { recursive: true });
     await page.screenshot({ path: path.join(OUT, `${name}.png`), fullPage: true });
   }

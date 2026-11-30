@@ -5,6 +5,9 @@
 // for good, so it runs only with RUN_ROLE_ONCE=1 and only once: after it N2 cannot be used for T-72 again.
 // The role screen has none of the notice's tags except `result`, so its fields are found by their labels.
 // Account: TEST_N2_PASSWORD in .env.local (never printed).
+// 2026-11-30: RUN_ROLE_ONCE=1 was run once against the remote DB (review log O-72의 결과), so N2 now has the role
+// 응시자 there and this test can no longer run against the remote DB: N2 is sent to "/" instead of "/role".
+// It still runs against a fresh local database.
 import { expect, test } from "@playwright/test";
 import { login, rec, skipLine } from "./stage6-helpers";
 
@@ -41,7 +44,9 @@ test("T-13, T-72: 역할을 정하기 전의 계정과 거절되는 표시 이�
   await page.getByLabel(/응시자:/).check();
   await name.fill("시험응시자");
   await page.getByRole("button", { name: "역할 정하기" }).click();
-  await expect(page.getByTestId("logout")).toBeVisible();
+  // `logout` is on /role too (review log F-33), so wait for the move to the first screen, not for `logout`
+  await page.waitForURL((u) => u.pathname === "/");
+  await expect(page.getByTestId("contest-link").first().or(page.getByText("아직 대회가 없습니다."))).toBeVisible();
   const line = (await page.locator("p.actions").first().innerText()).replace(/\s+/g, " ");
   rec("T-13", "응시자, 표시 이름 「시험응시자」로 정한 뒤 첫 화면에 「시험응시자(응시자)」가 보임", `${new URL(page.url()).pathname} ${line.slice(0, 30)}`, new URL(page.url()).pathname === "/" && line.includes("시험응시자(응시자)"));
 });
