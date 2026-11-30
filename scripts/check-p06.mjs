@@ -17,7 +17,7 @@ async function token(email, password) {
 async function rpc(fn, args, bearer) {
   const r = await fetch(`${url}/rest/v1/rpc/${fn}`, { method: "POST", headers: { apikey: key, "Content-Type": "application/json", Authorization: `Bearer ${bearer}` }, body: JSON.stringify(args) });
   const text = await r.text();
-  return { status: r.status, text, value: r.ok ? JSON.parse(text) : null };
+  return { status: r.status, text, value: r.ok && text ? JSON.parse(text) : null };
 }
 const show = (label, res) => console.log(`${label}: HTTP ${res.status} ${res.text.slice(0, 160)}`);
 
