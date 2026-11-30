@@ -1,0 +1,23 @@
+실행: 총괄02, 원격 DB(recipe4fridge, 0001~0006 적용)와 Supabase의 인증·REST 주소, 채점용 계정의 토큰(값은 출력하지 않음)
+git log -1: 5cc92f6 feat: P-08 내 답안과 순위표 화면(R-02, R-22, R-23, R-28~R-35, R-50, R-57)
+명령: node --env-file=.env.local scripts/check-p0N.mjs (공개 키는 Supabase MCP get_publishable_keys로 받아 환경 변수로 줌)
+
+P-05 완료 확인, 2026-11-30T06:19:21.578Z
+
+== T-86(E02): 오프셋 없는 값, 출제자1
+HTTP 200 "ecc3c908-9f76-4cf1-88e8-148867daf4ab"
+
+== T-89: +09:00과 Z
+HTTP 200 "01f08d1a-7c4a-46bf-adba-6e40bf64a92c"
+HTTP 200 "d8a0d78d-395a-43a8-8c88-e1b6b5fe7301"
+
+== 저장값(공개 키, 토큰 없음): 세 대회의 starts_at이 모두 2026-12-15T00:00:00+00:00이어야 함
+HTTP 200 [{"title":"[시험용] 시험-T89b-061920","starts_at":"2026-12-15T00:00:00+00:00","ends_at":"2026-12-15T00:10:00+00:00"}, 
+ {"title":"[시험용] 시험-T89a-061920","starts_at":"2026-12-15T00:00:00+00:00","ends_at":"2026-12-15T00:10:00+00:00"}, 
+ {"title":"[시험용] 시험-E02-061920","starts_at":"2026-12-15T00:00:00+00:00","ends_at":"2026-12-15T00:10:00+00:00"}]
+
+== T-17: 응시자1의 qz_create_contest는 막힘
+HTTP 400 {"code":"P0001","details":null,"hint":null,"message":"막힘: 출제자만 대회를 열 수 있음"}
+
+== 토큰 없는 qz_create_contest는 권한 오류
+HTTP 401 {"code":"42501","details":null,"hint":null,"message":"permission denied for function qz_create_contest"}
