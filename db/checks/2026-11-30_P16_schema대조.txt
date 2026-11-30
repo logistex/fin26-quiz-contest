@@ -1,0 +1,860 @@
+P-16 db/schema.sql 대조(수행 쪽 backend-developer): 로컬 Postgres 17.11에서 (가) 마이그레이션 0001~0010을 차례로 적용한 DB와 (나) db/schema.sql만 적용한 DB의 카탈로그를 같은 조회로 뽑아 diff로 비교함
+실행 시각(한국): 2026-11-30 16:14
+git log -1: a5acfcd docs: P-15 뒤 배포 앱의 응시자 화면 캡처와 지각 제출, 정답 공개 확인(O-60)
+git status --short:  M docs/2_단계문서/8_기술보고서.md; M docs/3_review/검토_기록부.md;?? .claude/launch.json;?? db/checks/2026-11-30_P16_schema대조.txt;?? db/schema.sql;
+결과: diff의 다른 줄 0개(두 출력 모두 691줄). 원격 DB에는 접속하지 않았음
+실행 스크립트: <스크래치>/run.sh <저장소> <스크래치> 5499 (포트 5499는 실행 전 lsof로 비어 있음을 확인함)
+빠진 줄: initdb의 명령 줄은 출력을 버리는 리디렉션에 함께 들어가 아래에 찍히지 않았음. 실행한 명령은
+  LC_ALL=en_US.UTF-8 initdb -D <스크래치>/pgdata_p16 -U postgres -E UTF8 --locale=en_US.UTF-8 -A trust
+
+## 1. 임시 서버
+$ pg_ctl -D <스크래치>/pgdata_p16 -o "-p 5499 -c listen_addresses=127.0.0.1 -c unix_socket_directories=''" -w start
+(종료 코드 0)
+$ psql -X -q -h 127.0.0.1 -p 5499 -U postgres -v ON_ERROR_STOP=1 -d postgres -At -c select version()
+PostgreSQL 17.11 (Homebrew) on aarch64-apple-darwin25.6.0, compiled by Apple clang version 21.0.0 (clang-2100.3.34.2), 64-bit
+(종료 코드 0)
+
+## 2. DB 2개와 로컬 대역(<스크래치>/stub.sql: 역할 anon, authenticated, service_role, auth.users, auth.uid(), auth.jwt(), public 스키마의 기본 권한)
+$ psql -X -q -h 127.0.0.1 -p 5499 -U postgres -v ON_ERROR_STOP=1 -d postgres -c create database p16_mig
+(종료 코드 0)
+$ psql -d p16_mig -f <스크래치>/stub.sql
+(종료 코드 0)
+$ psql -X -q -h 127.0.0.1 -p 5499 -U postgres -v ON_ERROR_STOP=1 -d postgres -c create database p16_schema
+(종료 코드 0)
+$ psql -d p16_schema -f <스크래치>/stub.sql
+(종료 코드 0)
+
+## 3. (가) p16_mig: 마이그레이션 10개를 차례로 적용
+$ psql -X -q -h 127.0.0.1 -p 5499 -U postgres -v ON_ERROR_STOP=1 -d p16_mig -f db/migrations/0001_qz_tables.sql
+psql:db/migrations/0001_qz_tables.sql:131: NOTICE:  policy "qz_profiles_select_own" for relation "public.qz_profiles" does not exist, skipping
+psql:db/migrations/0001_qz_tables.sql:136: NOTICE:  policy "qz_contests_select_all" for relation "public.qz_contests" does not exist, skipping
+(종료 코드 0)
+$ psql -X -q -h 127.0.0.1 -p 5499 -U postgres -v ON_ERROR_STOP=1 -d p16_mig -f db/migrations/0002_qz_private_helpers.sql
+(종료 코드 0)
+$ psql -X -q -h 127.0.0.1 -p 5499 -U postgres -v ON_ERROR_STOP=1 -d p16_mig -f db/migrations/0003_qz_triggers.sql
+(종료 코드 0)
+$ psql -X -q -h 127.0.0.1 -p 5499 -U postgres -v ON_ERROR_STOP=1 -d p16_mig -f db/migrations/0004_qz_choose_role.sql
+(종료 코드 0)
+$ psql -X -q -h 127.0.0.1 -p 5499 -U postgres -v ON_ERROR_STOP=1 -d p16_mig -f db/migrations/0005_qz_create_contest.sql
+(종료 코드 0)
+$ psql -X -q -h 127.0.0.1 -p 5499 -U postgres -v ON_ERROR_STOP=1 -d p16_mig -f db/migrations/0006_qz_question_functions.sql
+(종료 코드 0)
+$ psql -X -q -h 127.0.0.1 -p 5499 -U postgres -v ON_ERROR_STOP=1 -d p16_mig -f db/migrations/0007_qz_attempt_functions.sql
+(종료 코드 0)
+$ psql -X -q -h 127.0.0.1 -p 5499 -U postgres -v ON_ERROR_STOP=1 -d p16_mig -f db/migrations/0008_qz_results_functions.sql
+(종료 코드 0)
+$ psql -X -q -h 127.0.0.1 -p 5499 -U postgres -v ON_ERROR_STOP=1 -d p16_mig -f db/migrations/0009_qz_ai_precheck.sql
+(종료 코드 0)
+$ psql -X -q -h 127.0.0.1 -p 5499 -U postgres -v ON_ERROR_STOP=1 -d p16_mig -f db/migrations/0010_qz_record_leave.sql
+(종료 코드 0)
+
+## 4. (나) p16_schema: db/schema.sql만 적용
+$ psql -X -q -h 127.0.0.1 -p 5499 -U postgres -v ON_ERROR_STOP=1 -d p16_schema -f db/schema.sql
+(종료 코드 0)
+
+## 5. 같은 조회(<스크래치>/compare.sql, 이 파일 끝에 원문)를 두 DB에서 실행
+p16_mig 종료 코드 0, 691줄
+p16_schema 종료 코드 0, 691줄
+
+## 6. diff
+$ diff out_mig.txt out_schema.txt
+(종료 코드 0)
+$ diff out_mig.txt out_schema.txt | grep -c '^[<>]'
+0
+
+## 7. 서버 내림
+pg_ctl stop 종료 코드 0
+
+## 8. db/schema.sql의 문장 수(시험 계획 T-59의 방식)
+$ grep -ci -E 'create table' db/schema.sql
+8
+$ grep -ci -E 'create policy' db/schema.sql
+2
+$ grep -ci -E 'create (or replace )?function' db/schema.sql
+25
+$ grep -ci -E 'create trigger' db/schema.sql
+6
+$ grep -ci -E 'grant' db/schema.sql
+19
+$ grep -ci -E 'revoke' db/schema.sql
+35
+$ grep -ci -E 'qz_private' db/schema.sql
+55
+$ shasum -a 256 db/schema.sql
+4760ee1cd9d08cd9fe9bbeb4eb1fcf467d258b2a6676a82978f122433a13a0b4  db/schema.sql
+
+## 9. 로컬 대역 원문(<스크래치>/stub.sql)
+-- Supabase가 제공하는 것을 로컬에서 대신함(역할 3개, auth.users, auth.uid(), auth.jwt(), 기본 권한)
+do $$ begin
+  if not exists (select 1 from pg_roles where rolname = 'anon') then create role anon nologin; end if;
+  if not exists (select 1 from pg_roles where rolname = 'authenticated') then create role authenticated nologin; end if;
+  if not exists (select 1 from pg_roles where rolname = 'service_role') then create role service_role nologin bypassrls; end if;
+end $$;
+create schema auth;
+create table auth.users (id uuid primary key);
+create function auth.uid() returns uuid language sql stable
+  as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
+create function auth.jwt() returns jsonb language sql stable
+  as $$ select coalesce(nullif(current_setting('request.jwt.claims', true), ''), '{}')::jsonb $$;
+grant usage on schema public, auth to anon, authenticated, service_role;
+alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
+alter default privileges in schema public grant all on functions to anon, authenticated, service_role;
+
+## 10. 비교 조회 원문(<스크래치>/compare.sql)
+\pset format unaligned
+\pset tuples_only on
+\pset fieldsep ' | '
+\echo == 1. 테이블과 열(information_schema.columns)
+select table_schema, table_name, ordinal_position, column_name, data_type, udt_name, is_nullable, coalesce(column_default, '')
+  from information_schema.columns
+ where table_schema in ('public', 'qz_private') and table_name like 'qz\_%'
+ order by 1, 2, 3;
+\echo == 2. 제약(pg_constraint의 이름과 정의)
+select n.nspname, c.relname, k.conname, k.contype, pg_get_constraintdef(k.oid)
+  from pg_constraint k join pg_class c on c.oid = k.conrelid join pg_namespace n on n.oid = c.relnamespace
+ where n.nspname in ('public', 'qz_private') and c.relname like 'qz\_%'
+ order by 1, 2, 3;
+\echo == 3. 인덱스(pg_indexes)
+select schemaname, tablename, indexname, indexdef from pg_indexes
+ where schemaname in ('public', 'qz_private') and tablename like 'qz\_%' order by 1, 2, 3;
+\echo == 4. RLS 켬 여부(pg_class)
+select n.nspname, c.relname, c.relrowsecurity, c.relforcerowsecurity
+  from pg_class c join pg_namespace n on n.oid = c.relnamespace
+ where c.relkind = 'r' and n.nspname in ('public', 'qz_private') and c.relname like 'qz\_%' order by 1, 2;
+\echo == 5. 정책(pg_policies)
+select schemaname, tablename, policyname, permissive, roles, cmd, coalesce(qual, ''), coalesce(with_check, '')
+  from pg_policies where schemaname in ('public', 'qz_private') order by 1, 2, 3;
+\echo == 6. 함수(스키마, 이름, 인자, 결과, 언어, md5(prosrc), prosecdef, proconfig, provolatile, proisstrict)
+select n.nspname, p.proname, pg_get_function_identity_arguments(p.oid), pg_get_function_result(p.oid), l.lanname,
+       md5(p.prosrc), p.prosecdef, p.proconfig, p.provolatile, p.proisstrict
+  from pg_proc p join pg_namespace n on n.oid = p.pronamespace join pg_language l on l.oid = p.prolang
+ where n.nspname = 'qz_private' or (n.nspname = 'public' and p.proname like 'qz\_%')
+ order by 1, 2, 3;
+\echo == 7. 트리거(pg_trigger의 이름, 표, 정의)
+select n.nspname, c.relname, t.tgname, t.tgenabled, t.tgtype, pg_get_triggerdef(t.oid)
+  from pg_trigger t join pg_class c on c.oid = t.tgrelid join pg_namespace n on n.oid = c.relnamespace
+ where not t.tgisinternal and n.nspname in ('public', 'qz_private') order by 1, 2, 3;
+\echo == 8. 표 권한(information_schema.role_table_grants)
+select grantor, grantee, table_schema, table_name, privilege_type, is_grantable
+  from information_schema.role_table_grants
+ where table_schema in ('public', 'qz_private') and table_name like 'qz\_%' order by 3, 4, 2, 5;
+\echo == 9. 열 권한(information_schema.column_privileges)
+select grantor, grantee, table_schema, table_name, column_name, privilege_type, is_grantable
+  from information_schema.column_privileges
+ where table_schema in ('public', 'qz_private') and table_name like 'qz\_%' order by 3, 4, 5, 2, 6;
+\echo == 10. 함수 권한(information_schema.routine_privileges)
+select grantor, grantee, routine_schema, routine_name, privilege_type, is_grantable
+  from information_schema.routine_privileges
+ where routine_schema = 'qz_private' or (routine_schema = 'public' and routine_name like 'qz\_%') order by 3, 4, 2, 5;
+\echo == 11. 스키마 qz_private의 권한(pg_namespace.nspacl)과 has_schema_privilege
+select nspname, coalesce(nspacl::text, 'null'),
+       has_schema_privilege('anon', 'qz_private', 'usage'), has_schema_privilege('authenticated', 'qz_private', 'usage')
+  from pg_namespace where nspname = 'qz_private';
+\echo == 12. 표와 함수의 원본 ACL(pg_class.relacl, pg_proc.proacl)
+select 'table', n.nspname, c.relname, coalesce(c.relacl::text, 'null')
+  from pg_class c join pg_namespace n on n.oid = c.relnamespace
+ where c.relkind = 'r' and n.nspname in ('public', 'qz_private') and c.relname like 'qz\_%'
+union all
+select 'function', n.nspname, p.proname || '(' || pg_get_function_identity_arguments(p.oid) || ')', coalesce(p.proacl::text, 'null')
+  from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+ where n.nspname = 'qz_private' or (n.nspname = 'public' and p.proname like 'qz\_%')
+ order by 1, 2, 3;
+\echo == 13. 셈(표, 정책, 함수 public, 함수 qz_private, 트리거)
+select (select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace where c.relkind = 'r' and n.nspname in ('public','qz_private') and c.relname like 'qz\_%'),
+       (select count(*) from pg_policies where schemaname in ('public','qz_private')),
+       (select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname like 'qz\_%'),
+       (select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'qz_private'),
+       (select count(*) from pg_trigger t join pg_class c on c.oid = t.tgrelid join pg_namespace n on n.oid = c.relnamespace where not t.tgisinternal and n.nspname in ('public','qz_private'));
+
+## 11. 조회 출력 원문((가) p16_mig. (나) p16_schema의 출력은 diff 결과대로 같음)
+== 1. 테이블과 열(information_schema.columns)
+public | qz_ai_calls | 1 | user_id | uuid | uuid | NO | 
+public | qz_ai_calls | 2 | last_called_at | timestamp with time zone | timestamptz | NO | now()
+public | qz_ai_calls | 3 | day | date | date | NO | 
+public | qz_ai_calls | 4 | day_count | integer | int4 | NO | 0
+public | qz_attempts | 1 | id | uuid | uuid | NO | gen_random_uuid()
+public | qz_attempts | 2 | contest_id | uuid | uuid | NO | 
+public | qz_attempts | 3 | player_id | uuid | uuid | NO | 
+public | qz_attempts | 4 | started_at | timestamp with time zone | timestamptz | NO | now()
+public | qz_attempts | 5 | submitted_at | timestamp with time zone | timestamptz | YES | 
+public | qz_attempts | 6 | score | integer | int4 | YES | 
+public | qz_attempts | 7 | is_late | boolean | bool | NO | false
+public | qz_attempts | 8 | question_order | jsonb | jsonb | NO | 
+public | qz_attempts | 9 | leave_count | integer | int4 | NO | 0
+public | qz_attempts | 10 | last_leave_at | timestamp with time zone | timestamptz | YES | 
+public | qz_contests | 1 | id | uuid | uuid | NO | gen_random_uuid()
+public | qz_contests | 2 | setter_id | uuid | uuid | NO | 
+public | qz_contests | 3 | title | text | text | NO | 
+public | qz_contests | 4 | starts_at | timestamp with time zone | timestamptz | NO | 
+public | qz_contests | 5 | ends_at | timestamp with time zone | timestamptz | NO | 
+public | qz_contests | 6 | created_at | timestamp with time zone | timestamptz | NO | now()
+public | qz_profiles | 1 | user_id | uuid | uuid | NO | 
+public | qz_profiles | 2 | display_name | text | text | NO | 
+public | qz_profiles | 3 | role | text | text | NO | 
+public | qz_profiles | 4 | created_at | timestamp with time zone | timestamptz | NO | now()
+public | qz_questions | 1 | id | uuid | uuid | NO | gen_random_uuid()
+public | qz_questions | 2 | contest_id | uuid | uuid | NO | 
+public | qz_questions | 3 | body | text | text | NO | 
+public | qz_questions | 4 | choices | ARRAY | _text | NO | 
+public | qz_questions | 5 | approved | boolean | bool | NO | false
+public | qz_questions | 6 | criterion | text | text | NO | ''::text
+public | qz_questions | 7 | evidence | text | text | NO | ''::text
+public | qz_questions | 8 | evidence_source | text | text | NO | ''::text
+public | qz_questions | 9 | origin | text | text | NO | 'manual'::text
+public | qz_questions | 10 | created_at | timestamp with time zone | timestamptz | NO | now()
+public | qz_responses | 1 | attempt_id | uuid | uuid | NO | 
+public | qz_responses | 2 | question_id | uuid | uuid | NO | 
+public | qz_responses | 3 | choice | smallint | int2 | NO | 
+public | qz_responses | 4 | saved_at | timestamp with time zone | timestamptz | NO | now()
+public | qz_sources | 1 | contest_id | uuid | uuid | NO | 
+public | qz_sources | 2 | body | text | text | NO | 
+public | qz_sources | 3 | updated_at | timestamp with time zone | timestamptz | NO | now()
+qz_private | qz_answer_keys | 1 | question_id | uuid | uuid | NO | 
+qz_private | qz_answer_keys | 2 | correct_choice | smallint | int2 | NO | 
+== 2. 제약(pg_constraint의 이름과 정의)
+public | qz_ai_calls | qz_ai_calls_day_count_check | c | CHECK ((day_count >= 0))
+public | qz_ai_calls | qz_ai_calls_pkey | p | PRIMARY KEY (user_id)
+public | qz_ai_calls | qz_ai_calls_user_id_fkey | f | FOREIGN KEY (user_id) REFERENCES qz_profiles(user_id)
+public | qz_attempts | qz_attempts_contest_id_fkey | f | FOREIGN KEY (contest_id) REFERENCES qz_contests(id)
+public | qz_attempts | qz_attempts_contest_player_key | u | UNIQUE (contest_id, player_id)
+public | qz_attempts | qz_attempts_leave_count_check | c | CHECK ((leave_count >= 0))
+public | qz_attempts | qz_attempts_pkey | p | PRIMARY KEY (id)
+public | qz_attempts | qz_attempts_player_id_fkey | f | FOREIGN KEY (player_id) REFERENCES qz_profiles(user_id)
+public | qz_contests | qz_contests_duration_check | c | CHECK ((((ends_at - starts_at) >= '00:06:00'::interval) AND ((ends_at - starts_at) <= '24:00:00'::interval)))
+public | qz_contests | qz_contests_pkey | p | PRIMARY KEY (id)
+public | qz_contests | qz_contests_setter_id_fkey | f | FOREIGN KEY (setter_id) REFERENCES qz_profiles(user_id)
+public | qz_contests | qz_contests_title_check | c | CHECK (((char_length(title) >= 1) AND (char_length(title) <= 100)))
+public | qz_profiles | qz_profiles_display_name_check | c | CHECK ((((char_length(btrim(display_name)) >= 1) AND (char_length(btrim(display_name)) <= 30)) AND (POSITION(('@'::text) IN (display_name)) = 0)))
+public | qz_profiles | qz_profiles_pkey | p | PRIMARY KEY (user_id)
+public | qz_profiles | qz_profiles_role_check | c | CHECK ((role = ANY (ARRAY['setter'::text, 'player'::text])))
+public | qz_profiles | qz_profiles_user_id_fkey | f | FOREIGN KEY (user_id) REFERENCES auth.users(id)
+public | qz_questions | qz_questions_body_check | c | CHECK (((char_length(body) >= 1) AND (char_length(body) <= 1000)))
+public | qz_questions | qz_questions_choices_check | c | CHECK ((((array_ndims(choices) = 1) AND (array_lower(choices, 1) = 1) AND (array_length(choices, 1) = 4) AND (array_position(choices, NULL::text) IS NULL) AND ((char_length(choices[1]) >= 1) AND (char_length(choices[1]) <= 200)) AND ((char_length(choices[2]) >= 1) AND (char_length(choices[2]) <= 200)) AND ((char_length(choices[3]) >= 1) AND (char_length(choices[3]) <= 200)) AND ((char_length(choices[4]) >= 1) AND (char_length(choices[4]) <= 200))) IS TRUE))
+public | qz_questions | qz_questions_contest_id_fkey | f | FOREIGN KEY (contest_id) REFERENCES qz_contests(id)
+public | qz_questions | qz_questions_criterion_check | c | CHECK ((char_length(criterion) <= 1000))
+public | qz_questions | qz_questions_evidence_check | c | CHECK ((char_length(evidence) <= 1000))
+public | qz_questions | qz_questions_evidence_source_check | c | CHECK ((char_length(evidence_source) <= 1000))
+public | qz_questions | qz_questions_origin_check | c | CHECK ((origin = ANY (ARRAY['manual'::text, 'ai'::text])))
+public | qz_questions | qz_questions_pkey | p | PRIMARY KEY (id)
+public | qz_responses | qz_responses_attempt_id_fkey | f | FOREIGN KEY (attempt_id) REFERENCES qz_attempts(id)
+public | qz_responses | qz_responses_choice_check | c | CHECK (((choice >= 1) AND (choice <= 4)))
+public | qz_responses | qz_responses_pkey | p | PRIMARY KEY (attempt_id, question_id)
+public | qz_responses | qz_responses_question_id_fkey | f | FOREIGN KEY (question_id) REFERENCES qz_questions(id)
+public | qz_sources | qz_sources_body_check | c | CHECK (((char_length(body) >= 1) AND (char_length(body) <= 20000)))
+public | qz_sources | qz_sources_contest_id_fkey | f | FOREIGN KEY (contest_id) REFERENCES qz_contests(id)
+public | qz_sources | qz_sources_pkey | p | PRIMARY KEY (contest_id)
+qz_private | qz_answer_keys | qz_answer_keys_correct_choice_check | c | CHECK (((correct_choice >= 1) AND (correct_choice <= 4)))
+qz_private | qz_answer_keys | qz_answer_keys_pkey | p | PRIMARY KEY (question_id)
+qz_private | qz_answer_keys | qz_answer_keys_question_id_fkey | f | FOREIGN KEY (question_id) REFERENCES qz_questions(id) ON DELETE CASCADE
+== 3. 인덱스(pg_indexes)
+public | qz_ai_calls | qz_ai_calls_pkey | CREATE UNIQUE INDEX qz_ai_calls_pkey ON public.qz_ai_calls USING btree (user_id)
+public | qz_attempts | qz_attempts_contest_player_key | CREATE UNIQUE INDEX qz_attempts_contest_player_key ON public.qz_attempts USING btree (contest_id, player_id)
+public | qz_attempts | qz_attempts_pkey | CREATE UNIQUE INDEX qz_attempts_pkey ON public.qz_attempts USING btree (id)
+public | qz_contests | qz_contests_pkey | CREATE UNIQUE INDEX qz_contests_pkey ON public.qz_contests USING btree (id)
+public | qz_profiles | qz_profiles_pkey | CREATE UNIQUE INDEX qz_profiles_pkey ON public.qz_profiles USING btree (user_id)
+public | qz_questions | qz_questions_pkey | CREATE UNIQUE INDEX qz_questions_pkey ON public.qz_questions USING btree (id)
+public | qz_responses | qz_responses_pkey | CREATE UNIQUE INDEX qz_responses_pkey ON public.qz_responses USING btree (attempt_id, question_id)
+public | qz_sources | qz_sources_pkey | CREATE UNIQUE INDEX qz_sources_pkey ON public.qz_sources USING btree (contest_id)
+qz_private | qz_answer_keys | qz_answer_keys_pkey | CREATE UNIQUE INDEX qz_answer_keys_pkey ON qz_private.qz_answer_keys USING btree (question_id)
+== 4. RLS 켬 여부(pg_class)
+public | qz_ai_calls | t | f
+public | qz_attempts | t | f
+public | qz_contests | t | f
+public | qz_profiles | t | f
+public | qz_questions | t | f
+public | qz_responses | t | f
+public | qz_sources | t | f
+qz_private | qz_answer_keys | t | f
+== 5. 정책(pg_policies)
+public | qz_contests | qz_contests_select_all | PERMISSIVE | {anon,authenticated} | SELECT | true | 
+public | qz_profiles | qz_profiles_select_own | PERMISSIVE | {authenticated} | SELECT | (user_id = ( SELECT auth.uid() AS uid)) | 
+== 6. 함수(스키마, 이름, 인자, 결과, 언어, md5(prosrc), prosecdef, proconfig, provolatile, proisstrict)
+public | qz_ai_precheck | p_contest_id uuid | text | plpgsql | 661373861fe2f4e963a64d1707a446ba | t | {"search_path=\"\""} | v | f
+public | qz_approve_question | p_question_id uuid | void | plpgsql | 02b1cd8a2a651177e967998652a8d6fd | t | {"search_path=\"\""} | v | f
+public | qz_choose_role | p_role text, p_display_name text | void | plpgsql | da2daf8538d7d8e53a46854ae543017e | t | {"search_path=\"\""} | v | f
+public | qz_contest_status | p_contest_id uuid | jsonb | plpgsql | b1875b30819883daa5068936c75af3fb | t | {"search_path=\"\""} | s | f
+public | qz_create_contest | p_title text, p_starts_at text, p_ends_at text, p_source text | uuid | plpgsql | 153c7eb21f8ad5225201a73bc71c2369 | t | {"search_path=\"\""} | v | f
+public | qz_delete_question | p_question_id uuid | void | plpgsql | cbb9f1128e5a1c9831bf49d4ca63f729 | t | {"search_path=\"\""} | v | f
+public | qz_get_attempt | p_contest_id uuid | jsonb | plpgsql | 95f1945c6b063f217b30bfec592cec12 | t | {"search_path=\"\""} | s | f
+public | qz_leaderboard | p_contest_id uuid | jsonb | sql | 9919c40bb43bdd653ea8938db042278d | t | {"search_path=\"\""} | s | f
+public | qz_my_answers | p_contest_id uuid | jsonb | plpgsql | 3261d8e064a44c00a08c14a3eac66edf | t | {"search_path=\"\""} | s | f
+public | qz_record_leave | p_attempt_id uuid | integer | plpgsql | fc2e041beb12232197c5ed8d9fc21686 | t | {"search_path=\"\""} | v | f
+public | qz_save_question | p_contest_id uuid, p_question_id uuid, p_body text, p_choices text[], p_correct integer, p_criterion text, p_evidence text, p_evidence_source text, p_origin text | uuid | plpgsql | 348ab2c79c0aeb5d5b0f4a3d2e6e9d0c | t | {"search_path=\"\""} | v | f
+public | qz_save_response | p_attempt_id uuid, p_question_id uuid, p_position integer | void | plpgsql | 1760158712863e9f84cae794f4eebcd5 | t | {"search_path=\"\""} | v | f
+public | qz_save_source | p_contest_id uuid, p_body text | void | plpgsql | e238db0c452bb1165c9629d68ce74c6e | t | {"search_path=\"\""} | v | f
+public | qz_setter_view | p_contest_id uuid | jsonb | plpgsql | 02ea44d3e162024844e7a53bc1fccac5 | t | {"search_path=\"\""} | s | f
+public | qz_start_attempt | p_contest_id uuid | uuid | plpgsql | ed7d887c167be15c847647d6032006cb | t | {"search_path=\"\""} | v | f
+public | qz_submit_attempt | p_attempt_id uuid | jsonb | plpgsql | ed56692372c0966b02ae541d9b0ff456 | t | {"search_path=\"\""} | v | f
+qz_private | has_superlative | p_text text | boolean | sql | ee955c650d8abd650aef8eb9de053355 | f | {"search_path=\"\""} | i | f
+qz_private | norm | p_text text | text | sql | 8e407d1a139d51d24913a4344536f587 | f | {"search_path=\"\""} | i | t
+qz_private | parse_kst | p_value text | timestamp with time zone | plpgsql | e8ed3ea94002a1cdbefd21a7fa912d2f | f | {"search_path=\"\""} | s | f
+qz_private | qz_answer_keys_lock_after_start |  | trigger | plpgsql | f3c54a43d7087efee4ce55b50e1a4a59 | f | {"search_path=\"\""} | v | f
+qz_private | qz_attempts_lock_result |  | trigger | plpgsql | af26c7ab21026b333af63dd31d274ee4 | f | {"search_path=\"\""} | v | f
+qz_private | qz_contests_lock_after_start |  | trigger | plpgsql | 9d569e1ec6dd3362658e3b2265821b4d | f | {"search_path=\"\""} | v | f
+qz_private | qz_profiles_lock_role |  | trigger | plpgsql | 1cf2e6f97482c3b12388c5c24edf8c15 | f | {"search_path=\"\""} | v | f
+qz_private | qz_questions_lock_after_start |  | trigger | plpgsql | 3c981cd416ec9785687b8b31b895cb20 | f | {"search_path=\"\""} | v | f
+qz_private | qz_responses_lock_after_submit |  | trigger | plpgsql | b71c322e4467fd019f19c26a859ffdde | f | {"search_path=\"\""} | v | f
+== 7. 트리거(pg_trigger의 이름, 표, 정의)
+public | qz_attempts | qz_attempts_lock_result | O | 19 | CREATE TRIGGER qz_attempts_lock_result BEFORE UPDATE ON public.qz_attempts FOR EACH ROW EXECUTE FUNCTION qz_private.qz_attempts_lock_result()
+public | qz_contests | qz_contests_lock_after_start | O | 19 | CREATE TRIGGER qz_contests_lock_after_start BEFORE UPDATE ON public.qz_contests FOR EACH ROW EXECUTE FUNCTION qz_private.qz_contests_lock_after_start()
+public | qz_profiles | qz_profiles_lock_role | O | 19 | CREATE TRIGGER qz_profiles_lock_role BEFORE UPDATE ON public.qz_profiles FOR EACH ROW EXECUTE FUNCTION qz_private.qz_profiles_lock_role()
+public | qz_questions | qz_questions_lock_after_start | O | 31 | CREATE TRIGGER qz_questions_lock_after_start BEFORE INSERT OR DELETE OR UPDATE ON public.qz_questions FOR EACH ROW EXECUTE FUNCTION qz_private.qz_questions_lock_after_start()
+public | qz_responses | qz_responses_lock_after_submit | O | 31 | CREATE TRIGGER qz_responses_lock_after_submit BEFORE INSERT OR DELETE OR UPDATE ON public.qz_responses FOR EACH ROW EXECUTE FUNCTION qz_private.qz_responses_lock_after_submit()
+qz_private | qz_answer_keys | qz_answer_keys_lock_after_start | O | 31 | CREATE TRIGGER qz_answer_keys_lock_after_start BEFORE INSERT OR DELETE OR UPDATE ON qz_private.qz_answer_keys FOR EACH ROW EXECUTE FUNCTION qz_private.qz_answer_keys_lock_after_start()
+== 8. 표 권한(information_schema.role_table_grants)
+postgres | postgres | public | qz_ai_calls | DELETE | YES
+postgres | postgres | public | qz_ai_calls | INSERT | YES
+postgres | postgres | public | qz_ai_calls | REFERENCES | YES
+postgres | postgres | public | qz_ai_calls | SELECT | YES
+postgres | postgres | public | qz_ai_calls | TRIGGER | YES
+postgres | postgres | public | qz_ai_calls | TRUNCATE | YES
+postgres | postgres | public | qz_ai_calls | UPDATE | YES
+postgres | service_role | public | qz_ai_calls | DELETE | NO
+postgres | service_role | public | qz_ai_calls | INSERT | NO
+postgres | service_role | public | qz_ai_calls | REFERENCES | NO
+postgres | service_role | public | qz_ai_calls | SELECT | NO
+postgres | service_role | public | qz_ai_calls | TRIGGER | NO
+postgres | service_role | public | qz_ai_calls | TRUNCATE | NO
+postgres | service_role | public | qz_ai_calls | UPDATE | NO
+postgres | postgres | public | qz_attempts | DELETE | YES
+postgres | postgres | public | qz_attempts | INSERT | YES
+postgres | postgres | public | qz_attempts | REFERENCES | YES
+postgres | postgres | public | qz_attempts | SELECT | YES
+postgres | postgres | public | qz_attempts | TRIGGER | YES
+postgres | postgres | public | qz_attempts | TRUNCATE | YES
+postgres | postgres | public | qz_attempts | UPDATE | YES
+postgres | service_role | public | qz_attempts | DELETE | NO
+postgres | service_role | public | qz_attempts | INSERT | NO
+postgres | service_role | public | qz_attempts | REFERENCES | NO
+postgres | service_role | public | qz_attempts | SELECT | NO
+postgres | service_role | public | qz_attempts | TRIGGER | NO
+postgres | service_role | public | qz_attempts | TRUNCATE | NO
+postgres | service_role | public | qz_attempts | UPDATE | NO
+postgres | postgres | public | qz_contests | DELETE | YES
+postgres | postgres | public | qz_contests | INSERT | YES
+postgres | postgres | public | qz_contests | REFERENCES | YES
+postgres | postgres | public | qz_contests | SELECT | YES
+postgres | postgres | public | qz_contests | TRIGGER | YES
+postgres | postgres | public | qz_contests | TRUNCATE | YES
+postgres | postgres | public | qz_contests | UPDATE | YES
+postgres | service_role | public | qz_contests | DELETE | NO
+postgres | service_role | public | qz_contests | INSERT | NO
+postgres | service_role | public | qz_contests | REFERENCES | NO
+postgres | service_role | public | qz_contests | SELECT | NO
+postgres | service_role | public | qz_contests | TRIGGER | NO
+postgres | service_role | public | qz_contests | TRUNCATE | NO
+postgres | service_role | public | qz_contests | UPDATE | NO
+postgres | authenticated | public | qz_profiles | SELECT | NO
+postgres | postgres | public | qz_profiles | DELETE | YES
+postgres | postgres | public | qz_profiles | INSERT | YES
+postgres | postgres | public | qz_profiles | REFERENCES | YES
+postgres | postgres | public | qz_profiles | SELECT | YES
+postgres | postgres | public | qz_profiles | TRIGGER | YES
+postgres | postgres | public | qz_profiles | TRUNCATE | YES
+postgres | postgres | public | qz_profiles | UPDATE | YES
+postgres | service_role | public | qz_profiles | DELETE | NO
+postgres | service_role | public | qz_profiles | INSERT | NO
+postgres | service_role | public | qz_profiles | REFERENCES | NO
+postgres | service_role | public | qz_profiles | SELECT | NO
+postgres | service_role | public | qz_profiles | TRIGGER | NO
+postgres | service_role | public | qz_profiles | TRUNCATE | NO
+postgres | service_role | public | qz_profiles | UPDATE | NO
+postgres | postgres | public | qz_questions | DELETE | YES
+postgres | postgres | public | qz_questions | INSERT | YES
+postgres | postgres | public | qz_questions | REFERENCES | YES
+postgres | postgres | public | qz_questions | SELECT | YES
+postgres | postgres | public | qz_questions | TRIGGER | YES
+postgres | postgres | public | qz_questions | TRUNCATE | YES
+postgres | postgres | public | qz_questions | UPDATE | YES
+postgres | service_role | public | qz_questions | DELETE | NO
+postgres | service_role | public | qz_questions | INSERT | NO
+postgres | service_role | public | qz_questions | REFERENCES | NO
+postgres | service_role | public | qz_questions | SELECT | NO
+postgres | service_role | public | qz_questions | TRIGGER | NO
+postgres | service_role | public | qz_questions | TRUNCATE | NO
+postgres | service_role | public | qz_questions | UPDATE | NO
+postgres | postgres | public | qz_responses | DELETE | YES
+postgres | postgres | public | qz_responses | INSERT | YES
+postgres | postgres | public | qz_responses | REFERENCES | YES
+postgres | postgres | public | qz_responses | SELECT | YES
+postgres | postgres | public | qz_responses | TRIGGER | YES
+postgres | postgres | public | qz_responses | TRUNCATE | YES
+postgres | postgres | public | qz_responses | UPDATE | YES
+postgres | service_role | public | qz_responses | DELETE | NO
+postgres | service_role | public | qz_responses | INSERT | NO
+postgres | service_role | public | qz_responses | REFERENCES | NO
+postgres | service_role | public | qz_responses | SELECT | NO
+postgres | service_role | public | qz_responses | TRIGGER | NO
+postgres | service_role | public | qz_responses | TRUNCATE | NO
+postgres | service_role | public | qz_responses | UPDATE | NO
+postgres | postgres | public | qz_sources | DELETE | YES
+postgres | postgres | public | qz_sources | INSERT | YES
+postgres | postgres | public | qz_sources | REFERENCES | YES
+postgres | postgres | public | qz_sources | SELECT | YES
+postgres | postgres | public | qz_sources | TRIGGER | YES
+postgres | postgres | public | qz_sources | TRUNCATE | YES
+postgres | postgres | public | qz_sources | UPDATE | YES
+postgres | service_role | public | qz_sources | DELETE | NO
+postgres | service_role | public | qz_sources | INSERT | NO
+postgres | service_role | public | qz_sources | REFERENCES | NO
+postgres | service_role | public | qz_sources | SELECT | NO
+postgres | service_role | public | qz_sources | TRIGGER | NO
+postgres | service_role | public | qz_sources | TRUNCATE | NO
+postgres | service_role | public | qz_sources | UPDATE | NO
+postgres | postgres | qz_private | qz_answer_keys | DELETE | YES
+postgres | postgres | qz_private | qz_answer_keys | INSERT | YES
+postgres | postgres | qz_private | qz_answer_keys | REFERENCES | YES
+postgres | postgres | qz_private | qz_answer_keys | SELECT | YES
+postgres | postgres | qz_private | qz_answer_keys | TRIGGER | YES
+postgres | postgres | qz_private | qz_answer_keys | TRUNCATE | YES
+postgres | postgres | qz_private | qz_answer_keys | UPDATE | YES
+== 9. 열 권한(information_schema.column_privileges)
+postgres | postgres | public | qz_ai_calls | day | INSERT | YES
+postgres | postgres | public | qz_ai_calls | day | REFERENCES | YES
+postgres | postgres | public | qz_ai_calls | day | SELECT | YES
+postgres | postgres | public | qz_ai_calls | day | UPDATE | YES
+postgres | service_role | public | qz_ai_calls | day | INSERT | NO
+postgres | service_role | public | qz_ai_calls | day | REFERENCES | NO
+postgres | service_role | public | qz_ai_calls | day | SELECT | NO
+postgres | service_role | public | qz_ai_calls | day | UPDATE | NO
+postgres | postgres | public | qz_ai_calls | day_count | INSERT | YES
+postgres | postgres | public | qz_ai_calls | day_count | REFERENCES | YES
+postgres | postgres | public | qz_ai_calls | day_count | SELECT | YES
+postgres | postgres | public | qz_ai_calls | day_count | UPDATE | YES
+postgres | service_role | public | qz_ai_calls | day_count | INSERT | NO
+postgres | service_role | public | qz_ai_calls | day_count | REFERENCES | NO
+postgres | service_role | public | qz_ai_calls | day_count | SELECT | NO
+postgres | service_role | public | qz_ai_calls | day_count | UPDATE | NO
+postgres | postgres | public | qz_ai_calls | last_called_at | INSERT | YES
+postgres | postgres | public | qz_ai_calls | last_called_at | REFERENCES | YES
+postgres | postgres | public | qz_ai_calls | last_called_at | SELECT | YES
+postgres | postgres | public | qz_ai_calls | last_called_at | UPDATE | YES
+postgres | service_role | public | qz_ai_calls | last_called_at | INSERT | NO
+postgres | service_role | public | qz_ai_calls | last_called_at | REFERENCES | NO
+postgres | service_role | public | qz_ai_calls | last_called_at | SELECT | NO
+postgres | service_role | public | qz_ai_calls | last_called_at | UPDATE | NO
+postgres | postgres | public | qz_ai_calls | user_id | INSERT | YES
+postgres | postgres | public | qz_ai_calls | user_id | REFERENCES | YES
+postgres | postgres | public | qz_ai_calls | user_id | SELECT | YES
+postgres | postgres | public | qz_ai_calls | user_id | UPDATE | YES
+postgres | service_role | public | qz_ai_calls | user_id | INSERT | NO
+postgres | service_role | public | qz_ai_calls | user_id | REFERENCES | NO
+postgres | service_role | public | qz_ai_calls | user_id | SELECT | NO
+postgres | service_role | public | qz_ai_calls | user_id | UPDATE | NO
+postgres | postgres | public | qz_attempts | contest_id | INSERT | YES
+postgres | postgres | public | qz_attempts | contest_id | REFERENCES | YES
+postgres | postgres | public | qz_attempts | contest_id | SELECT | YES
+postgres | postgres | public | qz_attempts | contest_id | UPDATE | YES
+postgres | service_role | public | qz_attempts | contest_id | INSERT | NO
+postgres | service_role | public | qz_attempts | contest_id | REFERENCES | NO
+postgres | service_role | public | qz_attempts | contest_id | SELECT | NO
+postgres | service_role | public | qz_attempts | contest_id | UPDATE | NO
+postgres | postgres | public | qz_attempts | id | INSERT | YES
+postgres | postgres | public | qz_attempts | id | REFERENCES | YES
+postgres | postgres | public | qz_attempts | id | SELECT | YES
+postgres | postgres | public | qz_attempts | id | UPDATE | YES
+postgres | service_role | public | qz_attempts | id | INSERT | NO
+postgres | service_role | public | qz_attempts | id | REFERENCES | NO
+postgres | service_role | public | qz_attempts | id | SELECT | NO
+postgres | service_role | public | qz_attempts | id | UPDATE | NO
+postgres | postgres | public | qz_attempts | is_late | INSERT | YES
+postgres | postgres | public | qz_attempts | is_late | REFERENCES | YES
+postgres | postgres | public | qz_attempts | is_late | SELECT | YES
+postgres | postgres | public | qz_attempts | is_late | UPDATE | YES
+postgres | service_role | public | qz_attempts | is_late | INSERT | NO
+postgres | service_role | public | qz_attempts | is_late | REFERENCES | NO
+postgres | service_role | public | qz_attempts | is_late | SELECT | NO
+postgres | service_role | public | qz_attempts | is_late | UPDATE | NO
+postgres | postgres | public | qz_attempts | last_leave_at | INSERT | YES
+postgres | postgres | public | qz_attempts | last_leave_at | REFERENCES | YES
+postgres | postgres | public | qz_attempts | last_leave_at | SELECT | YES
+postgres | postgres | public | qz_attempts | last_leave_at | UPDATE | YES
+postgres | service_role | public | qz_attempts | last_leave_at | INSERT | NO
+postgres | service_role | public | qz_attempts | last_leave_at | REFERENCES | NO
+postgres | service_role | public | qz_attempts | last_leave_at | SELECT | NO
+postgres | service_role | public | qz_attempts | last_leave_at | UPDATE | NO
+postgres | postgres | public | qz_attempts | leave_count | INSERT | YES
+postgres | postgres | public | qz_attempts | leave_count | REFERENCES | YES
+postgres | postgres | public | qz_attempts | leave_count | SELECT | YES
+postgres | postgres | public | qz_attempts | leave_count | UPDATE | YES
+postgres | service_role | public | qz_attempts | leave_count | INSERT | NO
+postgres | service_role | public | qz_attempts | leave_count | REFERENCES | NO
+postgres | service_role | public | qz_attempts | leave_count | SELECT | NO
+postgres | service_role | public | qz_attempts | leave_count | UPDATE | NO
+postgres | postgres | public | qz_attempts | player_id | INSERT | YES
+postgres | postgres | public | qz_attempts | player_id | REFERENCES | YES
+postgres | postgres | public | qz_attempts | player_id | SELECT | YES
+postgres | postgres | public | qz_attempts | player_id | UPDATE | YES
+postgres | service_role | public | qz_attempts | player_id | INSERT | NO
+postgres | service_role | public | qz_attempts | player_id | REFERENCES | NO
+postgres | service_role | public | qz_attempts | player_id | SELECT | NO
+postgres | service_role | public | qz_attempts | player_id | UPDATE | NO
+postgres | postgres | public | qz_attempts | question_order | INSERT | YES
+postgres | postgres | public | qz_attempts | question_order | REFERENCES | YES
+postgres | postgres | public | qz_attempts | question_order | SELECT | YES
+postgres | postgres | public | qz_attempts | question_order | UPDATE | YES
+postgres | service_role | public | qz_attempts | question_order | INSERT | NO
+postgres | service_role | public | qz_attempts | question_order | REFERENCES | NO
+postgres | service_role | public | qz_attempts | question_order | SELECT | NO
+postgres | service_role | public | qz_attempts | question_order | UPDATE | NO
+postgres | postgres | public | qz_attempts | score | INSERT | YES
+postgres | postgres | public | qz_attempts | score | REFERENCES | YES
+postgres | postgres | public | qz_attempts | score | SELECT | YES
+postgres | postgres | public | qz_attempts | score | UPDATE | YES
+postgres | service_role | public | qz_attempts | score | INSERT | NO
+postgres | service_role | public | qz_attempts | score | REFERENCES | NO
+postgres | service_role | public | qz_attempts | score | SELECT | NO
+postgres | service_role | public | qz_attempts | score | UPDATE | NO
+postgres | postgres | public | qz_attempts | started_at | INSERT | YES
+postgres | postgres | public | qz_attempts | started_at | REFERENCES | YES
+postgres | postgres | public | qz_attempts | started_at | SELECT | YES
+postgres | postgres | public | qz_attempts | started_at | UPDATE | YES
+postgres | service_role | public | qz_attempts | started_at | INSERT | NO
+postgres | service_role | public | qz_attempts | started_at | REFERENCES | NO
+postgres | service_role | public | qz_attempts | started_at | SELECT | NO
+postgres | service_role | public | qz_attempts | started_at | UPDATE | NO
+postgres | postgres | public | qz_attempts | submitted_at | INSERT | YES
+postgres | postgres | public | qz_attempts | submitted_at | REFERENCES | YES
+postgres | postgres | public | qz_attempts | submitted_at | SELECT | YES
+postgres | postgres | public | qz_attempts | submitted_at | UPDATE | YES
+postgres | service_role | public | qz_attempts | submitted_at | INSERT | NO
+postgres | service_role | public | qz_attempts | submitted_at | REFERENCES | NO
+postgres | service_role | public | qz_attempts | submitted_at | SELECT | NO
+postgres | service_role | public | qz_attempts | submitted_at | UPDATE | NO
+postgres | anon | public | qz_contests | created_at | SELECT | NO
+postgres | authenticated | public | qz_contests | created_at | SELECT | NO
+postgres | postgres | public | qz_contests | created_at | INSERT | YES
+postgres | postgres | public | qz_contests | created_at | REFERENCES | YES
+postgres | postgres | public | qz_contests | created_at | SELECT | YES
+postgres | postgres | public | qz_contests | created_at | UPDATE | YES
+postgres | service_role | public | qz_contests | created_at | INSERT | NO
+postgres | service_role | public | qz_contests | created_at | REFERENCES | NO
+postgres | service_role | public | qz_contests | created_at | SELECT | NO
+postgres | service_role | public | qz_contests | created_at | UPDATE | NO
+postgres | anon | public | qz_contests | ends_at | SELECT | NO
+postgres | authenticated | public | qz_contests | ends_at | SELECT | NO
+postgres | postgres | public | qz_contests | ends_at | INSERT | YES
+postgres | postgres | public | qz_contests | ends_at | REFERENCES | YES
+postgres | postgres | public | qz_contests | ends_at | SELECT | YES
+postgres | postgres | public | qz_contests | ends_at | UPDATE | YES
+postgres | service_role | public | qz_contests | ends_at | INSERT | NO
+postgres | service_role | public | qz_contests | ends_at | REFERENCES | NO
+postgres | service_role | public | qz_contests | ends_at | SELECT | NO
+postgres | service_role | public | qz_contests | ends_at | UPDATE | NO
+postgres | anon | public | qz_contests | id | SELECT | NO
+postgres | authenticated | public | qz_contests | id | SELECT | NO
+postgres | postgres | public | qz_contests | id | INSERT | YES
+postgres | postgres | public | qz_contests | id | REFERENCES | YES
+postgres | postgres | public | qz_contests | id | SELECT | YES
+postgres | postgres | public | qz_contests | id | UPDATE | YES
+postgres | service_role | public | qz_contests | id | INSERT | NO
+postgres | service_role | public | qz_contests | id | REFERENCES | NO
+postgres | service_role | public | qz_contests | id | SELECT | NO
+postgres | service_role | public | qz_contests | id | UPDATE | NO
+postgres | authenticated | public | qz_contests | setter_id | SELECT | NO
+postgres | postgres | public | qz_contests | setter_id | INSERT | YES
+postgres | postgres | public | qz_contests | setter_id | REFERENCES | YES
+postgres | postgres | public | qz_contests | setter_id | SELECT | YES
+postgres | postgres | public | qz_contests | setter_id | UPDATE | YES
+postgres | service_role | public | qz_contests | setter_id | INSERT | NO
+postgres | service_role | public | qz_contests | setter_id | REFERENCES | NO
+postgres | service_role | public | qz_contests | setter_id | SELECT | NO
+postgres | service_role | public | qz_contests | setter_id | UPDATE | NO
+postgres | anon | public | qz_contests | starts_at | SELECT | NO
+postgres | authenticated | public | qz_contests | starts_at | SELECT | NO
+postgres | postgres | public | qz_contests | starts_at | INSERT | YES
+postgres | postgres | public | qz_contests | starts_at | REFERENCES | YES
+postgres | postgres | public | qz_contests | starts_at | SELECT | YES
+postgres | postgres | public | qz_contests | starts_at | UPDATE | YES
+postgres | service_role | public | qz_contests | starts_at | INSERT | NO
+postgres | service_role | public | qz_contests | starts_at | REFERENCES | NO
+postgres | service_role | public | qz_contests | starts_at | SELECT | NO
+postgres | service_role | public | qz_contests | starts_at | UPDATE | NO
+postgres | anon | public | qz_contests | title | SELECT | NO
+postgres | authenticated | public | qz_contests | title | SELECT | NO
+postgres | postgres | public | qz_contests | title | INSERT | YES
+postgres | postgres | public | qz_contests | title | REFERENCES | YES
+postgres | postgres | public | qz_contests | title | SELECT | YES
+postgres | postgres | public | qz_contests | title | UPDATE | YES
+postgres | service_role | public | qz_contests | title | INSERT | NO
+postgres | service_role | public | qz_contests | title | REFERENCES | NO
+postgres | service_role | public | qz_contests | title | SELECT | NO
+postgres | service_role | public | qz_contests | title | UPDATE | NO
+postgres | authenticated | public | qz_profiles | created_at | SELECT | NO
+postgres | postgres | public | qz_profiles | created_at | INSERT | YES
+postgres | postgres | public | qz_profiles | created_at | REFERENCES | YES
+postgres | postgres | public | qz_profiles | created_at | SELECT | YES
+postgres | postgres | public | qz_profiles | created_at | UPDATE | YES
+postgres | service_role | public | qz_profiles | created_at | INSERT | NO
+postgres | service_role | public | qz_profiles | created_at | REFERENCES | NO
+postgres | service_role | public | qz_profiles | created_at | SELECT | NO
+postgres | service_role | public | qz_profiles | created_at | UPDATE | NO
+postgres | authenticated | public | qz_profiles | display_name | SELECT | NO
+postgres | postgres | public | qz_profiles | display_name | INSERT | YES
+postgres | postgres | public | qz_profiles | display_name | REFERENCES | YES
+postgres | postgres | public | qz_profiles | display_name | SELECT | YES
+postgres | postgres | public | qz_profiles | display_name | UPDATE | YES
+postgres | service_role | public | qz_profiles | display_name | INSERT | NO
+postgres | service_role | public | qz_profiles | display_name | REFERENCES | NO
+postgres | service_role | public | qz_profiles | display_name | SELECT | NO
+postgres | service_role | public | qz_profiles | display_name | UPDATE | NO
+postgres | authenticated | public | qz_profiles | role | SELECT | NO
+postgres | postgres | public | qz_profiles | role | INSERT | YES
+postgres | postgres | public | qz_profiles | role | REFERENCES | YES
+postgres | postgres | public | qz_profiles | role | SELECT | YES
+postgres | postgres | public | qz_profiles | role | UPDATE | YES
+postgres | service_role | public | qz_profiles | role | INSERT | NO
+postgres | service_role | public | qz_profiles | role | REFERENCES | NO
+postgres | service_role | public | qz_profiles | role | SELECT | NO
+postgres | service_role | public | qz_profiles | role | UPDATE | NO
+postgres | authenticated | public | qz_profiles | user_id | SELECT | NO
+postgres | postgres | public | qz_profiles | user_id | INSERT | YES
+postgres | postgres | public | qz_profiles | user_id | REFERENCES | YES
+postgres | postgres | public | qz_profiles | user_id | SELECT | YES
+postgres | postgres | public | qz_profiles | user_id | UPDATE | YES
+postgres | service_role | public | qz_profiles | user_id | INSERT | NO
+postgres | service_role | public | qz_profiles | user_id | REFERENCES | NO
+postgres | service_role | public | qz_profiles | user_id | SELECT | NO
+postgres | service_role | public | qz_profiles | user_id | UPDATE | NO
+postgres | postgres | public | qz_questions | approved | INSERT | YES
+postgres | postgres | public | qz_questions | approved | REFERENCES | YES
+postgres | postgres | public | qz_questions | approved | SELECT | YES
+postgres | postgres | public | qz_questions | approved | UPDATE | YES
+postgres | service_role | public | qz_questions | approved | INSERT | NO
+postgres | service_role | public | qz_questions | approved | REFERENCES | NO
+postgres | service_role | public | qz_questions | approved | SELECT | NO
+postgres | service_role | public | qz_questions | approved | UPDATE | NO
+postgres | postgres | public | qz_questions | body | INSERT | YES
+postgres | postgres | public | qz_questions | body | REFERENCES | YES
+postgres | postgres | public | qz_questions | body | SELECT | YES
+postgres | postgres | public | qz_questions | body | UPDATE | YES
+postgres | service_role | public | qz_questions | body | INSERT | NO
+postgres | service_role | public | qz_questions | body | REFERENCES | NO
+postgres | service_role | public | qz_questions | body | SELECT | NO
+postgres | service_role | public | qz_questions | body | UPDATE | NO
+postgres | postgres | public | qz_questions | choices | INSERT | YES
+postgres | postgres | public | qz_questions | choices | REFERENCES | YES
+postgres | postgres | public | qz_questions | choices | SELECT | YES
+postgres | postgres | public | qz_questions | choices | UPDATE | YES
+postgres | service_role | public | qz_questions | choices | INSERT | NO
+postgres | service_role | public | qz_questions | choices | REFERENCES | NO
+postgres | service_role | public | qz_questions | choices | SELECT | NO
+postgres | service_role | public | qz_questions | choices | UPDATE | NO
+postgres | postgres | public | qz_questions | contest_id | INSERT | YES
+postgres | postgres | public | qz_questions | contest_id | REFERENCES | YES
+postgres | postgres | public | qz_questions | contest_id | SELECT | YES
+postgres | postgres | public | qz_questions | contest_id | UPDATE | YES
+postgres | service_role | public | qz_questions | contest_id | INSERT | NO
+postgres | service_role | public | qz_questions | contest_id | REFERENCES | NO
+postgres | service_role | public | qz_questions | contest_id | SELECT | NO
+postgres | service_role | public | qz_questions | contest_id | UPDATE | NO
+postgres | postgres | public | qz_questions | created_at | INSERT | YES
+postgres | postgres | public | qz_questions | created_at | REFERENCES | YES
+postgres | postgres | public | qz_questions | created_at | SELECT | YES
+postgres | postgres | public | qz_questions | created_at | UPDATE | YES
+postgres | service_role | public | qz_questions | created_at | INSERT | NO
+postgres | service_role | public | qz_questions | created_at | REFERENCES | NO
+postgres | service_role | public | qz_questions | created_at | SELECT | NO
+postgres | service_role | public | qz_questions | created_at | UPDATE | NO
+postgres | postgres | public | qz_questions | criterion | INSERT | YES
+postgres | postgres | public | qz_questions | criterion | REFERENCES | YES
+postgres | postgres | public | qz_questions | criterion | SELECT | YES
+postgres | postgres | public | qz_questions | criterion | UPDATE | YES
+postgres | service_role | public | qz_questions | criterion | INSERT | NO
+postgres | service_role | public | qz_questions | criterion | REFERENCES | NO
+postgres | service_role | public | qz_questions | criterion | SELECT | NO
+postgres | service_role | public | qz_questions | criterion | UPDATE | NO
+postgres | postgres | public | qz_questions | evidence | INSERT | YES
+postgres | postgres | public | qz_questions | evidence | REFERENCES | YES
+postgres | postgres | public | qz_questions | evidence | SELECT | YES
+postgres | postgres | public | qz_questions | evidence | UPDATE | YES
+postgres | service_role | public | qz_questions | evidence | INSERT | NO
+postgres | service_role | public | qz_questions | evidence | REFERENCES | NO
+postgres | service_role | public | qz_questions | evidence | SELECT | NO
+postgres | service_role | public | qz_questions | evidence | UPDATE | NO
+postgres | postgres | public | qz_questions | evidence_source | INSERT | YES
+postgres | postgres | public | qz_questions | evidence_source | REFERENCES | YES
+postgres | postgres | public | qz_questions | evidence_source | SELECT | YES
+postgres | postgres | public | qz_questions | evidence_source | UPDATE | YES
+postgres | service_role | public | qz_questions | evidence_source | INSERT | NO
+postgres | service_role | public | qz_questions | evidence_source | REFERENCES | NO
+postgres | service_role | public | qz_questions | evidence_source | SELECT | NO
+postgres | service_role | public | qz_questions | evidence_source | UPDATE | NO
+postgres | postgres | public | qz_questions | id | INSERT | YES
+postgres | postgres | public | qz_questions | id | REFERENCES | YES
+postgres | postgres | public | qz_questions | id | SELECT | YES
+postgres | postgres | public | qz_questions | id | UPDATE | YES
+postgres | service_role | public | qz_questions | id | INSERT | NO
+postgres | service_role | public | qz_questions | id | REFERENCES | NO
+postgres | service_role | public | qz_questions | id | SELECT | NO
+postgres | service_role | public | qz_questions | id | UPDATE | NO
+postgres | postgres | public | qz_questions | origin | INSERT | YES
+postgres | postgres | public | qz_questions | origin | REFERENCES | YES
+postgres | postgres | public | qz_questions | origin | SELECT | YES
+postgres | postgres | public | qz_questions | origin | UPDATE | YES
+postgres | service_role | public | qz_questions | origin | INSERT | NO
+postgres | service_role | public | qz_questions | origin | REFERENCES | NO
+postgres | service_role | public | qz_questions | origin | SELECT | NO
+postgres | service_role | public | qz_questions | origin | UPDATE | NO
+postgres | postgres | public | qz_responses | attempt_id | INSERT | YES
+postgres | postgres | public | qz_responses | attempt_id | REFERENCES | YES
+postgres | postgres | public | qz_responses | attempt_id | SELECT | YES
+postgres | postgres | public | qz_responses | attempt_id | UPDATE | YES
+postgres | service_role | public | qz_responses | attempt_id | INSERT | NO
+postgres | service_role | public | qz_responses | attempt_id | REFERENCES | NO
+postgres | service_role | public | qz_responses | attempt_id | SELECT | NO
+postgres | service_role | public | qz_responses | attempt_id | UPDATE | NO
+postgres | postgres | public | qz_responses | choice | INSERT | YES
+postgres | postgres | public | qz_responses | choice | REFERENCES | YES
+postgres | postgres | public | qz_responses | choice | SELECT | YES
+postgres | postgres | public | qz_responses | choice | UPDATE | YES
+postgres | service_role | public | qz_responses | choice | INSERT | NO
+postgres | service_role | public | qz_responses | choice | REFERENCES | NO
+postgres | service_role | public | qz_responses | choice | SELECT | NO
+postgres | service_role | public | qz_responses | choice | UPDATE | NO
+postgres | postgres | public | qz_responses | question_id | INSERT | YES
+postgres | postgres | public | qz_responses | question_id | REFERENCES | YES
+postgres | postgres | public | qz_responses | question_id | SELECT | YES
+postgres | postgres | public | qz_responses | question_id | UPDATE | YES
+postgres | service_role | public | qz_responses | question_id | INSERT | NO
+postgres | service_role | public | qz_responses | question_id | REFERENCES | NO
+postgres | service_role | public | qz_responses | question_id | SELECT | NO
+postgres | service_role | public | qz_responses | question_id | UPDATE | NO
+postgres | postgres | public | qz_responses | saved_at | INSERT | YES
+postgres | postgres | public | qz_responses | saved_at | REFERENCES | YES
+postgres | postgres | public | qz_responses | saved_at | SELECT | YES
+postgres | postgres | public | qz_responses | saved_at | UPDATE | YES
+postgres | service_role | public | qz_responses | saved_at | INSERT | NO
+postgres | service_role | public | qz_responses | saved_at | REFERENCES | NO
+postgres | service_role | public | qz_responses | saved_at | SELECT | NO
+postgres | service_role | public | qz_responses | saved_at | UPDATE | NO
+postgres | postgres | public | qz_sources | body | INSERT | YES
+postgres | postgres | public | qz_sources | body | REFERENCES | YES
+postgres | postgres | public | qz_sources | body | SELECT | YES
+postgres | postgres | public | qz_sources | body | UPDATE | YES
+postgres | service_role | public | qz_sources | body | INSERT | NO
+postgres | service_role | public | qz_sources | body | REFERENCES | NO
+postgres | service_role | public | qz_sources | body | SELECT | NO
+postgres | service_role | public | qz_sources | body | UPDATE | NO
+postgres | postgres | public | qz_sources | contest_id | INSERT | YES
+postgres | postgres | public | qz_sources | contest_id | REFERENCES | YES
+postgres | postgres | public | qz_sources | contest_id | SELECT | YES
+postgres | postgres | public | qz_sources | contest_id | UPDATE | YES
+postgres | service_role | public | qz_sources | contest_id | INSERT | NO
+postgres | service_role | public | qz_sources | contest_id | REFERENCES | NO
+postgres | service_role | public | qz_sources | contest_id | SELECT | NO
+postgres | service_role | public | qz_sources | contest_id | UPDATE | NO
+postgres | postgres | public | qz_sources | updated_at | INSERT | YES
+postgres | postgres | public | qz_sources | updated_at | REFERENCES | YES
+postgres | postgres | public | qz_sources | updated_at | SELECT | YES
+postgres | postgres | public | qz_sources | updated_at | UPDATE | YES
+postgres | service_role | public | qz_sources | updated_at | INSERT | NO
+postgres | service_role | public | qz_sources | updated_at | REFERENCES | NO
+postgres | service_role | public | qz_sources | updated_at | SELECT | NO
+postgres | service_role | public | qz_sources | updated_at | UPDATE | NO
+postgres | postgres | qz_private | qz_answer_keys | correct_choice | INSERT | YES
+postgres | postgres | qz_private | qz_answer_keys | correct_choice | REFERENCES | YES
+postgres | postgres | qz_private | qz_answer_keys | correct_choice | SELECT | YES
+postgres | postgres | qz_private | qz_answer_keys | correct_choice | UPDATE | YES
+postgres | postgres | qz_private | qz_answer_keys | question_id | INSERT | YES
+postgres | postgres | qz_private | qz_answer_keys | question_id | REFERENCES | YES
+postgres | postgres | qz_private | qz_answer_keys | question_id | SELECT | YES
+postgres | postgres | qz_private | qz_answer_keys | question_id | UPDATE | YES
+== 10. 함수 권한(information_schema.routine_privileges)
+postgres | authenticated | public | qz_ai_precheck | EXECUTE | NO
+postgres | postgres | public | qz_ai_precheck | EXECUTE | YES
+postgres | service_role | public | qz_ai_precheck | EXECUTE | NO
+postgres | authenticated | public | qz_approve_question | EXECUTE | NO
+postgres | postgres | public | qz_approve_question | EXECUTE | YES
+postgres | service_role | public | qz_approve_question | EXECUTE | NO
+postgres | authenticated | public | qz_choose_role | EXECUTE | NO
+postgres | postgres | public | qz_choose_role | EXECUTE | YES
+postgres | service_role | public | qz_choose_role | EXECUTE | NO
+postgres | anon | public | qz_contest_status | EXECUTE | NO
+postgres | authenticated | public | qz_contest_status | EXECUTE | NO
+postgres | postgres | public | qz_contest_status | EXECUTE | YES
+postgres | service_role | public | qz_contest_status | EXECUTE | NO
+postgres | authenticated | public | qz_create_contest | EXECUTE | NO
+postgres | postgres | public | qz_create_contest | EXECUTE | YES
+postgres | service_role | public | qz_create_contest | EXECUTE | NO
+postgres | authenticated | public | qz_delete_question | EXECUTE | NO
+postgres | postgres | public | qz_delete_question | EXECUTE | YES
+postgres | service_role | public | qz_delete_question | EXECUTE | NO
+postgres | authenticated | public | qz_get_attempt | EXECUTE | NO
+postgres | postgres | public | qz_get_attempt | EXECUTE | YES
+postgres | service_role | public | qz_get_attempt | EXECUTE | NO
+postgres | anon | public | qz_leaderboard | EXECUTE | NO
+postgres | authenticated | public | qz_leaderboard | EXECUTE | NO
+postgres | postgres | public | qz_leaderboard | EXECUTE | YES
+postgres | service_role | public | qz_leaderboard | EXECUTE | NO
+postgres | authenticated | public | qz_my_answers | EXECUTE | NO
+postgres | postgres | public | qz_my_answers | EXECUTE | YES
+postgres | service_role | public | qz_my_answers | EXECUTE | NO
+postgres | authenticated | public | qz_record_leave | EXECUTE | NO
+postgres | postgres | public | qz_record_leave | EXECUTE | YES
+postgres | service_role | public | qz_record_leave | EXECUTE | NO
+postgres | authenticated | public | qz_save_question | EXECUTE | NO
+postgres | postgres | public | qz_save_question | EXECUTE | YES
+postgres | service_role | public | qz_save_question | EXECUTE | NO
+postgres | authenticated | public | qz_save_response | EXECUTE | NO
+postgres | postgres | public | qz_save_response | EXECUTE | YES
+postgres | service_role | public | qz_save_response | EXECUTE | NO
+postgres | authenticated | public | qz_save_source | EXECUTE | NO
+postgres | postgres | public | qz_save_source | EXECUTE | YES
+postgres | service_role | public | qz_save_source | EXECUTE | NO
+postgres | authenticated | public | qz_setter_view | EXECUTE | NO
+postgres | postgres | public | qz_setter_view | EXECUTE | YES
+postgres | service_role | public | qz_setter_view | EXECUTE | NO
+postgres | authenticated | public | qz_start_attempt | EXECUTE | NO
+postgres | postgres | public | qz_start_attempt | EXECUTE | YES
+postgres | service_role | public | qz_start_attempt | EXECUTE | NO
+postgres | authenticated | public | qz_submit_attempt | EXECUTE | NO
+postgres | postgres | public | qz_submit_attempt | EXECUTE | YES
+postgres | service_role | public | qz_submit_attempt | EXECUTE | NO
+postgres | postgres | qz_private | has_superlative | EXECUTE | YES
+postgres | postgres | qz_private | norm | EXECUTE | YES
+postgres | postgres | qz_private | parse_kst | EXECUTE | YES
+postgres | postgres | qz_private | qz_answer_keys_lock_after_start | EXECUTE | YES
+postgres | postgres | qz_private | qz_attempts_lock_result | EXECUTE | YES
+postgres | postgres | qz_private | qz_contests_lock_after_start | EXECUTE | YES
+postgres | postgres | qz_private | qz_profiles_lock_role | EXECUTE | YES
+postgres | postgres | qz_private | qz_questions_lock_after_start | EXECUTE | YES
+postgres | postgres | qz_private | qz_responses_lock_after_submit | EXECUTE | YES
+== 11. 스키마 qz_private의 권한(pg_namespace.nspacl)과 has_schema_privilege
+qz_private | {postgres=UC/postgres} | f | f
+== 12. 표와 함수의 원본 ACL(pg_class.relacl, pg_proc.proacl)
+function | public | qz_ai_precheck(p_contest_id uuid) | {postgres=X/postgres,service_role=X/postgres,authenticated=X/postgres}
+function | public | qz_approve_question(p_question_id uuid) | {postgres=X/postgres,service_role=X/postgres,authenticated=X/postgres}
+function | public | qz_choose_role(p_role text, p_display_name text) | {postgres=X/postgres,service_role=X/postgres,authenticated=X/postgres}
+function | public | qz_contest_status(p_contest_id uuid) | {postgres=X/postgres,service_role=X/postgres,anon=X/postgres,authenticated=X/postgres}
+function | public | qz_create_contest(p_title text, p_starts_at text, p_ends_at tex | {postgres=X/postgres,service_role=X/postgres,authenticated=X/postgres}
+function | public | qz_delete_question(p_question_id uuid) | {postgres=X/postgres,service_role=X/postgres,authenticated=X/postgres}
+function | public | qz_get_attempt(p_contest_id uuid) | {postgres=X/postgres,service_role=X/postgres,authenticated=X/postgres}
+function | public | qz_leaderboard(p_contest_id uuid) | {postgres=X/postgres,service_role=X/postgres,anon=X/postgres,authenticated=X/postgres}
+function | public | qz_my_answers(p_contest_id uuid) | {postgres=X/postgres,service_role=X/postgres,authenticated=X/postgres}
+function | public | qz_record_leave(p_attempt_id uuid) | {postgres=X/postgres,service_role=X/postgres,authenticated=X/postgres}
+function | public | qz_save_question(p_contest_id uuid, p_question_id uuid, p_body  | {postgres=X/postgres,service_role=X/postgres,authenticated=X/postgres}
+function | public | qz_save_response(p_attempt_id uuid, p_question_id uuid, p_posit | {postgres=X/postgres,service_role=X/postgres,authenticated=X/postgres}
+function | public | qz_save_source(p_contest_id uuid, p_body text) | {postgres=X/postgres,service_role=X/postgres,authenticated=X/postgres}
+function | public | qz_setter_view(p_contest_id uuid) | {postgres=X/postgres,service_role=X/postgres,authenticated=X/postgres}
+function | public | qz_start_attempt(p_contest_id uuid) | {postgres=X/postgres,service_role=X/postgres,authenticated=X/postgres}
+function | public | qz_submit_attempt(p_attempt_id uuid) | {postgres=X/postgres,service_role=X/postgres,authenticated=X/postgres}
+function | qz_private | has_superlative(p_text text) | {postgres=X/postgres}
+function | qz_private | norm(p_text text) | {postgres=X/postgres}
+function | qz_private | parse_kst(p_value text) | {postgres=X/postgres}
+function | qz_private | qz_answer_keys_lock_after_start() | {postgres=X/postgres}
+function | qz_private | qz_attempts_lock_result() | {postgres=X/postgres}
+function | qz_private | qz_contests_lock_after_start() | {postgres=X/postgres}
+function | qz_private | qz_profiles_lock_role() | {postgres=X/postgres}
+function | qz_private | qz_questions_lock_after_start() | {postgres=X/postgres}
+function | qz_private | qz_responses_lock_after_submit() | {postgres=X/postgres}
+table | public | qz_ai_calls | {postgres=arwdDxtm/postgres,service_role=arwdDxtm/postgres}
+table | public | qz_attempts | {postgres=arwdDxtm/postgres,service_role=arwdDxtm/postgres}
+table | public | qz_contests | {postgres=arwdDxtm/postgres,service_role=arwdDxtm/postgres}
+table | public | qz_profiles | {postgres=arwdDxtm/postgres,service_role=arwdDxtm/postgres,authenticated=r/postgres}
+table | public | qz_questions | {postgres=arwdDxtm/postgres,service_role=arwdDxtm/postgres}
+table | public | qz_responses | {postgres=arwdDxtm/postgres,service_role=arwdDxtm/postgres}
+table | public | qz_sources | {postgres=arwdDxtm/postgres,service_role=arwdDxtm/postgres}
+table | qz_private | qz_answer_keys | {postgres=arwdDxtm/postgres}
+== 13. 셈(표, 정책, 함수 public, 함수 qz_private, 트리거)
+8 | 2 | 16 | 9 | 6
