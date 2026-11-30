@@ -18,7 +18,7 @@
 --   drop function if exists qz_private.parse_kst(text);
 
 -- 1. parse_kst (설계 6.2절)
---   - 받는 꼴: YYYY-MM-DDTHH:mm 또는 YYYY-MM-DDTHH:mm:ss, 그 뒤에 선택으로 Z 또는 ±hh:mm
+--   - 받는 꼴: YYYY-MM-DDTHH:mm 또는 YYYY-MM-DDTHH:mm:ss, 그 뒤에 선택으로 Z 또는 +/-hh:mm
 --   - 오프셋이 있으면 그대로, 없으면 +09:00을 붙임
 --   - 그 밖의 꼴(소수 초, 공백 구분, 날짜만 등), null, 실제로 없는 날짜(2026-02-30 등)는
 --     '막힘: 시각 형식' 예외
@@ -48,7 +48,7 @@ $$;
 revoke all on function qz_private.parse_kst(text) from public, anon, authenticated;
 
 -- 2. norm (설계 4.4절 「승인 조건의 판정 방식」)
---   순서: NFC → 형식 문자(Unicode Cf) 제거 → 연속한 공백과 줄바꿈을 공백 1개로 → 앞뒤 공백 제거
+--   순서: NFC \u2192 형식 문자(Unicode Cf) 제거 \u2192 연속한 공백과 줄바꿈을 공백 1개로 \u2192 앞뒤 공백 제거
 --   - 형식 문자: U+00AD, U+061C, U+180E, U+200B~U+200F, U+202A~U+202E, U+2060~U+2064,
 --     U+2066~U+206F, U+FEFF (Postgres 정규식에 \p{Cf}가 없어 목록으로 씀)
 --   - 공백: \s(공백, 탭, 줄바꿈 등)와 U+0085, U+00A0, U+1680, U+2000~U+200A, U+2028, U+2029,
@@ -65,9 +65,9 @@ as $$
     regexp_replace(
       regexp_replace(
         normalize(p_text, NFC),
-        '[­؜᠎​-‏‪-‮⁠-⁤⁦-⁯﻿]',
+        '[\u00AD\u061C\u180E\u200B-\u200F\u202A-\u202E\u2060-\u2064\u2066-\u206F\uFEFF]',
         '', 'g'),
-      '[\s\u0085   -     　]+',
+      '[\s\u0085\u00A0\u1680\u2000-\u200A\u2028\u2029\u202F\u205F\u3000]+',
       ' ', 'g'),
     ' ');
 $$;
