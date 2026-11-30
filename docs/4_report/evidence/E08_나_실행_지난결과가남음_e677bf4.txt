@@ -1,0 +1,63 @@
+사례 E08(후보)의 「나」: 성공한 동작 뒤에도 result에 앞 동작의 「실패:」 글이 남음
+기록 시각(한국): 2026-11-30 15:46 (date 실행). 실행 시각은 아래 출력의 첫 줄
+실행: 총괄02, 로컬 주소 http://localhost:3000 (npm run dev, 원격 DB), Playwright
+고치기 전 커밋: e677bf4 test: P-14 로그인 없는 허점 시험 기록(T-12, T-56, T-62, T-74, T-76, T-77, T-79~T-81, T-117~T-121, T-123, T-127, O-52), T-74 검색에 걸리던 주석
+git status --short(추적 파일의 변경 없음): 0개
+명령: BASE_URL=http://localhost:3000 RUN_PLAYER=1 npx playwright test zz-chonggwal-tmp
+  (tests/e2e/setter-flow.spec.ts의 사본. contest-new를 누른 뒤 화면이 바뀌기를 기다리는 1줄만 더함: await expect(page.getByTestId("contest-title")).toBeVisible();)
+절차: 출제자1 로그인 → 대회 개최 → ai-draft(로컬에는 OpenRouter 키가 없어 「실패:」가 나옴) → 문항 1을 채워 question-save → 그 초안의 question-approve → result가 빈 글이기를 기대함
+
+== 출력
+2026-11-30 15:45:29
+e677bf4 test: P-14 로그인 없는 허점 시험 기록(T-12, T-56, T-62, T-74, T-76, T-77, T-79~T-81, T-117~T-121, T-123, T-127, O-52), T-74 검색에 걸리던 주석
+
+Running 2 tests using 1 worker
+
+  ✓  1 tests/e2e/zz-chonggwal-tmp.spec.ts:46:1 › first screen tags without login (T-91) (667ms)
+  ✘  2 tests/e2e/zz-chonggwal-tmp.spec.ts:52:1 › setter: open a contest, save and approve 5 questions; player flow with RUN_PLAYER=1 (11.6s)
+
+
+  1) tests/e2e/zz-chonggwal-tmp.spec.ts:52:1 › setter: open a contest, save and approve 5 questions; player flow with RUN_PLAYER=1 
+
+    Error: expect(locator).toHaveText(expected) failed
+
+    Locator:  getByTestId('result')
+    Expected: ""
+    Received: "실패: AI 서비스가 설정되지 않음. 아래 칸에 손으로 문항을 넣을 수 있습니다"
+    Timeout:  5000ms
+
+    Call log:
+      - Expect "toHaveText" getByTestId('result') with timeout 5000ms
+      - waiting for getByTestId('result')
+        14 × locator resolved to <p role="status" data-testid="result">실패: AI 서비스가 설정되지 않음. 아래 칸에 손으로 문항을 넣을 수 있습니다</p>
+           - unexpected value "실패: AI 서비스가 설정되지 않음. 아래 칸에 손으로 문항을 넣을 수 있습니다"
+
+
+      86 |     const draft = page.locator("li", { hasText: `${i}번 화면 시험 문장이 담은 숫자는?` });
+      87 |     await draft.getByTestId("question-approve").click();
+    > 88 |     await expect(page.getByTestId("result")).toHaveText("");
+         |                                              ^
+      89 |   }
+      90 |   await expect(page.getByRole("heading", { name: "승인한 문항(5개)" })).toBeVisible();
+      91 |   await expect(page.getByTestId("question-approve")).toHaveCount(0); // T-103: none on approved questions
+        at /Users/logistex/Library/CloudStorage/SynologyDrive-gDrive/연도/yr26/DS26/vibe coding for DSMP/과제/yr26-2 wk13 기말과제/tests/e2e/zz-chonggwal-tmp.spec.ts:88:46
+
+    Error Context: test-results/zz-chonggwal-tmp-setter-op-874d0-ayer-flow-with-RUN-PLAYER-1/error-context.md
+
+  1 failed
+    tests/e2e/zz-chonggwal-tmp.spec.ts:52:1 › setter: open a contest, save and approve 5 questions; player flow with RUN_PLAYER=1 
+  1 passed (13.0s)
+exit 1
+15:45:42
+
+== 원인을 가리는 코드(같은 커밋)
+$ grep -n -E "readFlash|setFlash" src/app/contests/[id]/page.tsx src/app/contests/[id]/actions.ts
+src/app/contests/[id]/page.tsx:9:import { readFlash } from "@/lib/flash";
+src/app/contests/[id]/page.tsx:38:  const r = await readFlash();
+src/app/contests/[id]/actions.ts:7:import { setFlash } from "@/lib/flash";
+src/app/contests/[id]/actions.ts:12:  if (message) await setFlash(contestId, message);
+$ grep -n "MAX_AGE" src/lib/flash.ts
+6:const MAX_AGE = 20; // seconds: long enough for the redirect, short enough not to linger
+12:    options: { httpOnly: true, sameSite: "lax" as const, secure: process.env.NODE_ENV === "production", path: `/contests/${contestId}`, maxAge: MAX_AGE },
+- 결과 글은 20초짜리 쿠키 qz_result에 들어 있고, 화면은 읽기만 하며 지우지 않음. 성공한 동작은 쿠키를 지우지 않음(actions.ts 12줄: 글이 있을 때만 씀)
+- 이 쿠키는 커밋 8f10a91(P-13, 주소의 ?r= 대신 쿠키)에서 생김
