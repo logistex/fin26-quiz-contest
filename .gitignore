@@ -34,3 +34,6 @@ next-env.d.ts
 /test-results
 /playwright-report
 /screens-out
+
+# Next.js 개발 서버(next dev)가 만드는 안내 파일. 이 저장소의 지침은 CLAUDE.md임
+/AGENTS.md
