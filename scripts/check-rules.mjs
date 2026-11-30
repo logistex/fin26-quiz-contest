@@ -117,11 +117,11 @@ for (const [label, body] of [["가장", "가장 큰 것은?"], ["최초", "최�
   check("T-53", "같은 선택지 → 막힘", await rpc("qz_approve_question", { p_question_id: dup }, T.A), null);
   const ai = (await rpc("qz_save_question", q(c1, { p_body: "T-55", p_origin: "ai", p_evidence: "없는 문장" }), T.A)).value;
   check("T-55", "AI 초안도 같은 조건 → 막힘", await rpc("qz_approve_question", { p_question_id: ai }, T.A), null);
-  const zw = (await rpc("qz_save_question", q(c1, { p_body: "가​장 큰 것은?" }), T.A)).value;
+  const zw = (await rpc("qz_save_question", q(c1, { p_body: "가\u200B장 큰 것은?" }), T.A)).value;
   check("T-66", "폭 없는 공백이 낀 「가장」 → 막힘", await rpc("qz_approve_question", { p_question_id: zw }, T.A), null);
   const nfd = (await rpc("qz_save_question", q(c1, { p_body: "가장 큰 것은?".normalize("NFD") }), T.A)).value;
   check("T-66", "NFD로 쓴 「가장」 → 막힘", await rpc("qz_approve_question", { p_question_id: nfd }, T.A), null);
-  const zwev = (await rpc("qz_save_question", q(c1, { p_body: "T-66c", p_evidence: "규칙 시험 문장 3번은​ 셋이다." }), T.A)).value;
+  const zwev = (await rpc("qz_save_question", q(c1, { p_body: "T-66c", p_evidence: "규칙 시험 문장 3번은\u200B 셋이다." }), T.A)).value;
   check("T-66", "근거의 폭 없는 공백은 지우고 대조 → 승인", await rpc("qz_approve_question", { p_question_id: zwev }, T.A), "ok");
 }
 check("T-67", "승인한 근거가 없는 새 자료 → 막힘", await rpc("qz_save_source", { p_contest_id: c1, p_body: "전혀 다른 글" }, T.A), null);
