@@ -7,6 +7,7 @@ import { contestState, hasStarted, type ContestRow } from "@/lib/contests";
 import { formatKst } from "@/lib/time";
 import { getViewer } from "@/lib/viewer";
 import { SetterPanel, type SetterData } from "./SetterPanel";
+import { PlayerPanel, type ContestStatus } from "./PlayerPanel";
 
 export const dynamic = "force-dynamic";
 
@@ -28,6 +29,9 @@ export default async function ContestPage({ params, searchParams }: PageProps<"/
     const { data: view } = await supabase.rpc("qz_setter_view", { p_contest_id: id });
     setterData = (view as SetterData | null) ?? null;
   }
+  const { data: statusData } = await supabase.rpc("qz_contest_status", { p_contest_id: id });
+  const status = statusData as ContestStatus | null;
+
   const editId = typeof sp.edit === "string" ? sp.edit : "";
   const edit = setterData?.questions.find((q) => q.id === editId && !q.approved) ?? null;
   const r = typeof sp.r === "string" && /^(막힘|실패):/.test(sp.r) ? sp.r : "";
@@ -43,6 +47,12 @@ export default async function ContestPage({ params, searchParams }: PageProps<"/
       </p>
       <p data-testid="result" role="status">{r}</p>
       {isOwner && setterData && <SetterPanel contestId={id} started={started} data={setterData} edit={edit} />}
+      {!isOwner && status && <PlayerPanel contestId={id} status={status} signedIn={Boolean(viewer.profile)} />}
+      {isOwner && (
+        <p>
+          <a data-testid="leaderboard-link" href={`/contests/${id}/leaderboard`}>순위표</a>
+        </p>
+      )}
     </>
   );
 }
