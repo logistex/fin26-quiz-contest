@@ -1,0 +1,55 @@
+# 사례 E05의 직접 확인한 증거: 설계 문서 4.2절의 선택지 제약(커밋 e50c6fe)은 빈 배열과 하한이 0인 배열을 통과시킴
+# 실행한 때: 2026-11-30 14:33 KST, 실행한 쪽: 총괄01 세션(저자를 대신한 클로드). 임시 로컬 Postgres 17.11에서 실행하고 서버를 내림
+# 「나」의 실행은 저장소의 db/migrations/0001~0003을 그대로 적용한 DB에서 함(Supabase의 역할 3개와 auth.users는 로컬에 따로 만듦)
+
+$ git log -1 --oneline
+e50c6fe feat: P-02, P-11 마이그레이션 SQL(적용 전)(R-05, R-12, R-15, R-16, R-17, R-24, R-28, R-36, R-46, R-66~R-72)
+
+$ git show e50c6fe:docs/2_단계문서/3_설계.md | grep -n "array_ndims"
+167:| `qz_questions` | `id`, `contest_id`, `body`, `choices`, `approved`(`correct_choice`는 `qz_private.qz_answer_keys`로 옮김) | `criterion`, `evidence`, `evidence_source`, `origin`, `created_at` | `choices`는 `text[]`이고 `array_ndims(choices) = 1`, `array_length(choices,1) = 4`, `array_position(choices, null) is null`, 선택지마다 1~200자(보안 검토 S-5, S-14). `body`는 1~1,000자, `criterion`, `evidence`, `evidence_source`는 0~1,000자. `approved` 기본값 `false`. `origin in ('manual','ai')` |
+
+$ psql -a -f e05.sql   # 명령과 출력의 원문
+\set VERBOSITY terse
+-- 가. 설계 문서 4.2절의 조건만 넣은 제약(커밋 e50c6fe의 설계 그대로)
+create table d_design(choices text[] not null,
+  check (array_ndims(choices) = 1 and array_length(choices, 1) = 4 and array_position(choices, null) is null
+         and char_length(choices[1]) between 1 and 200 and char_length(choices[2]) between 1 and 200
+         and char_length(choices[3]) between 1 and 200 and char_length(choices[4]) between 1 and 200));
+CREATE TABLE
+insert into d_design values ('{}');
+INSERT 0 1
+insert into d_design values ('[0:3]={a,b,c,d}');
+INSERT 0 1
+insert into d_design values ('{a,b,c}');
+psql:e05.sql:9: ERROR:  new row for relation "d_design" violates check constraint "d_design_choices_check"
+insert into d_design values ('{a,b,c,d}');
+INSERT 0 1
+select choices, array_length(choices,1) as 개수, array_lower(choices,1) as 하한, choices[4] is null as 넷째가_없음 from d_design;
+     choices     | 개수 | 하한 | 넷째가_없음 
+-----------------+------+------+-------------
+ {}              |      |      | t
+ [0:3]={a,b,c,d} |    4 |    0 | t
+ {a,b,c,d}       |    4 |    1 | f
+(3 rows)
+
+-- 나. 마이그레이션 0001_qz_tables.sql의 제약(array_lower = 1과 is true를 더한 것). 그 파일을 적용한 테이블에 같은 값을 넣음
+insert into auth.users values ('00000000-0000-0000-0000-000000000001');
+INSERT 0 1
+insert into public.qz_profiles(user_id, display_name, role) values ('00000000-0000-0000-0000-000000000001', '시험출제자', 'setter');
+INSERT 0 1
+insert into public.qz_contests(id, setter_id, title, starts_at, ends_at) values ('00000000-0000-0000-0000-0000000000c1', '00000000-0000-0000-0000-000000000001', '시험', now() + interval '1 hour', now() + interval '2 hours');
+INSERT 0 1
+insert into public.qz_questions(contest_id, body, choices) values ('00000000-0000-0000-0000-0000000000c1', '문항', '{}');
+psql:e05.sql:17: ERROR:  new row for relation "qz_questions" violates check constraint "qz_questions_choices_check"
+insert into public.qz_questions(contest_id, body, choices) values ('00000000-0000-0000-0000-0000000000c1', '문항', '[0:3]={a,b,c,d}');
+psql:e05.sql:18: ERROR:  new row for relation "qz_questions" violates check constraint "qz_questions_choices_check"
+insert into public.qz_questions(contest_id, body, choices) values ('00000000-0000-0000-0000-0000000000c1', '문항', '{a,b,c}');
+psql:e05.sql:19: ERROR:  new row for relation "qz_questions" violates check constraint "qz_questions_choices_check"
+insert into public.qz_questions(contest_id, body, choices) values ('00000000-0000-0000-0000-0000000000c1', '문항', '{a,b,c,d}');
+INSERT 0 1
+select count(*) as 저장된_문항, min(array_length(choices,1)) as 개수 from public.qz_questions;
+ 저장된_문항 | 개수 
+-------------+------
+           1 |    4
+(1 row)
+
