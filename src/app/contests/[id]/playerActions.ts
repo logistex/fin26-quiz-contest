@@ -3,7 +3,7 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { toBlockedMessage } from "@/lib/errors";
-import { setFlash } from "@/lib/flash";
+import { clearFlash, setFlash } from "@/lib/flash";
 
 const UUID = /^[0-9a-f-]{36}$/i;
 
@@ -16,6 +16,7 @@ export async function startAttempt(form: FormData) {
     await setFlash(contestId, toBlockedMessage(error));
     redirect(`/contests/${contestId}`);
   }
+  await clearFlash(contestId);
   redirect(`/contests/${contestId}/attempt`);
 }
 

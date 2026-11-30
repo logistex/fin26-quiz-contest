@@ -55,6 +55,7 @@ test("setter: open a contest, save and approve 5 questions; player flow with RUN
 
   // T-01
   await page.getByTestId("contest-new").click();
+  await expect(page.getByTestId("contest-title")).toBeVisible(); // wait for the new screen before checking tags
   await tagCheck(page, ["contest-title", "contest-starts", "contest-ends", "source-text", "contest-save"]); // T-93
   const start = kstInput(2);
   const end = kstInput(62);

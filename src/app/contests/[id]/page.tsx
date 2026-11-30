@@ -7,6 +7,7 @@ import { contestState, hasStarted, type ContestRow } from "@/lib/contests";
 import { formatKst } from "@/lib/time";
 import { getViewer } from "@/lib/viewer";
 import { readFlash } from "@/lib/flash";
+import { ResultMessage } from "./ResultMessage";
 import { SetterPanel, type SetterData } from "./SetterPanel";
 import { PlayerPanel, type ContestStatus } from "./PlayerPanel";
 
@@ -46,7 +47,7 @@ export default async function ContestPage({ params, searchParams }: PageProps<"/
       <p>
         {contestState(c)} · 시작 {formatKst(c.starts_at)} · 종료 {formatKst(c.ends_at)}(한국 시각)
       </p>
-      <p data-testid="result" role="status">{r}</p>
+      <ResultMessage contestId={id} message={r} />
       {isOwner && setterData && <SetterPanel contestId={id} started={started} data={setterData} edit={edit} focusManual={r.startsWith("실패:")} />}
       {!isOwner && status && <PlayerPanel contestId={id} status={status} signedIn={Boolean(viewer.profile)} />}
       {isOwner && (

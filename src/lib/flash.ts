@@ -13,9 +13,19 @@ export function flashCookie(contestId: string, message: string) {
   };
 }
 
-// For Server Actions.
+// Deleting cookie: same name and path, expired now.
+export function clearedFlashCookie(contestId: string) {
+  return { name: NAME, value: "", options: { path: `/contests/${contestId}`, maxAge: 0 } };
+}
+
+// For Server Actions: a failure writes the new message, a success clears the old one, so `result`
+// always describes the action just taken (notice 2.6.6, review log F-30).
 export async function setFlash(contestId: string, message: string) {
   const c = flashCookie(contestId, message);
+  (await cookies()).set(c.name, c.value, c.options);
+}
+export async function clearFlash(contestId: string) {
+  const c = clearedFlashCookie(contestId);
   (await cookies()).set(c.name, c.value, c.options);
 }
 

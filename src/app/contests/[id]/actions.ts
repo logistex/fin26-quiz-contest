@@ -4,12 +4,13 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { toBlockedMessage } from "@/lib/errors";
-import { setFlash } from "@/lib/flash";
+import { clearFlash, setFlash } from "@/lib/flash";
 
 const UUID = /^[0-9a-f-]{36}$/i;
 
 async function back(contestId: string, message?: string): Promise<never> {
   if (message) await setFlash(contestId, message);
+  else await clearFlash(contestId);
   redirect(`/contests/${contestId}`);
 }
 function field(form: FormData, name: string): string {

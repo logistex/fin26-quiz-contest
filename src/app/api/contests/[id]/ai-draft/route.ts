@@ -5,7 +5,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { toBlockedMessage } from "@/lib/errors";
 import { failureReason, requestDraft } from "@/lib/ai/draft";
-import { flashCookie } from "@/lib/flash";
+import { clearedFlashCookie, flashCookie } from "@/lib/flash";
 
 export const maxDuration = 60;
 export const dynamic = "force-dynamic";
@@ -14,8 +14,8 @@ const UUID = /^[0-9a-f-]{36}$/i;
 
 function json(result: string, status: number, contestId?: string) {
   const res = NextResponse.json({ result }, { status, headers: { "Cache-Control": "private, no-store" } });
-  if (result && contestId) {
-    const c = flashCookie(contestId, result);
+  if (contestId) {
+    const c = result ? flashCookie(contestId, result) : clearedFlashCookie(contestId);
     res.cookies.set(c.name, c.value, c.options);
   }
   return res;
