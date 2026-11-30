@@ -1,0 +1,48 @@
+6단계 묶음(배포 앱): 기다림 5초를 넘겨 멈춘 화면 시험 2개(stage6-basic, stage6-short)를 기다림 한도 15초로 다시 실행
+기록 시각(한국): 2026-11-30 22:15 (date 실행)
+실행: 검토·총괄 세션(총괄03). 기다림 한도의 환경 변수는 수행02의 커밋 853079c
+실행한 곳: 배포 앱(build-sha 91d2cff), 쿠키 로그인. 앞의 실행은 c6_화면시험_로그인_배포앱_91d2cff.txt
+
+$ EXPECT_TIMEOUT_MS=15000 BASE_URL=https://fin26-quiz-contest.vercel.app EXPECT_SHA=91d2cff npx playwright test stage6-basic stage6-short
+2026-11-30 21:59:29
+eaa84e4 docs: 배포 앱에서의 6단계 실행(쿠키 로�
+
+Running 2 tests using 2 workers
+
+대회: [시험용] 시험2-짧은화면-11302159 (b0122674-9b89-4c77-b2eb-2d9db90b812b), 시작 22:03:00, 종료 22:09:00, 공개 22:14:00(한국 시각)
+T-01 | 기대: contest-save 뒤 대회 화면(출제자)으로 감 | 실제: /contests/<대회> | 통과
+T-103 | 기대: 초안 6개일 때 question-approve가 6개 | 실제: 6개 | 통과
+T-02 | 기대: 문항 5개를 저장하고 승인함. 승인한 문항에는 question-approve가 없음 | 실제: question-approve 0개, result 「」 | 통과
+T-01 | 기대: 첫 화면에 그 이름의 contest-link가 1개 생김 | 실제: 1개 | 통과
+T-103 | 기대: 5개를 승인하면 question-approve가 남은 초안 1개에만 있음 | 실제: 1개 | 통과
+T-03 | 기대: start-attempt 뒤 다른 단추 없이 attempt-question 5개, 문항마다 answer-choice 4개 | 실제: 4,4,4,4,4 | 통과
+T-03 | 기대: submit-answers 뒤 result가 「제출」로 시작함 | 실제: 제출: 답안을 냈습니다. 점수는 5점입니다 | 통과
+T-04 | 기대: my-answers 안에 my-score(맞힌 수 5), my-answer-row 5개, 행마다 my-choice, 공개 전이라 correct-choice 0개 | 실제: {"score":"5","rows":5,"choices":5,"correct":0} | 통과
+T-05 | 기대: leaderboard-row 1개. name은 「응시자1」, rank, score, elapsed는 숫자 | 실제: {"name":"응시자1","rank":"1","score":"5","elapsed":"7"} | 통과
+T-06 | 기대: 쿠키 없는 새 컨텍스트에서 첫 화면의 contest-link와 leaderboard-link를 눌러 leaderboard-row가 보임 | 실제: 행 1개 | 통과
+T-10 | 기대: T-01~T-06을 스크립트 1개로, getByTestId로 찾은 요소만 눌러 끝까지 감 | 실제: 끝까지 감 | 통과
+T-54의 대회: [시험용] 시험-기본-11302159
+  ✓  1 tests/e2e/stage6-basic.spec.ts:14:1 › T-10(T-01~T-06): 표지만으로 대회 개최부터 순위표까지 (3.0m)
+T-46 | 기대: 시작 전에 연 출제자 탭에서 시작 뒤 question-save → result가 「막힘」으로 시작함 | 실제: 막힘: 시작한 대회에는 문항을 넣거나 고칠 수 없음 | 통과
+T-104 | 기대: 막힌 동작의 result가 ^막힘 | 실제: 막힘: 시작한 대회에는 문항을 넣거나 고칠 수 없음 | 통과
+T-104 | 기대: 기한 안의 제출의 result가 ^제출 | 실제: 제출: 답안을 냈습니다. 점수는 5점입니다 | 통과
+T-46 | 기대: 같은 응시를 탭 2개로 열고 한 탭에서 제출한 뒤 다른 탭의 submit-answers → result가 「막힘」으로 시작함 | 실제: 막힘: 이미 제출했음 | 통과
+T-23 | 기대: 끝난 대회의 화면: 응시자에게 start-attempt가 없음 | 실제: start-attempt 0개 | 통과
+T-33 | 기대: 종료 1분 전에 시작한 응시를 종료 1분 뒤에 화면에서 제출 → result가 「제출」로 시작함(지각 아님) | 실제: 제출: 답안을 냈습니다. 점수는 5점입니다 | 통과
+T-33 | 기대: 그 응시의 my-score가 5(지각이면 0) | 실제: 5 | 통과
+T-40 | 기대: 공개 1분 전의 내 답안: correct-choice 0개이고 my-answer-row 안에 「정답」, 「오답」, 「맞음」, 「틀림」, ✓가 없음 | 실제: correct-choice 0개, 행 안의 낱말: 없음 | 통과
+T-40 | 기대: 공개 1분 뒤의 내 답안: 행마다 correct-choice 1개 | 실제: 1,1,1,1,1 | 통과
+T-40 | 기대: correct-choice의 글이 출제자가 정한 정답(n-나) | 실제: 5개 모두 n-나 | 통과
+T-99 | 기대: 내 답안(공개 뒤): ① 설계 8.6절의 표지 9개가 모두 있음 | 실제: 9개 모두 있음 | 통과
+T-99 | 기대: 내 답안(공개 뒤): ② 공고에 없는 표지 0개 | 실제: 0개 | 통과
+T-120 | 기대: 내 답안(공개 뒤): build-sha가 커밋 번호 7자리(91d2cff), submitter가 「9999 신해웅」 | 실제: build-sha 91d2cff, submitter 9999 신해웅 | 통과
+  ✓  2 tests/e2e/stage6-short.spec.ts:26:1 › T-23, T-33, T-40, T-46, T-99, T-103, T-104: 6분 대회의 종료와 정답 공개 (15.5m)
+
+  Slow test file: tests/e2e/stage6-short.spec.ts (15.5m)
+  Consider running tests from slow files in parallel. See: https://playwright.dev/docs/test-parallel
+  2 passed (15.5m)
+exit=0
+22:15:02
+
+== 합계(줄을 셈): 통과 24, 실패 0, 건너뜀 0. 시험 2개 통과
+- 판정: 앞의 멈춤 2개는 배포 앱의 응답이 5초를 넘긴 것이었음. 시작 뒤의 question-save에 「막힘: 시작한 대회에는 문항을 넣거나 고칠 수 없음」이 나옴
