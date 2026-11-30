@@ -166,3 +166,15 @@ export async function pickEverywhere(page: Page, want: RegExp) {
     await saved;
   }
 }
+
+// Wraps a request that carries a login cookie. When such a request fails, Playwright's error text lists the request
+// headers, cookie included (review log F-36). Only the first line of the error is kept, with any header value removed.
+export async function quiet<T>(sending: Promise<T>): Promise<T> {
+  try {
+    return await sending;
+  } catch (e) {
+    const first = String((e as Error).message ?? e).split("\n")[0];
+    throw new Error(first.replace(/(cookie|authorization|apikey)\s*[:=]\s*\S+/gi, "$1: <지움>").replace(/eyJ[\w-]{10,}(\.[\w-]+)*/g, "<지움>").replace(/base64-[\w-]{10,}/g, "<지움>"));
+  }
+}
+

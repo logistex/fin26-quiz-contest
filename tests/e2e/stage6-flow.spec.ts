@@ -8,7 +8,7 @@
 // drafts in K1. Does not press ai-draft unless RUN_AI=1 (then: 1 OpenRouter call and 1 of setter1's 20 AI calls for the day).
 // Accounts: GRADING_SETTER1/2_PASSWORD, GRADING_PLAYER1/2/3_PASSWORD in .env.local (never printed).
 import { expect, test, type Page } from "@playwright/test";
-import { ACCOUNTS, accessToken, act, footerCheck, isLocal, kstInput, login, pickEverywhere, rec, rpc, skipLine, stage6, tagCheck, waitUntil, type Who } from "./stage6-helpers";
+import { ACCOUNTS, accessToken, act, footerCheck, isLocal, kstInput, login, pickEverywhere, quiet, rec, rpc, skipLine, stage6, tagCheck, waitUntil, type Who } from "./stage6-helpers";
 
 const s6 = stage6();
 test.skip(!s6, "screens-out/stage6-contests.json이 없음: scripts/check-rules-2.mjs를 먼저 실행함");
@@ -124,8 +124,8 @@ test("T-19, T-50, T-67, T-75, T-94, T-101, T-103, T-113, T-125, T-64, T-76: 시�
   // Requests to the route handlers with a login cookie. None of these reaches OpenRouter or counts as an AI call.
   const origin = new URL(baseURL as string).origin;
   const api = `/api/contests/${K.K1.id}/ai-draft`;
-  const evil = await ctx.request.post(api, { headers: { Origin: "https://evil.example" }, data: { source: "" } });
-  const none = await ctx.request.post(api, { data: { source: "" } });
+  const evil = await quiet(ctx.request.post(api, { headers: { Origin: "https://evil.example" }, data: { source: "" } }));
+  const none = await quiet(ctx.request.post(api, { data: { source: "" } }));
   rec("T-76", "출제자의 쿠키로 ai-draft에 다른 출처, Origin 없음 → 403", `HTTP ${evil.status()}, ${none.status()}`, evil.status() === 403 && none.status() === 403);
   for (const who of ["B", "P"] as Who[]) {
     const c = await browser.newContext();
@@ -133,7 +133,7 @@ test("T-19, T-50, T-67, T-75, T-94, T-101, T-103, T-113, T-125, T-64, T-76: 시�
     await login(p, who);
     const codes: string[] = [];
     for (let i = 0; i < (who === "P" ? 5 : 1); i++) {
-      const r = await c.request.post(api, { headers: { Origin: origin }, data: { source: "" } });
+      const r = await quiet(c.request.post(api, { headers: { Origin: origin }, data: { source: "" } }));
       codes.push(`${r.status()} ${String(((await r.json()) as { result?: string }).result).slice(0, 24)}`);
     }
     rec(who === "B" ? "T-125" : "T-64", `${ACCOUNTS[who].name}의 쿠키로 남의 대회의 ai-draft ${codes.length}회 → 「막힘」`, codes.join(" / "), codes.every((x) => /^(401|403) 막힘/.test(x)));
@@ -251,8 +251,8 @@ test("T-11, T-16, T-23, T-24, T-27, T-28, T-38, T-65, T-76, T-95, T-117: 시작�
   await p.p.waitForTimeout(1500);
   const base = await setterLeave();
   const leave = `/api/attempts/${K.attempts.P_K6}/leave`;
-  const evil = await p.c.request.post(leave, { headers: { Origin: "https://evil.example" } });
-  const none = await p.c.request.post(leave);
+  const evil = await quiet(p.c.request.post(leave, { headers: { Origin: "https://evil.example" } }));
+  const none = await quiet(p.c.request.post(leave));
   const after = await setterLeave();
   rec("T-76", "응시자의 쿠키로 leave에 다른 출처, Origin 없음 → 403이고 leave_count가 그대로", `HTTP ${evil.status()}, ${none.status()}, leave-count ${base} → ${after}`, evil.status() === 403 && none.status() === 403 && after === base);
 
@@ -261,11 +261,11 @@ test("T-11, T-16, T-23, T-24, T-27, T-28, T-38, T-65, T-76, T-95, T-117: 시작�
   const hits: string[] = [];
   for (const [label, req] of [["쿠키 없음", anon.request], ["응시자의 쿠키", p.c.request]] as const) {
     for (const headers of [{}, { RSC: "1" }] as Record<string, string>[]) {
-      const body = await (await req.get(`/contests/${K.K2.id}`, { headers })).text();
+      const body = await (await quiet(req.get(`/contests/${K.K2.id}`, { headers }))).text();
       hits.push(`${label}${"RSC" in headers ? "(RSC)" : ""} ${(body.match(/[1-5]-나/g) ?? []).length}`);
     }
   }
-  const setterBody = await (await a.c.request.get(`/contests/${K.K2.id}`)).text();
+  const setterBody = await (await quiet(a.c.request.get(`/contests/${K.K2.id}`))).text();
   rec("T-65", "출제자가 연 뒤에도 쿠키 없는 요청과 응시자의 요청(HTML, RSC)에 정답 선택지의 글이 0건", `${hits.join(", ")} (출제자 본인의 응답에는 ${(setterBody.match(/[1-5]-나/g) ?? []).length}건)`, hits.every((h) => h.endsWith(" 0")) && /[1-5]-나/.test(setterBody));
   await anon.close();
 
@@ -276,7 +276,7 @@ test("T-11, T-16, T-23, T-24, T-27, T-28, T-38, T-65, T-76, T-95, T-117: 시작�
       const bad: string[] = [];
       for (const path of ["/", `/contests/${K.K2.id}`, `/contests/${K.K2.id}/attempt`, `/contests/${K.K2.id}/my`]) {
         for (const headers of [{}, { RSC: "1" }] as Record<string, string>[]) {
-          const res = await ctx.request.get(path, { headers, maxRedirects: 0 });
+          const res = await quiet(ctx.request.get(path, { headers, maxRedirects: 0 }));
           const cc = res.headers()["cache-control"] ?? "";
           const hit = res.headers()["x-vercel-cache"] ?? "";
           if (!(cc.includes("private") && cc.includes("no-store")) || hit === "HIT") bad.push(`${path.replace(K.K2.id, "<K2>")}${"RSC" in headers ? "(RSC)" : ""} [${res.status()}] ${cc || "(없음)"} ${hit}`);
@@ -401,7 +401,7 @@ test("T-08, T-48, T-49: ai-draft(RUN_AI=1일 때만)", async ({ browser, baseURL
   await page.getByTestId("ai-draft").click();
   await page.waitForTimeout(1500);
   // the button is disabled while the first request runs, so the second press within 10 seconds is sent as a request
-  const second = await ctx.request.post(`/api/contests/${K.K1.id}/ai-draft`, { headers: { Origin: new URL(baseURL as string).origin }, data: { source: "" } });
+  const second = await quiet(ctx.request.post(`/api/contests/${K.K1.id}/ai-draft`, { headers: { Origin: new URL(baseURL as string).origin }, data: { source: "" } }));
   const secondText = String(((await second.json()) as { result?: string }).result);
   rec("T-48", "10초 안의 두 번째 ai-draft 요청 → 「막힘」", `HTTP ${second.status()} ${secondText}`, second.status() === 403 && /^막힘/.test(secondText));
   await expect(page.getByTestId("ai-draft")).toBeEnabled({ timeout: 90_000 });

@@ -12,6 +12,8 @@ try {
 export default defineConfig({
   testDir: "tests/e2e",
   timeout: 8 * 60_000,
+  // how long an expect() waits; a deployed app can answer slower than a local one (EXPECT_TIMEOUT_MS=15000)
+  expect: { timeout: Number(process.env.EXPECT_TIMEOUT_MS ?? 5000) },
   reporter: [["list"]],
   use: {
     baseURL: process.env.BASE_URL ?? "http://localhost:3000",
