@@ -36,9 +36,37 @@ async function measure(page: Page, name: string, mustHave: string[]) {
     const all = [...document.querySelectorAll<HTMLElement>("body *")].filter((e) => e.offsetParent !== null || e.tagName === "BODY");
     const colors = new Set<string>();
     const radii = new Set<string>();
+    // stage 6 additions (T-109 spacing, T-110 shadow and font size, T-114 border and focus contrast, T-115 target size)
+    const shadows = new Set<string>();
+    const fontSizes = new Set<string>();
+    const spacings = new Set<string>();
+    const SPACING = ["0px", "4px", "8px", "12px", "16px", "24px", "32px", "48px", "64px", "auto", "normal"];
+    const lum = (c: string) => {
+      const [r, g, b] = (c.match(/[\d.]+/g) ?? []).slice(0, 3).map((v) => { const x = Number(v) / 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; });
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const contrast = (a: string, b: string) => { const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x); return (hi + 0.05) / (lo + 0.05); };
+    const solid = (c: string) => !/rgba\(.*, 0\)$/.test(c) && c !== "transparent";
+    // the first non-transparent background at or above an element
+    const faceOf = (e: Element | null): string => { for (let n = e; n; n = n.parentElement) { const c = getComputedStyle(n).backgroundColor; if (solid(c)) return c; } return "rgb(255, 255, 255)"; };
+    let minBorder = 99;
+    let minBorderOn = "";
     for (const e of all) {
       const s = getComputedStyle(e);
       colors.add(s.color); colors.add(s.backgroundColor);
+      if (s.boxShadow !== "none") shadows.add(s.boxShadow);
+      if ((e.textContent ?? "").trim() !== "" && e.children.length === 0) fontSizes.add(s.fontSize);
+      const centered = s.marginLeft === s.marginRight && parseFloat(s.marginLeft) > 64; // margin: 0 auto resolves to pixels
+      for (const v of [s.marginTop, centered ? "auto" : s.marginRight, s.marginBottom, centered ? "auto" : s.marginLeft, s.paddingTop, s.paddingRight, s.paddingBottom, s.paddingLeft, s.rowGap, s.columnGap]) {
+        if (!SPACING.includes(v) && !e.closest("table") && e.offsetWidth > 0) spacings.add(`${e.tagName.toLowerCase()}${e.className && typeof e.className === "string" ? "." + e.className.split(" ")[0] : ""} ${v}`);
+      }
+      // T-114: the border of form controls and outlined buttons against the face they sit on (WCAG 1.4.11, 3:1)
+      if (["INPUT", "TEXTAREA", "BUTTON", "SELECT"].includes(e.tagName) && s.borderTopStyle !== "none" && parseFloat(s.borderTopWidth) > 0 && solid(s.borderTopColor)) {
+        const own = solid(s.backgroundColor) ? s.backgroundColor : faceOf(e.parentElement);
+        const outside = faceOf(e.parentElement);
+        const ratio = Math.max(contrast(s.borderTopColor, own), contrast(s.borderTopColor, outside));
+        if (ratio < minBorder) { minBorder = ratio; minBorderOn = `${e.tagName.toLowerCase()}${e.getAttribute("data-testid") ? `[${e.getAttribute("data-testid")}]` : ""}`; }
+      }
       if (s.borderTopStyle !== "none" && parseFloat(s.borderTopWidth) > 0) colors.add(s.borderTopColor);
       // a radio is round by convention: its 50% is the only value allowed outside the 12px/20px steps (DESIGN 8.4)
       const roundRadio = e instanceof HTMLInputElement && e.type === "radio" && s.borderTopLeftRadius === "50%";
@@ -47,6 +75,14 @@ async function measure(page: Page, name: string, mustHave: string[]) {
     const here = [...new Set([...document.querySelectorAll("[data-testid]")].map((e) => e.getAttribute("data-testid") as string))];
     const buttons = [...document.querySelectorAll<HTMLElement>("button, .btn, .btn-primary")].filter((e) => e.offsetParent !== null);
     const defaultLook = buttons.filter((b) => getComputedStyle(b).borderTopLeftRadius === "0px" || b.getBoundingClientRect().height < 24).length;
+    // T-115: buttons, fields and links that stand on their own must be at least 24 by 24 CSS pixels (links inside a sentence are exempt, WCAG 2.5.8)
+    const small = [...document.querySelectorAll<HTMLElement>("button, input, textarea, a.btn, a.btn-primary, label.choice")].filter((e) => e.offsetParent !== null && e.getAttribute("type") !== "hidden")
+      .filter((e) => { const r = e.getBoundingClientRect(); const box = e instanceof HTMLInputElement && e.type === "radio" ? (e.closest("label") ?? e).getBoundingClientRect() : r; return box.width < 24 || box.height < 24; })
+      .map((e) => `${e.tagName.toLowerCase()}${e.getAttribute("data-testid") ? `[${e.getAttribute("data-testid")}]` : ""}`);
+    // T-111: fields that still have the browser's own look (no radius, or the inset border of an unstyled field)
+    const plainFields = [...document.querySelectorAll<HTMLElement>("input:not([type=hidden]):not([type=radio]), textarea")].filter((e) => e.offsetParent !== null)
+      .filter((e) => { const s = getComputedStyle(e); return s.borderTopLeftRadius === "0px" || s.borderTopStyle === "inset"; }).length;
+    const plainTables = [...document.querySelectorAll<HTMLElement>("table")].filter((t) => getComputedStyle(t).borderCollapse !== "collapse").length;
     return {
       primary: document.querySelectorAll(".btn-primary").length,
       font: getComputedStyle(document.body).fontFamily.split(",")[0].replaceAll('"', ""),
@@ -56,21 +92,41 @@ async function measure(page: Page, name: string, mustHave: string[]) {
       defaultLookButtons: defaultLook,
       title: document.title,
       statusRole: document.querySelector('[data-testid="result"]')?.getAttribute("role") ?? "(result 없음)",
+      shadows: [...shadows],
+      fontSizes: [...fontSizes].filter((f) => !["14px", "16px", "19px", "22px", "30px"].includes(f)),
+      spacings: [...spacings],
+      small,
+      plainFields,
+      plainTables,
+      minBorder: minBorder === 99 ? "테두리 있는 칸 없음" : `${minBorder.toFixed(2)} (${minBorderOn})`,
+      pageFace: getComputedStyle(document.body).backgroundColor,
     };
   }, { notice: NOTICE, palette: PALETTE });
   const axe = await new AxeBuilder({ page }).withRules(["color-contrast", "label", "button-name", "link-name", "document-title", "html-has-lang"]).analyze();
   // keyboard: Tab through up to 30 stops; every focused element must show an outline
   let focusMissing = 0;
+  let focusContrast = 99;
+  let focusHidden = 0;
   await page.locator("body").click({ position: { x: 1, y: 1 } });
   for (let i = 0; i < 30; i++) {
     await page.keyboard.press("Tab");
-    const ok = await page.evaluate(() => {
+    const f = await page.evaluate(() => {
       const a = document.activeElement as HTMLElement | null;
-      if (!a || a === document.body) return true;
+      // nextjs-portal is the dev server's own indicator (not part of the app, absent from a production build)
+      if (!a || a === document.body || a.tagName === "NEXTJS-PORTAL") return { ok: true, ratio: 99, hidden: false };
       const s = getComputedStyle(a);
-      return s.outlineStyle !== "none" && parseFloat(s.outlineWidth) >= 2;
+      const lum = (c: string) => { const [r, g, b] = (c.match(/[\d.]+/g) ?? []).slice(0, 3).map((v) => { const x = Number(v) / 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+      let face = "rgb(255, 255, 255)";
+      for (let n = a.parentElement; n; n = n.parentElement) { const c = getComputedStyle(n).backgroundColor; if (!/rgba\(.*, 0\)$/.test(c) && c !== "transparent") { face = c; break; } }
+      const [hi, lo] = [lum(s.outlineColor), lum(face)].sort((x, y) => y - x);
+      // T-115: the focused element must not sit under the fixed bar of the attempt screen (WCAG 2.4.11)
+      const bar = document.querySelector<HTMLElement>(".attempt-bar");
+      const hidden = Boolean(bar && getComputedStyle(bar).position !== "static" && a.getBoundingClientRect().top < bar.getBoundingClientRect().bottom && a.getBoundingClientRect().bottom > bar.getBoundingClientRect().top && !bar.contains(a));
+      return { ok: s.outlineStyle !== "none" && parseFloat(s.outlineWidth) >= 2, ratio: (hi + 0.05) / (lo + 0.05), hidden };
     });
-    if (!ok) focusMissing++;
+    if (!f.ok) focusMissing++;
+    else if (f.ratio < focusContrast) focusContrast = f.ratio;
+    if (f.hidden) focusHidden++;
   }
   await page.setViewportSize({ width: 320, height: 800 });
   const scrollW = await page.evaluate(() => document.documentElement.scrollWidth);
@@ -84,10 +140,14 @@ async function measure(page: Page, name: string, mustHave: string[]) {
   rows.push({
     screen: name,
     "T-108 주된 단추": m.primary, "T-109 글꼴": m.font, "T-109 팔레트 밖의 색": m.offPalette.join(" ") || "0",
-    "T-110 정한 값 밖의 모서리": m.radii.join(" ") || "0", "T-111 기본 모양 단추": m.defaultLookButtons,
+    "T-109 단계 밖의 간격": m.spacings.join(" / ") || "0",
+    "T-110 정한 값 밖의 모서리": m.radii.join(" ") || "0", "T-110 그림자": m.shadows.join(" / ") || "none", "T-110 단계 밖의 글자 크기": m.fontSizes.join(" ") || "0",
+    "T-111 기본 모양 단추": m.defaultLookButtons, "T-111 기본 모양 입력 칸": m.plainFields, "T-111 기본 모양 표": m.plainTables,
     "T-112 탭 제목": m.title, "T-113 result의 role": m.statusRole,
     "T-114 axe 위반": axe.violations.map((v) => `${v.id}(${v.nodes.length})`).join(" ") || "0",
-    "T-115 포커스 표시가 없는 칸": focusMissing, "T-116 폭 320의 scrollWidth": scrollW,
+    "T-114 테두리의 가장 낮은 대비": m.minBorder, "T-114 포커스 표시의 가장 낮은 대비": focusContrast === 99 ? "포커스 받는 칸 없음" : focusContrast.toFixed(2),
+    "T-115 포커스 표시가 없는 칸": focusMissing, "T-115 고정 머리글에 가린 포커스": focusHidden, "T-115 24px보다 작은 단추와 칸": m.small.join(" ") || "0",
+    "T-116 폭 320의 scrollWidth": scrollW,
     "표지 ② 공고에 없는 이름": m.unknownTags.join(" ") || "0", 캡처: hasSecret ? "건너뜀(값이 든 칸)" : `${name}.png`,
   });
 }

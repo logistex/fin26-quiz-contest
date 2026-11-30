@@ -1,0 +1,134 @@
+# 2026-11-30 19:11 KST
+# 실행: 수행02(수행 세션), 저장소 안의 검색과 파일 읽기(시험 계획의 「점검 쿼리」 가운데 git grep 부분)
+# git log -1 --oneline: 024bc19 docs: 검토 기록부(O-70: 수행02의 문서 고침 검토, O-71: Supabase MCP와 Playwri
+# 이메일 꼴의 글은 <이메일>로 바꿔 적음. 판정은 적지 않고 출력만 둠(판정은 검토·총괄 세션)
+
+== T-57(R-66): 앱이 부르는 표와 함수의 이름
+$ git grep -n -E "from\('[a-z_]+'\)|rpc\('[a-z_]+'" -- app lib | wc -l   (시험 계획의 명령 그대로)
+0
+시험 계획의 경로(app, lib)와 작은따옴표는 지금의 코드(src/app, src/lib, 큰따옴표)와 달라 아무것도 찾지 못함
+$ git grep -h -o -E '\.(from|rpc)\("[a-z_]+"' -- src | sort | uniq -c   (실제 경로와 큰따옴표에 맞춘 명령)
+   4 .from("qz_contests"
+   1 .from("qz_profiles"
+   1 .rpc("qz_ai_precheck"
+   1 .rpc("qz_approve_question"
+   1 .rpc("qz_choose_role"
+   1 .rpc("qz_contest_status"
+   1 .rpc("qz_create_contest"
+   1 .rpc("qz_delete_question"
+   1 .rpc("qz_get_attempt"
+   1 .rpc("qz_leaderboard"
+   1 .rpc("qz_my_answers"
+   1 .rpc("qz_record_leave"
+   2 .rpc("qz_save_question"
+   1 .rpc("qz_save_response"
+   3 .rpc("qz_save_source"
+   3 .rpc("qz_setter_view"
+   1 .rpc("qz_start_attempt"
+   1 .rpc("qz_submit_attempt"
+$ 위 이름 가운데 qz_로 시작하지 않는 것의 수
+0
+
+== T-08(R-39, R-41): AI 호출 코드
+$ git grep -i -c openrouter -- app lib   (시험 계획의 명령 그대로)
+(나온 줄 없음)
+$ git grep -i -c openrouter -- src
+src/app/api/contests/[id]/ai-draft/route.ts:1
+src/lib/ai/draft.ts:8
+
+== T-78(R-64, R-65, S-17)
+$ git grep -c -i -E 'password|sb_secret|service_role' -- scripts db   (파일마다의 줄 수)
+db/checks/2026-11-30_P05_로그인없는확인.txt:1
+db/checks/2026-11-30_P10_로그인없는확인.txt:3
+db/checks/2026-11-30_P16_schema대조.txt:257
+scripts/check-p05.mjs:8
+scripts/check-p06.mjs:6
+scripts/check-p10-flow.mjs:5
+scripts/check-rules.mjs:7
+scripts/seed-grading-accounts.mjs:11
+$ git grep -n -i -E 'password|sb_secret|service_role' -- scripts   (scripts의 줄 전체)
+scripts/check-p05.mjs:4:// Signs in as setter1 and player1 with passwords from .env.local and prints results only
+scripts/check-p05.mjs:5:// (no tokens, keys or passwords). Creates contests whose titles start with "[시험용] ".
+scripts/check-p05.mjs:8:for (const [n, v] of Object.entries({ NEXT_PUBLIC_SUPABASE_URL: url, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: key, GRADING_SETTER1_PASSWORD: process.
+scripts/check-p05.mjs:12:async function token(email, password) {
+scripts/check-p05.mjs:13:  const r = await fetch(`${url}/auth/v1/token?grant_type=password`, {
+scripts/check-p05.mjs:15:    body: JSON.stringify({ email, password }),
+scripts/check-p05.mjs:36:const setter = await token("<이메일>", process.env.GRADING_SETTER1_PASSWORD);
+scripts/check-p05.mjs:37:const player = await token("<이메일>", process.env.GRADING_PLAYER1_PASSWORD);
+scripts/check-p06.mjs:4:// Signs in as setter1 and setter2 with passwords from .env.local; prints results only (no tokens or keys).
+scripts/check-p06.mjs:8:for (const n of ["NEXT_PUBLIC_SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", "GRADING_SETTER1_PASSWORD", "GRADING_SETTER2_PASSWORD"]) {
+scripts/check-p06.mjs:11:async function token(email, password) {
+scripts/check-p06.mjs:12:  const r = await fetch(`${url}/auth/v1/token?grant_type=password`, { method: "POST", headers: { apikey: key, "Content-Type": "application/json" 
+scripts/check-p06.mjs:24:const A = await token("<이메일>", process.env.GRADING_SETTER1_PASSWORD);
+scripts/check-p06.mjs:25:const B = await token("<이메일>", process.env.GRADING_SETTER2_PASSWORD);
+scripts/check-p10-flow.mjs:10:for (const n of ["NEXT_PUBLIC_SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", "GRADING_SETTER1_PASSWORD", "GRADING_PLAYER1_PASSWORD"]
+scripts/check-p10-flow.mjs:13:async function token(email, password) {
+scripts/check-p10-flow.mjs:14:  const r = await fetch(`${url}/auth/v1/token?grant_type=password`, { method: "POST", headers: { apikey: key, "Content-Type": "application/j
+scripts/check-p10-flow.mjs:27:const A = await token("<이메일>", process.env.GRADING_SETTER1_PASSWORD);
+scripts/check-p10-flow.mjs:28:const P = await token("<이메일>", process.env.GRADING_PLAYER1_PASSWORD);
+scripts/check-rules.mjs:5:// Remote (grading accounts, passwords from .env.local, values never printed):
+scripts/check-rules.mjs:20:  A: { email: "<이메일>", env: "GRADING_SETTER1_PASSWORD", local: "00000000-0000-0000-0000-0000000000b1" },
+scripts/check-rules.mjs:21:  B: { email: "<이메일>", env: "GRADING_SETTER2_PASSWORD", local: "00000000-0000-0000-0000-0000000000b2" },
+scripts/check-rules.mjs:22:  P: { email: "<이메일>", env: "GRADING_PLAYER1_PASSWORD", local: "00000000-0000-0000-0000-0000000000a1" },
+scripts/check-rules.mjs:23:  Q: { email: "<이메일>", env: "GRADING_PLAYER2_PASSWORD", local: "00000000-0000-0000-0000-0000000000a2" },
+scripts/check-rules.mjs:24:  N1: { email: "<이메일>", env: "TEST_N1_PASSWORD", local: "00000000-0000-0000-0000-0000000000c1" },
+scripts/check-rules.mjs:38:  const r = await fetch(`${url}/auth/v1/token?grant_type=password`, { method: "POST", headers: { apikey: key, "Content-Type": "application/json
+scripts/seed-grading-accounts.mjs:5:// Safe to run again: existing users are left as they are (passwords are never
+scripts/seed-grading-accounts.mjs:7:// status only; never prints passwords, keys or tokens. Not part of the app.
+scripts/seed-grading-accounts.mjs:11:  { label: "setter1", email: "<이메일>", name: "출제자1", role: "setter", env: "GRADING_SETTER1_PASSWORD" },
+scripts/seed-grading-accounts.mjs:12:  { label: "setter2", email: "<이메일>", name: "출제자2", role: "setter", env: "GRADING_SETTER2_PASSWORD" },
+scripts/seed-grading-accounts.mjs:13:  { label: "player1", email: "<이메일>", name: "응시자1", role: "player", env: "GRADING_PLAYER1_PASSWORD" },
+scripts/seed-grading-accounts.mjs:14:  { label: "player2", email: "<이메일>", name: "응시자2", role: "player", env: "GRADING_PLAYER2_PASSWORD" },
+scripts/seed-grading-accounts.mjs:15:  { label: "player3", email: "<이메일>", name: "응시자3", role: "player", env: "GRADING_PLAYER3_PASSWORD" },
+scripts/seed-grading-accounts.mjs:19:  { label: "test-n1", email: "<이메일>", env: "TEST_N1_PASSWORD" },
+scripts/seed-grading-accounts.mjs:20:  { label: "test-n2", email: "<이메일>", env: "TEST_N2_PASSWORD" },
+scripts/seed-grading-accounts.mjs:34:const passwords = Object.fromEntries([...GRADING, ...TEST].map((a) => [a.env, requireEnv(a.env)]));
+scripts/seed-grading-accounts.mjs:55:    password: passwords[account.env],
+$ 값 꼴이 있는 줄의 수: git grep -c -E "sb_secret_[A-Za-z0-9_-]{10,}|sk-or-v1-[0-9a-f]{10,}|password['\"]?[[:space:]]*[:=][[:space:]]*['\"][^'\"$ ]{6,}['\"]" -- scripts db src tests
+(나온 줄 없음)
+$ grep -ci -E 'create (or replace )?function' db/schema.sql
+25
+$ git log --all --name-only --pretty=format: | grep -E '\.env|쪽지용' | sort | uniq -c
+   2 .env.example
+
+== T-59(R-65): HEAD의 db/schema.sql에서 센 수
+create table: 8
+create policy: 2
+create (or replace )?function: 25
+create trigger: 6
+^grant: 19
+^revoke: 34
+qz_private: 55
+
+== T-119(R-64): NEXT_PUBLIC_ 변수의 이름(Vercel 환경 변수의 이름 목록은 여기서 읽지 못함)
+$ git grep -h -o -E 'NEXT_PUBLIC_[A-Z_]+' -- src .env.example next.config.ts | sort | uniq -c
+   4 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
+   4 NEXT_PUBLIC_SUPABASE_URL
+   2 NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA
+
+== T-123(R-38)
+$ git grep -c dangerouslySetInnerHTML -- src
+(나온 줄 없음)
+
+== T-109(R-76): CSS 변수 밖의 색 값
+$ git grep -n -E '#[0-9a-fA-F]{3,8}\b|rgba?\(' -- src ':!src/app/globals.css'
+(나온 줄 없음)
+$ src/app/globals.css에서 변수 선언(--…) 줄 밖에 색 값이 있는 줄
+11:     3.12:1 on the surface, 3.03:1 on the input face (#8b95a1 gives 3.04 and 2.96, #8a94a0 gives 3.08 and 2.996) */
+(위의 줄이 주석뿐이면 변수 밖의 색 값은 0건임)
+
+== T-58, T-60(R-67~R-72, R-74): README.md의 장 제목과 낱말
+$ grep -n -E '^#|vercel\.app|2가지 방식|qz_private|qz_answer_keys' README.md
+3:# 공정한 온라인 퀴즈 대회 웹 앱
+9:## 1. 앱 주소와 쓰는 법
+11:- 앱 주소: https://fin26-quiz-contest.vercel.app
+27:- 접근 제한 방식: 2가지 방식을 함께 씀(강의 7장 방식과 강의 8장 방식, 공고 4.2절 2번, 신 교수 결정 2026-11-29)
+32:  - 정답: API에 노출하지 않는 스키마 `qz_private`의 테이블에 둠(3장)
+35:## 2. 단계별 문서
+57:## 3. DB 구조의 변경
+60:  - 담은 것: 스키마 `qz_private`, 테이블 8개, 제약, RLS와 정책 2개, 함수 25개(`public` 16개, `qz_private` 9개), 트리거 6개, 권한의 회수와 부여
+71:    - 옮긴 자리: 스키마 `qz_private`, 테이블 `qz_answer_keys`, 열 `correct_choice`(섞기 전 순서의 번호 1~4)
+73:    - 스키마 `qz_private`는 API에 노출하지 않으며, `anon`과 `authenticated`에 사용 권한이 없음. 정답은 정해 둔 DB 함수 5개(`qz_save_question`, `qz_approve_question`, `qz_setter_
+79:## 4. 변경 이력
+$ README.md 1장의 역할별 쓰는 법(줄 수)
+14

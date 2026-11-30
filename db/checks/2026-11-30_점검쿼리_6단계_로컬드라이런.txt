@@ -1,0 +1,65 @@
+# 2026-11-30 19:38 KST
+# 실행: 수행02(수행 세션). 로컬 대역(Postgres 17과 PostgREST 16.6에 마이그레이션 0001~0010, 로컬에서 만든 토큰). 원격 DB와 채점용 계정을 쓰지 않았음
+# git log -1 --oneline: 024bc19 docs: 검토 기록부(O-70: 수행02의 문서 고침 검토, O-71: Supabase MCP와 Playwri (실행물은 이 커밋 뒤의 작업 폴더에 있었고, 이 출력과 같은 커밋에 넣음)
+# 명령: psql -At -F " | " -f db/checks/점검쿼리_6단계.sql (로컬 Postgres. 위의 규칙 시험 2와 화면 시험을 실행한 뒤)
+# 1부의 열: 시험 | 항목 | 값 | 기대. 「DO」 줄 뒤가 2부이며 열은 시험 | 문장 | 기대 | 결과 | 판정
+# 로컬에는 ai-draft로 생긴 초안이 없어 T-08의 값이 0임(원격에서는 1개 이상을 기대함)
+
+T-08 | origin이 ai인 문항 수 | 0 | 1개 이상(배포 앱에서 ai-draft로 생긴 초안)
+T-09 | 응시자1 | player, 확인 메일 필요 없음 | 출제자1·2는 setter, 응시자1·2·3은 player, 5행
+T-09 | 응시자2 | player, 확인 메일 필요 없음 | 출제자1·2는 setter, 응시자1·2·3은 player, 5행
+T-09 | 응시자3 | player, 확인 메일 필요 없음 | 출제자1·2는 setter, 응시자1·2·3은 player, 5행
+T-09 | 출제자1 | setter, 확인 메일 필요 없음 | 출제자1·2는 setter, 응시자1·2·3은 player, 5행
+T-09 | 출제자2 | setter, 확인 메일 필요 없음 | 출제자1·2는 setter, 응시자1·2·3은 player, 5행
+T-101 | T-19 화면에서 고친 초안 | correct_choice 2 | fill로 넣은 문항(화면에서 「T-19 화면에서 고친 초안」으로 고침)은 2. press로 넣은 문항은 화면에서 3을 확인한 뒤 T-19에서 지움
+T-101 | T-50 가장 큰 숫자가 든 문장은? | correct_choice 2 | fill로 넣은 문항(화면에서 「T-19 화면에서 고친 초안」으로 고침)은 2. press로 넣은 문항은 화면에서 3을 확인한 뒤 T-19에서 지움
+T-13 | N1 | 프로필 없음 | N1은 프로필 없음. N2는 RUN_ROLE_ONCE=1의 실행 전에는 프로필 없음, 뒤에는 player 시험응시자
+T-13 | N2 | 프로필 없음 | N1은 프로필 없음. N2는 RUN_ROLE_ONCE=1의 실행 전에는 프로필 없음, 뒤에는 player 시험응시자
+T-130 | 본문에 for update가 있는 함수 | qz_approve_question, qz_delete_question, qz_save_question, qz_save_source, qz_start_attempt | qz_approve_question, qz_delete_question, qz_save_question, qz_save_source, qz_start_attempt
+T-28 | 응시자1의 문항20 대회 응시 수 | 1 | 1
+T-30 | 응시자1의 진행 대회 응시 | 시작 19:17:38, 응시 수 1 | 사람마다 1행(새로 고침과 이어 풀기 뒤에도 started_at이 그대로)
+T-30 | 응시자2의 진행 대회 응시 | 시작 19:30:24, 응시 수 1 | 사람마다 1행(새로 고침과 이어 풀기 뒤에도 started_at이 그대로)
+T-30 | 응시자3의 진행 대회 응시 | 시작 19:30:24, 응시 수 1 | 사람마다 1행(새로 고침과 이어 풀기 뒤에도 started_at이 그대로)
+T-30 | 출제자2의 진행 대회 응시 | 시작 19:17:38, 응시 수 1 | 사람마다 1행(새로 고침과 이어 풀기 뒤에도 started_at이 그대로)
+T-31, T-42 | 경계 응시자1 | 내지 않음 | 진행: 응시자1 3점, 응시자2 지각 0점, 응시자3 5점, 출제자2 내지 않음. 경계: 응시자3 지각 0점, 응시자2 기한 안의 제출(점수는 남은 문항 수), 응시자1 내지 않음
+T-31, T-42 | 경계 응시자2 | 제출, is_late false, score 7 | 진행: 응시자1 3점, 응시자2 지각 0점, 응시자3 5점, 출제자2 내지 않음. 경계: 응시자3 지각 0점, 응시자2 기한 안의 제출(점수는 남은 문항 수), 응시자1 내지 않음
+T-31, T-42 | 경계 응시자3 | 제출, is_late true, score 0 | 진행: 응시자1 3점, 응시자2 지각 0점, 응시자3 5점, 출제자2 내지 않음. 경계: 응시자3 지각 0점, 응시자2 기한 안의 제출(점수는 남은 문항 수), 응시자1 내지 않음
+T-31, T-42 | 진행 응시자1 | 제출, is_late false, score 3 | 진행: 응시자1 3점, 응시자2 지각 0점, 응시자3 5점, 출제자2 내지 않음. 경계: 응시자3 지각 0점, 응시자2 기한 안의 제출(점수는 남은 문항 수), 응시자1 내지 않음
+T-31, T-42 | 진행 응시자2 | 제출, is_late true, score 0 | 진행: 응시자1 3점, 응시자2 지각 0점, 응시자3 5점, 출제자2 내지 않음. 경계: 응시자3 지각 0점, 응시자2 기한 안의 제출(점수는 남은 문항 수), 응시자1 내지 않음
+T-31, T-42 | 진행 응시자3 | 제출, is_late false, score 5 | 진행: 응시자1 3점, 응시자2 지각 0점, 응시자3 5점, 출제자2 내지 않음. 경계: 응시자3 지각 0점, 응시자2 기한 안의 제출(점수는 남은 문항 수), 응시자1 내지 않음
+T-31, T-42 | 진행 출제자2 | 내지 않음 | 진행: 응시자1 3점, 응시자2 지각 0점, 응시자3 5점, 출제자2 내지 않음. 경계: 응시자3 지각 0점, 응시자2 기한 안의 제출(점수는 남은 문항 수), 응시자1 내지 않음
+T-33 | 짧은 출제자2 | submitted_at이 종료 뒤, is_late false | 짧은 대회의 출제자2와 짧은화면 대회의 응시자2: 종료 뒤, is_late false
+T-33 | 짧은화면 응시자2 | submitted_at이 종료 뒤, is_late false | 짧은 대회의 출제자2와 짧은화면 대회의 응시자2: 종료 뒤, is_late false
+T-35 | 응시자1 | score 5, floor(extract(epoch from submitted_at - started_at)) = 10 | 응시자1과 응시자2는 같은 초, 응시자3은 10초쯤 더 큼. 순위표의 elapsed와 같음
+T-35 | 응시자2 | score 5, floor(extract(epoch from submitted_at - started_at)) = 10 | 응시자1과 응시자2는 같은 초, 응시자3은 10초쯤 더 큼. 순위표의 elapsed와 같음
+T-35 | 응시자3 | score 5, floor(extract(epoch from submitted_at - started_at)) = 20 | 응시자1과 응시자2는 같은 초, 응시자3은 10초쯤 더 큼. 순위표의 elapsed와 같음
+T-36 | 진행 대회의 응시 수와 서로 다른 question_order의 수 | 4, 4 | 서로 다른 수가 2 이상
+T-37, T-38 | 응시자1의 문항20 대회 leave_count | 1 | 출제자 화면의 leave-count와 같음
+T-48, T-64, T-125 | 출제자1의 qz_ai_calls | 2026-11-30, day_count 1, 마지막 19:35:30 | 시험의 앞뒤로 실행해 비교함: T-48은 출제자1이 1만 늘고, T-64와 T-125는 그대로
+T-54 | 1번 기본 흐름 문장이 | 판단 기준 「판단 기준 1」, 근거 「기본 흐름 문장 1번은 숫자 61을 담고 있다.」, 출처 「기본 흐름 자료 1」 | 화면에 넣은 값: 판단 기준 n, 기본 흐름 문장 n번은 숫자 60+n을 담고 있다., 기본 흐름 자료 n
+T-54 | 2번 기본 흐름 문장이 | 판단 기준 「판단 기준 2」, 근거 「기본 흐름 문장 2번은 숫자 62을 담고 있다.」, 출처 「기본 흐름 자료 2」 | 화면에 넣은 값: 판단 기준 n, 기본 흐름 문장 n번은 숫자 60+n을 담고 있다., 기본 흐름 자료 n
+T-54 | 3번 기본 흐름 문장이 | 판단 기준 「판단 기준 3」, 근거 「기본 흐름 문장 3번은 숫자 63을 담고 있다.」, 출처 「기본 흐름 자료 3」 | 화면에 넣은 값: 판단 기준 n, 기본 흐름 문장 n번은 숫자 60+n을 담고 있다., 기본 흐름 자료 n
+T-54 | 4번 기본 흐름 문장이 | 판단 기준 「판단 기준 4」, 근거 「기본 흐름 문장 4번은 숫자 64을 담고 있다.」, 출처 「기본 흐름 자료 4」 | 화면에 넣은 값: 판단 기준 n, 기본 흐름 문장 n번은 숫자 60+n을 담고 있다., 기본 흐름 자료 n
+T-54 | 5번 기본 흐름 문장이 | 판단 기준 「판단 기준 5」, 근거 「기본 흐름 문장 5번은 숫자 65을 담고 있다.」, 출처 「기본 흐름 자료 5」 | 화면에 넣은 값: 판단 기준 n, 기본 흐름 문장 n번은 숫자 60+n을 담고 있다., 기본 흐름 자료 n
+T-54 | 시험-기본 대회의 qz_sources 행 수 | 1 | 1
+T-58 | public.qz_ai_calls | user_id, last_called_at, day, day_count | 공고 2.7.3항의 열이 모두 있고 correct_choice는 qz_private.qz_answer_keys에만, role은 qz_profiles에 있음
+T-58 | public.qz_attempts | id, contest_id, player_id, started_at, submitted_at, score, is_late, question_order, leave_count, last_leave_at | 공고 2.7.3항의 열이 모두 있고 correct_choice는 qz_private.qz_answer_keys에만, role은 qz_profiles에 있음
+T-58 | public.qz_contests | id, setter_id, title, starts_at, ends_at, created_at | 공고 2.7.3항의 열이 모두 있고 correct_choice는 qz_private.qz_answer_keys에만, role은 qz_profiles에 있음
+T-58 | public.qz_profiles | user_id, display_name, role, created_at | 공고 2.7.3항의 열이 모두 있고 correct_choice는 qz_private.qz_answer_keys에만, role은 qz_profiles에 있음
+T-58 | public.qz_questions | id, contest_id, body, choices, approved, criterion, evidence, evidence_source, origin, created_at | 공고 2.7.3항의 열이 모두 있고 correct_choice는 qz_private.qz_answer_keys에만, role은 qz_profiles에 있음
+T-58 | public.qz_responses | attempt_id, question_id, choice, saved_at | 공고 2.7.3항의 열이 모두 있고 correct_choice는 qz_private.qz_answer_keys에만, role은 qz_profiles에 있음
+T-58 | public.qz_sources | contest_id, body, updated_at | 공고 2.7.3항의 열이 모두 있고 correct_choice는 qz_private.qz_answer_keys에만, role은 qz_profiles에 있음
+T-58 | qz_private.qz_answer_keys | question_id, correct_choice | 공고 2.7.3항의 열이 모두 있고 correct_choice는 qz_private.qz_answer_keys에만, role은 qz_profiles에 있음
+T-69 | 응시자1의 경계 대회 question_order 가운데 qz_questions에 없는 문항 수 | 0(응시 문항 7개) | 0
+T-88 | [시험용] 시험-시각-11301930 | 2026-12-15 00:00:00+00 ~ 2026-12-15 00:10:00+00 | 2026-12-15 00:00:00+00 ~ 2026-12-15 00:10:00+00
+DO
+T-26 | 시작한 대회의 승인 문항 delete | 트리거가 거절함 | 막힘: 시작한 대회의 문항은 바꿀 수 없음 | 통과
+T-71 | 제출한 응시에 답 insert(답하지 않은 문항) | 트리거가 거절함 | 막힘: 제출한 답안은 바꿀 수 없음 | 통과
+T-71 | 진행 중 응시의 started_at update | 트리거가 거절함 | 막힘: 응시의 시작 시각과 문항 순서는 바꿀 수 없음 | 통과
+T-71 | 진행 중 응시의 question_order update | 트리거가 거절함 | 막힘: 응시의 시작 시각과 문항 순서는 바꿀 수 없음 | 통과
+T-71 | 시작 전 승인 문항의 body update | 트리거가 거절함 | 막힘: 승인한 문항은 고칠 수 없음 | 통과
+T-131 | 빈 배열의 선택지를 직접 insert | 제약이 거절함 | new row for relation "qz_questions" violates check constraint "qz_questions_choices_check" | 통과
+T-131 | 하한이 0인 배열의 선택지를 직접 insert | 제약이 거절함 | new row for relation "qz_questions" violates check constraint "qz_questions_choices_check" | 통과
+T-64 | 출제자1의 day_count를 20으로 둔 뒤 qz_ai_precheck | 막힘: AI 초안은 하루 20번까지임 | 막힘: AI 초안은 하루 20번까지임 | 통과
+T-87 | N1이 바른 표시 이름 「시험응시자2」로 qz_choose_role | 거절되지 않음(프로필 1행이 생김. 이 블록이 되돌림) | 거절되지 않음(N1의 프로필 1행) | 통과
+되돌림 확인 | N1의 프로필 수, 방금 넣은 출제자1의 day_count 20인 행 수 | 0, 0 | 0, 0 | 통과
