@@ -1,0 +1,32 @@
+적용 뒤 점검: P-02, P-11(마이그레이션 0001~0003, 커밋 ece999d의 판을 총괄01이 SQL 편집기로 적용)
+실행 시각(한국): 2026-11-30 14:53
+git log -1: 1aa8af3 feat: P-04 채점용 계정 5개와 시험용 계정 2개의 스크립트(R-73)
+실행: 수행01. 원격 조회는 Supabase MCP execute_sql(읽기만), 직접 요청은 curl(공개 키, 토큰 없음, 키 값은 적지 않음)
+
+== 1. 카탈로그 조회(execute_sql, DB 시각 2026-11-30 05:52:49 UTC)
+A 테이블과 RLS(T-56): public.qz_ai_calls, qz_attempts, qz_contests, qz_profiles, qz_questions, qz_responses, qz_sources, qz_private.qz_answer_keys 모두 rls=true(8개, public 7개와 qz_private 1개)
+B 다른 앱의 public 테이블: 26개(적용 전 list_tables의 26개와 같음)
+C 정책(T-56): qz_contests.qz_contests_select_all, qz_profiles.qz_profiles_select_own(2개)
+D 점검 1(T-79): has_schema_privilege qz_private usage: anon=false, authenticated=false
+E 점검 2(T-80): 본문에 qz_answer_keys가 든 함수 0행(함수 16개는 아직 없음)
+F 점검 3(T-81): correct_choice 열은 qz_private.qz_answer_keys에만 있음
+G 표 권한(T-127): qz_profiles:authenticated:SELECT 뿐
+H 열 권한(T-127): qz_contests:anon:ends_at/id/starts_at/title, qz_contests:authenticated:ends_at/id/setter_id/starts_at/title, qz_profiles:authenticated:created_at/display_name/role/user_id(표 권한에 따른 것)
+I 트리거 6개: qz_answer_keys_lock_after_start, qz_attempts_lock_result, qz_contests_lock_after_start, qz_profiles_lock_role, qz_questions_lock_after_start, qz_responses_lock_after_submit
+J qz_private 함수: 9개(도우미 3개, 트리거 함수 6개)
+K qz_private 함수를 PUBLIC, anon, authenticated가 실행할 권한: 0행
+판정: 설계 4.3절, 4.5절과 같음
+
+== 2. get_advisors(security), 2026-11-30T05:52:49Z
+qz_ 객체: INFO rls_enabled_no_policy 6건(public.qz_ai_calls, qz_attempts, qz_questions, qz_responses, qz_sources, qz_private.qz_answer_keys). 설계 4.3절이 정책을 두지 않기로 한 표이며 함수로만 다룸. 조치 없음
+qz_ 밖: INFO 같은 경고 18건(다른 앱의 표), WARN 2건(public.rls_auto_enable()를 anon과 authenticated가 실행 가능, SECURITY DEFINER). 다른 앱의 함수이므로 고치지 않음(CLAUDE.md 4장)
+qz_ 객체의 WARN: 0건
+
+== 3. 공개 키로 보낸 직접 요청(토큰 없음)
+GET /rest/v1/qz_questions?select=*
+  → HTTP 401 {"code":"42501","message":"permission denied for table qz_questions"} : 권한 오류(기대와 같음)
+GET /rest/v1/qz_contests?select=*
+  → HTTP 401 {"code":"42501","message":"permission denied for table qz_contests"} : 권한 오류
+     기대: 총괄01의 지시는 빈 배열이었으나, 설계 4.3절은 anon에 열 4개만 열 단위로 주므로 select=*는 권한 오류가 맞음(시험 계획 T-77의 기대와 같음)
+GET /rest/v1/qz_contests?select=id,title,starts_at,ends_at(대조)
+  → HTTP 200 [] : 대회가 아직 없어 빈 배열
