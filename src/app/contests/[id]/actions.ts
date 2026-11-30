@@ -44,7 +44,7 @@ export async function saveSource(form: FormData) {
 export async function saveQuestion(form: FormData) {
   const contestId = contestIdOf(form);
   const sourceError = await saveSourceIfChanged(contestId, field(form, "source"));
-  if (sourceError) back(contestId, sourceError);
+  if (sourceError) await back(contestId, sourceError); // stop here: the question is not saved when the source was refused
   const questionId = field(form, "question_id");
   const correctText = field(form, "correct").trim();
   const correct = /^[1-4]$/.test(correctText) ? Number(correctText) : null;
