@@ -20,9 +20,11 @@ const NOTICE = ["login-email", "login-password", "login-submit", "login-github",
   "answer-choice", "leave-count", "submit-answers", "result", "my-answers", "my-score", "my-answer-row", "my-choice",
   "correct-choice", "my-answers-link", "leaderboard-row", "rank", "name", "score", "elapsed", "leaderboard-link", "build-sha",
   "submitter"];
-// DESIGN 8.3: palette (option A) plus white, the primary hover and transparent
-const PALETTE = ["rgb(250, 250, 249)", "rgb(255, 255, 255)", "rgb(28, 25, 23)", "rgb(87, 83, 78)", "rgb(120, 113, 108)",
-  "rgb(231, 229, 228)", "rgb(30, 58, 95)", "rgb(185, 28, 28)", "rgb(21, 128, 61)", "rgb(22, 44, 72)", "rgba(0, 0, 0, 0)"];
+// DESIGN 8.3: palette (bright blue, 2026-11-30): background, surface, input face, text, muted text, border,
+// divider, accent, error, success, the primary hover and transparent
+const PALETTE = ["rgb(242, 244, 246)", "rgb(255, 255, 255)", "rgb(251, 252, 253)", "rgb(25, 31, 40)", "rgb(78, 89, 104)",
+  "rgb(137, 147, 159)", "rgb(229, 232, 235)", "rgb(27, 100, 218)", "rgb(185, 28, 28)", "rgb(21, 128, 61)", "rgb(21, 84, 189)",
+  "rgba(0, 0, 0, 0)"];
 
 type Row = Record<string, string | number | boolean>;
 const rows: Row[] = [];
@@ -38,7 +40,7 @@ async function measure(page: Page, name: string, mustHave: string[]) {
       const s = getComputedStyle(e);
       colors.add(s.color); colors.add(s.backgroundColor);
       if (s.borderTopStyle !== "none" && parseFloat(s.borderTopWidth) > 0) colors.add(s.borderTopColor);
-      // a radio is round by convention: its 50% is the only value allowed outside the 6px/12px steps (DESIGN 8.4)
+      // a radio is round by convention: its 50% is the only value allowed outside the 12px/20px steps (DESIGN 8.4)
       const roundRadio = e instanceof HTMLInputElement && e.type === "radio" && s.borderTopLeftRadius === "50%";
       if (!roundRadio && ["BUTTON", "INPUT", "TEXTAREA", "FIELDSET", "LABEL", "SECTION", "FORM", "DIV", "P", "A"].includes(e.tagName)) radii.add(s.borderTopLeftRadius);
     }
@@ -49,7 +51,7 @@ async function measure(page: Page, name: string, mustHave: string[]) {
       primary: document.querySelectorAll(".btn-primary").length,
       font: getComputedStyle(document.body).fontFamily.split(",")[0].replaceAll('"', ""),
       offPalette: [...colors].filter((c) => !palette.includes(c)),
-      radii: [...radii].filter((r) => !["0px", "6px", "12px"].includes(r)),
+      radii: [...radii].filter((r) => !["0px", "12px", "20px"].includes(r)),
       unknownTags: here.filter((t) => !notice.includes(t)),
       defaultLookButtons: defaultLook,
       title: document.title,

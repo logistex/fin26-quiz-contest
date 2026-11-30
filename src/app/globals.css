@@ -1,30 +1,34 @@
 /* Screen design (DESIGN 8.1~8.6, PRD R-76~R-78). Only the values below are used.
-   Colors: option A (light, navy accent). To switch to option B or C, change the variables only (DESIGN 8.3). */
+   Colors: light screen with a bright blue accent (DESIGN 8.3, changed 2026-11-30). To switch the accent,
+   change the variables only. Contrast below is the WCAG 2.2 ratio. */
 :root {
-  --color-bg: #fafaf9;
+  --color-bg: #f2f4f6;
   --color-surface: #ffffff;
-  --color-text: #1c1917;
-  --color-text-muted: #57534e;
-  --color-border: #78716c;      /* inputs and secondary buttons: 4.59:1 on the background */
-  --color-divider: #e7e5e4;     /* decorative only */
-  --color-accent: #1e3a5f;      /* primary button, links, focus */
+  --color-field: #fbfcfd;       /* input face; white while focused */
+  --color-text: #191f28;        /* 16.56:1 on the surface, 15.02:1 on the background */
+  --color-text-muted: #4e5968;  /* 7.11:1 on the surface, 6.45:1 on the background */
+  /* inputs, secondary buttons, radios: the lightest blue-gray that keeps 3:1 on both faces.
+     3.12:1 on the surface, 3.03:1 on the input face (#8b95a1 gives 3.04 and 2.96, #8a94a0 gives 3.08 and 2.996) */
+  --color-border: #89939f;
+  --color-divider: #e5e8eb;     /* decorative only */
+  --color-accent: #1b64da;      /* primary button, links, focus: white text 5.41:1, on the background 4.91:1 */
+  --color-accent-hover: #1554bd;/* primary button, hover and active: white text 6.92:1 */
   --color-on-accent: #ffffff;
-  --color-error: #b91c1c;
-  --color-success: #15803d;
+  --color-error: #b91c1c;       /* 6.47:1 on the surface, 5.87:1 on the background */
+  --color-success: #15803d;     /* 5.02:1 on the surface, 4.55:1 on the background */
 
   --font: "Pretendard Variable", Pretendard, system-ui, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
   /* type scale: size / line height (multiples of 5px) */
   --fs-1: 0.875rem; --lh-1: 1.25rem;   /* 14 / 20 */
   --fs-2: 1rem;     --lh-2: 1.5625rem; /* 16 / 25, body */
   --fs-3: 1.1875rem;--lh-3: 1.5625rem; /* 19 / 25 */
-  --fs-4: 1.5rem;   --lh-4: 1.875rem;  /* 24 / 30 */
-  --fs-5: 2rem;     --lh-5: 2.5rem;    /* 32 / 40 */
+  --fs-4: 1.375rem; --lh-4: 1.875rem;  /* 22 / 30 */
+  --fs-5: 1.875rem; --lh-5: 2.5rem;    /* 30 / 40 */
   /* spacing: 4px steps */
   --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px; --sp-5: 24px; --sp-6: 32px; --sp-7: 48px; --sp-8: 64px;
-  --radius-sm: 6px;
-  --radius-lg: 12px;
-  --shadow: 0 1px 2px rgb(0 0 0 / 0.06);
-  --control-h: 44px;
+  --radius-sm: 12px;  /* buttons, inputs, choices, result */
+  --radius-lg: 20px;  /* cards, fieldsets */
+  --control-h: 48px;
   --ease: 150ms ease;
 }
 
@@ -44,8 +48,8 @@ body {
   background: var(--color-bg);
 }
 
-h1 { font-size: var(--fs-5); line-height: var(--lh-5); margin: 0 0 var(--sp-5); font-weight: 700; }
-h2 { font-size: var(--fs-4); line-height: var(--lh-4); margin: 0 0 var(--sp-4); font-weight: 700; }
+h1 { font-size: var(--fs-5); line-height: var(--lh-5); margin: 0 0 var(--sp-5); font-weight: 700; letter-spacing: -0.02em; }
+h2 { font-size: var(--fs-4); line-height: var(--lh-4); margin: 0 0 var(--sp-4); font-weight: 700; letter-spacing: -0.01em; }
 h3 { font-size: var(--fs-3); line-height: var(--lh-3); margin: 0 0 var(--sp-3); font-weight: 600; }
 p { margin: 0 0 var(--sp-3); }
 ul, ol { margin: 0 0 var(--sp-3); padding-left: var(--sp-5); }
@@ -68,11 +72,10 @@ input[type="datetime-local"]:focus-within:not(:focus)::-webkit-calendar-picker-i
 .muted { color: var(--color-text-muted); }
 .hint { font-size: var(--fs-1); line-height: var(--lh-1); color: var(--color-text-muted); margin-top: calc(-1 * var(--sp-2)); }
 
+/* Cards: no border and no shadow; the white face alone sets them apart from the background (DESIGN 8.4) */
 .card {
   background: var(--color-surface);
   border-radius: var(--radius-lg);
-  box-shadow: var(--shadow);
-  border: 1px solid var(--color-divider);
   padding: var(--sp-5);
   margin-bottom: var(--sp-5);
 }
@@ -100,7 +103,7 @@ button:hover, .btn:hover { border-color: var(--color-text); }
   border-color: var(--color-accent);
   color: var(--color-on-accent);
 }
-.btn-primary:hover { background: #162c48; border-color: #162c48; }
+.btn-primary:hover, .btn-primary:active { background: var(--color-accent-hover); border-color: var(--color-accent-hover); }
 button:disabled { cursor: not-allowed; opacity: 0.55; }
 .actions { display: flex; flex-wrap: wrap; gap: var(--sp-3); align-items: center; margin: var(--sp-4) 0; }
 
@@ -114,14 +117,17 @@ input[type="text"], input[type="email"], input[type="password"], input[type="dat
   padding: var(--sp-2) var(--sp-3);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
-  background: var(--color-surface);
+  background: var(--color-field);
   color: var(--color-text);
   font: inherit;
   font-weight: 400;
 }
+input:focus, textarea:focus { background: var(--color-surface); }
 textarea { resize: vertical; }
 fieldset { border: 1px solid var(--color-divider); border-radius: var(--radius-lg); padding: var(--sp-4) var(--sp-5); margin: 0 0 var(--sp-4); background: var(--color-surface); }
-legend { font-weight: 600; padding: 0 var(--sp-2); }
+/* The legend is floated so it sits inside the white face; by default it straddles the top border,
+   half on the gray background (attempt screen). It stays the fieldset's accessible name. */
+legend { float: left; width: 100%; font-weight: 600; padding: 0; margin-bottom: var(--sp-2); }
 fieldset:disabled { opacity: 0.8; }
 
 /* Choices on the attempt and role screens: one per line with room around each (was stuck together) */
@@ -139,7 +145,7 @@ fieldset:disabled { opacity: 0.8; }
 }
 .choice:has(input:checked) { border-color: var(--color-accent); }
 /* Radios: drawn with the design values instead of the browser's default look (DESIGN 8.3, PRD R-77).
-   A radio stays round, so 50% is the one corner value outside the 6px/12px steps. */
+   A radio stays round, so 50% is the one corner value outside the 12px/20px steps. */
 input[type="radio"] {
   appearance: none;
   flex: none;
