@@ -1,0 +1,18 @@
+사례 E12(후보, 검토 기록부 F-35)의 「다」: 고친 뒤 같은 시험을 다시 실행
+기록 시각(한국): 2026-11-30 20:17 (date 실행)
+실행: 검토·총괄 세션(총괄03)
+실행한 곳: localhost:3000의 운영 빌드(커밋 b33ae5d), 원격 DB. 고친 커밋: e77d08e. 채점용 출제자1의 하루 20회 가운데 1회를 더 씀
+고치기 전의 증거: E12_나_실행_AI실패뒤초점_9df9b0d.txt
+
+$ RUN_AI=1 BASE_URL=http://localhost:3000 npx playwright test stage6-flow -g ai-draft
+
+Running 1 test using 1 worker
+
+T-48 | 기대: 10초 안의 두 번째 ai-draft 요청 → 「막힘」 | 실제: HTTP 403 막힘: AI 초안은 10초에 1번만 만들 수 있음 | 통과
+T-08 | 기대: ai-draft 1회: 초안이 1개 생기거나, result가 「실패」로 시작하고 손으로 넣는 칸을 안내함 | 실제: AI 초안 0 → 0개, result 「실패: AI 서비스가 설정되지 않음. 아래 칸에 손으로 문항을 넣을 수 있습니다」 | 통과
+T-49 | 기대: 실패하면 초점이 question-body로 감 | 실제: 초점: textarea[question-body] | 통과
+T-104 | 기대: 실패한 동작의 result가 ^실패 | 실제: 실패: AI 서비스가 설정되지 않음. 아래 칸에 손으로 문항을 넣을 수  | 통과
+  ✓  1 tests/e2e/stage6-flow.spec.ts:392:1 › T-08, T-48, T-49: ai-draft(RUN_AI=1일 때만) (5.5s)
+
+  1 passed (6.0s)
+exit=0

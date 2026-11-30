@@ -1,0 +1,135 @@
+사례 E11(후보)의 「나」: 자료 칸의 글이 거절되어도 question-save가 「막힘」을 알리지 않고 문항만 저장함(검토 기록부 F-34)
+기록 시각(한국): 2026-11-30 19:46 (date 실행). 실행은 2026-11-30 19:44:47~19:45:50
+실행: 검토·총괄 세션(총괄03). 먼저 발견한 쪽은 수행02(로컬 대역의 임시 시험, docs/2_단계문서/7_시험실적_남은시험.md 5.1절 2번)
+실행한 곳: 로컬 주소 localhost:3000의 운영 빌드(npm run build, npm run start), 원격 DB
+고치기 전임을 보이는 것:
+$ git log -1 --oneline
+085b220 docs: 변경 기록의 커밋 번호를 채움(설계, 시험 실적)
+$ git status --short -- src
+(출력 없음: src에 커밋하지 않은 변경이 없음)
+
+== 1. 틀린 코드(src/app/contests/[id]/actions.ts)
+$ grep -n "sourceError" "src/app/contests/[id]/actions.ts"
+46:  const sourceError = await saveSourceIfChanged(contestId, field(form, "source"));
+47:  if (sourceError) back(contestId, sourceError);
+
+== 2. 재현 1(대회를 새로 열고 문항 1을 승인한 뒤, 자료 칸을 근거 문장이 없는 글로 바꾸고 문항 2를 저장)
+$ node --env-file=.env.local --input-type=module < f33.mjs
+대회: [시험용] 총괄03-막힘안내-19:45 6be0328a-4038-4868-be8d-dc99b0de839a build-sha=local
+[1. 바른 자료와 문항 1을 저장한 뒤] result=「」 | 승인 전 문항(question-approve) 1개 | 자료 칸=「이 대회의 제한 시간은 5분이다. 늦게 내면 0점이다.」
+[2. 문항 1을 승인한 뒤] result=「」 | 승인 전 문항(question-approve) 1개 | 자료 칸=「이 대회의 제한 시간은 5분이다. 늦게 내면 0점이다.」
+[3. 자료 칸을 거절되는 글로 바꾸고 문항 2의 question-save를 누른 뒤] result=「」 | 승인 전 문항(question-approve) 1개 | 자료 칸=「전혀 다른 글」
+[4. 3초 뒤] result=「」 | 승인 전 문항(question-approve) 1개 | 자료 칸=「이 대회의 제한 시간은 5분이다. 늦게 내면 0점이다.」
+[5. 새로 고친 뒤] result=「」 | 승인 전 문항(question-approve) 1개 | 자료 칸=「이 대회의 제한 시간은 5분이다. 늦게 내면 0점이다.」
+[6. 같은 글을 source-save로 저장한 뒤(견줄 것)] result=「」 | 승인 전 문항(question-approve) 1개 | 자료 칸=「전혀 다른 글」
+
+원격 DB의 조회(Supabase MCP execute_sql, 재현 1 직후): 문항 1은 approved=true, 문항 2는 approved=false로 저장되어 있고, qz_sources의 글은 처음의 자료 그대로임
+(재현 1의 2번 줄에서 question-approve가 1개로 읽힌 것은 화면이 다시 그려지기 전에 읽은 값임. 승인은 위 조회로 확인함)
+
+== 3. 재현 2(같은 대회. result를 0.5초마다 6초 동안 읽음)
+$ CONTEST=6be0328a-… node --env-file=.env.local --input-type=module < f33b.mjs
+[0. 대회 화면을 연 직후] 6초 동안 읽은 result의 서로 다른 값 1개: 「」 | question-approve 1개 | 자료 칸=「이 대회의 제한 시간은 5분이다. 늦게 내면 0점이다.」
+[A. 거절되는 글을 source-save로 저장] 6초 동안 읽은 result의 서로 다른 값 2개: 「」, 「막힘: 승인한 문항의 근거 문장이 새 자료에 없음」 | question-approve 1개 | 자료 칸=「이 대회의 제한 시간은 5분이다. 늦게 내면 0점이다.」
+[B. 거절되는 글을 자료 칸에 둔 채 question-save] 6초 동안 읽은 result의 서로 다른 값 1개: 「」 | question-approve 2개 | 자료 칸=「이 대회의 제한 시간은 5분이다. 늦게 내면 0점이다.」
+[C. 새로 고친 뒤] 6초 동안 읽은 result의 서로 다른 값 1개: 「」 | question-approve 2개 | 자료 칸=「이 대회의 제한 시간은 5분이다. 늦게 내면 0점이다.」
+
+== 4. 읽은 것
+- A: 같은 글을 source-save로 저장하면 「막힘: 승인한 문항의 근거 문장이 새 자료에 없음」이 나옴
+- B: 그 글을 자료 칸에 둔 채 question-save를 누르면 result가 6초 동안 빈 글이고, 승인 전 문항이 1개에서 2개로 늘었으며, 자료는 바뀌지 않았음
+- 자료와 문항의 규칙은 DB가 지켰음. 틀린 것은 막힌 동작(자료의 저장)을 알리지 않은 것임(공고 2.6.6항)
+
+== 5. 스크립트 원문(f33.mjs)
+// 틀린 곳의 재현: 자료 칸을 DB가 거절하는 글로 바꾸고 question-save를 누르면 result에 무엇이 나오는지.
+// 비밀번호는 .env.local에서 읽어 로컬 주소의 로그인 칸에만 넣고 출력하지 않음.
+import { chromium } from "@playwright/test";
+const BASE = process.env.BASE_URL ?? "http://localhost:3000";
+const kst = (ms) => new Date(Math.ceil(ms / 60000) * 60000 + 9 * 3600000).toISOString().slice(0, 16);
+const browser = await chromium.launch();
+const page = await (await browser.newContext({ baseURL: BASE })).newPage();
+const act = async (click) => {
+  const answered = page.waitForResponse((r) => r.request().method() === "POST" && "next-action" in r.request().headers());
+  await click(); await answered; await page.waitForLoadState("networkidle");
+};
+const state = async (label) => {
+  const result = (await page.getByTestId("result").first().textContent())?.trim();
+  const drafts = await page.getByTestId("question-approve").count();
+  const source = await page.getByTestId("source-text").inputValue();
+  console.log(`[${label}] result=「${result}」 | 승인 전 문항(question-approve) ${drafts}개 | 자료 칸=「${source}」`);
+};
+const fillQ = async (n, evidence) => {
+  await page.getByTestId("question-body").fill(`재현용 문항 ${n}: 제한 시간은 몇 분인가?`);
+  for (const i of [1, 2, 3, 4]) await page.getByTestId(`question-choice-${i}`).fill(`${n}-${i + 4}분`);
+  const c = page.getByTestId("question-correct");
+  if ((await c.evaluate((e) => e.tagName)) === "SELECT") await c.selectOption("1"); else await c.fill("1");
+  await page.getByTestId("question-criterion").fill("자료의 문장 그대로임");
+  await page.getByTestId("question-evidence").fill(evidence);
+  await page.getByTestId("question-evidence-source").fill("자료 첫 문장");
+};
+await page.goto("/");
+await page.getByTestId("login-email").fill("haewoong150+setter1@gmail.com");
+await page.getByTestId("login-password").fill(process.env.GRADING_SETTER1_PASSWORD);
+await page.getByTestId("login-submit").click();
+await page.getByTestId("contest-new").first().waitFor();
+await page.goto("/contests/new");
+const title = `[시험용] 총괄03-막힘안내-${kst(Date.now()).slice(11)}`;
+await page.getByTestId("contest-title").fill(title);
+await page.getByTestId("contest-starts").fill(kst(Date.now() + 2 * 3600000));
+await page.getByTestId("contest-ends").fill(kst(Date.now() + 3 * 3600000));
+await page.getByTestId("contest-save").click();
+await page.waitForURL(/\/contests\/[0-9a-f-]{36}$/);
+console.log(`대회: ${title} ${page.url().split("/").pop()} build-sha=${await page.getByTestId("build-sha").textContent()}`);
+const SRC = "이 대회의 제한 시간은 5분이다. 늦게 내면 0점이다.";
+await page.getByTestId("source-text").fill(SRC);
+await fillQ(1, "제한 시간은 5분이다");
+await act(() => page.getByTestId("question-save").click());
+await state("1. 바른 자료와 문항 1을 저장한 뒤");
+await act(() => page.getByTestId("question-approve").first().click());
+await state("2. 문항 1을 승인한 뒤");
+// 승인한 문항의 근거 문장이 없는 글로 자료 칸을 바꿈: qz_save_source는 「막힘: 승인한 문항의 근거 문장이 새 자료에 없음」으로 거절함
+await page.getByTestId("source-text").fill("전혀 다른 글");
+await fillQ(2, "전혀 다른 글");
+await act(() => page.getByTestId("question-save").click());
+await state("3. 자료 칸을 거절되는 글로 바꾸고 문항 2의 question-save를 누른 뒤");
+await page.waitForTimeout(3000);
+await state("4. 3초 뒤");
+await page.reload(); await page.waitForLoadState("networkidle");
+await state("5. 새로 고친 뒤");
+// 견줄 것: 같은 글을 source-save로 저장하면 막힘 안내가 나오는지
+await page.getByTestId("source-text").fill("전혀 다른 글");
+await act(() => page.getByTestId("source-save").click());
+await state("6. 같은 글을 source-save로 저장한 뒤(견줄 것)");
+await browser.close();
+
+== 6. 스크립트 원문(f33b.mjs)
+// 재현 2: 같은 대회에서 result를 0.5초마다 6초 동안 읽어, 읽는 시점 때문에 빈 글로 읽힌 것이 아님을 가림.
+import { chromium } from "@playwright/test";
+const C = process.argv[2] ?? process.env.CONTEST;
+const browser = await chromium.launch();
+const page = await (await browser.newContext({ baseURL: "http://localhost:3000" })).newPage();
+const poll = async (label) => {
+  const seen = [];
+  for (let i = 0; i < 12; i++) { seen.push((await page.getByTestId("result").first().textContent())?.trim() ?? ""); await page.waitForTimeout(500); }
+  const uniq = [...new Set(seen)];
+  console.log(`[${label}] 6초 동안 읽은 result의 서로 다른 값 ${uniq.length}개: ${uniq.map((s) => `「${s}」`).join(", ")} | question-approve ${await page.getByTestId("question-approve").count()}개 | 자료 칸=「${await page.getByTestId("source-text").inputValue()}」`);
+};
+await page.goto("/");
+await page.getByTestId("login-email").fill("haewoong150+setter1@gmail.com");
+await page.getByTestId("login-password").fill(process.env.GRADING_SETTER1_PASSWORD);
+await page.getByTestId("login-submit").click();
+await page.getByTestId("contest-new").first().waitFor();
+await page.goto(`/contests/${C}`); await page.waitForLoadState("networkidle");
+await poll("0. 대회 화면을 연 직후");
+await page.getByTestId("source-text").fill("전혀 다른 글");
+await page.getByTestId("source-save").click();
+await poll("A. 거절되는 글을 source-save로 저장");
+await page.reload(); await page.waitForLoadState("networkidle");
+await page.getByTestId("source-text").fill("전혀 다른 글");
+await page.getByTestId("question-body").fill("재현용 문항 3: 늦게 내면 몇 점인가?");
+for (const i of [1, 2, 3, 4]) await page.getByTestId(`question-choice-${i}`).fill(`3-${i - 1}점`);
+const c = page.getByTestId("question-correct");
+if ((await c.evaluate((e) => e.tagName)) === "SELECT") await c.selectOption("1"); else await c.fill("1");
+await page.getByTestId("question-save").click();
+await poll("B. 거절되는 글을 자료 칸에 둔 채 question-save");
+await page.reload(); await page.waitForLoadState("networkidle");
+await poll("C. 새로 고친 뒤");
+await browser.close();

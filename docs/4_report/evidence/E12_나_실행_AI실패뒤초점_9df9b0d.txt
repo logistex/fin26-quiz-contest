@@ -1,0 +1,43 @@
+사례 E12(후보, 검토 기록부 F-35)의 「나」: AI 초안이 실패한 뒤 초점이 question-body로 가지 않음
+기록 시각(한국): 2026-11-30 20:12 (date 실행)
+실행: 검토·총괄 세션(총괄03). 먼저 발견한 쪽은 수행02(로컬 대역)
+실행한 곳: localhost:3000의 운영 빌드(src는 커밋 9df9b0d와 같음, 고치기 전), 원격 DB. 로컬에는 OpenRouter 키가 없어 실패하는 쪽이 실행됨. 채점용 출제자1의 하루 20회 가운데 1회를 씀
+
+$ RUN_AI=1 BASE_URL=http://localhost:3000 npx playwright test stage6-flow -g ai-draft
+2026-11-30 20:11:16
+
+Running 1 test using 1 worker
+
+T-48 | 기대: 10초 안의 두 번째 ai-draft 요청 → 「막힘」 | 실제: HTTP 403 막힘: AI 초안은 10초에 1번만 만들 수 있음 | 통과
+T-08 | 기대: ai-draft 1회: 초안이 1개 생기거나, result가 「실패」로 시작하고 손으로 넣는 칸을 안내함 | 실제: AI 초안 0 → 0개, result 「실패: AI 서비스가 설정되지 않음. 아래 칸에 손으로 문항을 넣을 수 있습니다」 | 통과
+T-49 | 기대: 실패하면 초점이 question-body로 감 | 실제: 초점: body | 실패
+T-104 | 기대: 실패한 동작의 result가 ^실패 | 실제: 실패: AI 서비스가 설정되지 않음. 아래 칸에 손으로 문항을 넣을 수  | 통과
+  ✘  1 tests/e2e/stage6-flow.spec.ts:392:1 › T-08, T-48, T-49: ai-draft(RUN_AI=1일 때만) (5.8s)
+
+
+  1) tests/e2e/stage6-flow.spec.ts:392:1 › T-08, T-48, T-49: ai-draft(RUN_AI=1일 때만) ────────────────
+
+    Error: T-49 실패하면 초점이 question-body로 감 (실제: 초점: body)
+
+    expect(received).toBe(expected) // Object.is equality
+
+    Expected: true
+    Received: false
+
+       at stage6-helpers.ts:31
+
+      29 | export function rec(id: string, expected: string, actual: string, ok: boolean) {
+      30 |   console.log(`${id} | 기대: ${expected} | 실제: ${actual} | ${ok ? "통과" : "실패"}`);
+    > 31 |   expect.soft(ok, `${id} ${expected} (실제: ${actual})`).toBe(true);
+         |                                                        ^
+      32 | }
+      33 | export function skipLine(id: string, expected: string, why: string) {
+      34 |   console.log(`${id} | 기대: ${expected} | 실제: ${why} | 건너뜀`);
+        at rec (/Users/logistex/Library/CloudStorage/SynologyDrive-gDrive/연도/yr26/DS26/vibe coding for DSMP/과제/yr26-2 wk13 기말과제/tests/e2e/stage6-helpers.ts:31:56)
+        at /Users/logistex/Library/CloudStorage/SynologyDrive-gDrive/연도/yr26/DS26/vibe coding for DSMP/과제/yr26-2 wk13 기말과제/tests/e2e/stage6-flow.spec.ts:414:5
+
+    Error Context: test-results/stage6-flow-T-08-T-48-T-49-ai-draft-RUN-AI-1일-때만-/error-context.md
+
+  1 failed
+    tests/e2e/stage6-flow.spec.ts:392:1 › T-08, T-48, T-49: ai-draft(RUN_AI=1일 때만) ─────────────────
+exit=1

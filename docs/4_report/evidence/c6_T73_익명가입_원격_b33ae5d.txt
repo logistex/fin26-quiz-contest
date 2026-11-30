@@ -1,0 +1,9 @@
+T-73(R-38, 보안 검토 S-12): 익명 가입을 시도하면 가입이 거절되거나 함수가 막는지
+기록 시각(한국): 2026-11-30 20:20 (date 실행)
+실행: 검토·총괄 세션(총괄03). 공개 키만 씀(값은 출력하지 않음)
+실행한 순서: ① 인증 설정을 읽어 익명 가입이 꺼져 있음을 먼저 확인함(켜져 있으면 함께 쓰는 프로젝트에 익명 사용자가 생기므로 ②를 하지 않으려 했음) ② 시험 계획의 요청(POST /auth/v1/signup, 본문 {})을 1번 보냄
+
+① GET /auth/v1/settings → HTTP 200 | external.anonymous_users = false
+② POST /auth/v1/signup {} → HTTP 422 | {"code":422,"error_code":"anonymous_provider_disabled","msg":"Anonymous sign-ins are disabled","access_token":"(없음)"}
+T-73 | 기대: 가입이 거절되거나, 함수가 막힘 | 실제: HTTP 422 anonymous_provider_disabled | 통과
+③ 실행 뒤 원격 조회(Supabase MCP execute_sql): auth.users의 익명 사용자 0개(전체 8개 그대로)

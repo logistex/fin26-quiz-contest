@@ -1,0 +1,65 @@
+6단계 묶음: 점검 쿼리(db/checks/점검쿼리_6단계.sql)를 원격 DB에 실행
+기록 시각(한국): 2026-11-30 19:58 (date 실행)
+실행: 검토·총괄 세션(총괄03). Supabase MCP의 execute_sql. 쿼리 파일은 수행02가 만듦(커밋 6220369, 그 뒤 바뀌지 않음: git diff --stat 9df9b0d HEAD -- db/checks/점검쿼리_6단계.sql 출력 없음)
+
+== 2부(쓰기를 시도하고 안쪽 블록이 되돌림). 파일의 84줄~148줄을 그대로 실행함. 규칙 시험 2가 끝난 뒤(19:59경)
+test | statement | expected | outcome | 판정
+T-26 | 시작한 대회의 승인 문항 delete | 트리거가 거절함 | 막힘: 시작한 대회의 문항은 바꿀 수 없음 | 통과
+T-71 | 제출한 응시에 답 insert(답하지 않은 문항) | 트리거가 거절함 | 막힘: 제출한 답안은 바꿀 수 없음 | 통과
+T-71 | 진행 중 응시의 started_at update | 트리거가 거절함 | 막힘: 응시의 시작 시각과 문항 순서는 바꿀 수 없음 | 통과
+T-71 | 진행 중 응시의 question_order update | 트리거가 거절함 | 막힘: 응시의 시작 시각과 문항 순서는 바꿀 수 없음 | 통과
+T-71 | 시작 전 승인 문항의 body update | 트리거가 거절함 | 막힘: 승인한 문항은 고칠 수 없음 | 통과
+T-131 | 빈 배열의 선택지를 직접 insert | 제약이 거절함 | new row for relation "qz_questions" violates check constraint "qz_questions_choices_check" | 통과
+T-131 | 하한이 0인 배열의 선택지를 직접 insert | 제약이 거절함 | new row for relation "qz_questions" violates check constraint "qz_questions_choices_check" | 통과
+T-64 | 출제자1의 day_count를 20으로 둔 뒤 qz_ai_precheck | 막힘: AI 초안은 하루 20번까지임 | 막힘: AI 초안은 하루 20번까지임 | 통과
+T-87 | N1이 바른 표시 이름 「시험응시자2」로 qz_choose_role | 거절되지 않음(프로필 1행이 생김. 이 블록이 되돌림) | 거절되지 않음(N1의 프로필 1행) | 통과
+되돌림 확인 | N1의 프로필 수, 방금 넣은 출제자1의 day_count 20인 행 수 | 0, 0 | 0, 0 | 통과
+합계: 통과 10, 실패 0
+
+== 1부(읽기만 함). 파일의 13줄~81줄의 with 절을 그대로 두고, 마지막 select만 4개 열을 한 줄로 이어 붙이게 바꿔 실행함(20:12경, 화면 시험과 RUN_AI=1의 실행 뒤)
+== 줄의 꼴: 시험 | 항목 | 값. 기대 칸의 글은 쿼리 파일에 있으며 줄마다 총괄03이 값과 견주어 판정함(모두 기대와 같음)
+T-08 | origin이 ai인 문항 수 | 2
+T-09 | 응시자1 | player, 확인 메일 필요 없음
+T-09 | 응시자2 | player, 확인 메일 필요 없음
+T-09 | 응시자3 | player, 확인 메일 필요 없음
+T-09 | 출제자1 | setter, 확인 메일 필요 없음
+T-09 | 출제자2 | setter, 확인 메일 필요 없음
+T-101 | T-19 화면에서 고친 초안 | correct_choice 2
+T-101 | T-50 가장 큰 숫자가 든 문장은? | correct_choice 2
+T-13 | N1 | 프로필 없음
+T-13 | N2 | 프로필 없음
+T-130 | 본문에 for update가 있는 함수 | qz_approve_question, qz_delete_question, qz_save_question, qz_save_source, qz_start_attempt
+T-28 | 응시자1의 문항20 대회 응시 수 | 1
+T-30 | 응시자1의 진행 대회 응시 | 시작 19:44:17, 응시 수 1
+T-30 | 응시자2의 진행 대회 응시 | 시작 19:57:13, 응시 수 1
+T-30 | 응시자3의 진행 대회 응시 | 시작 19:57:16, 응시 수 1
+T-30 | 출제자2의 진행 대회 응시 | 시작 19:44:18, 응시 수 1
+T-31, T-42 | 경계 응시자1 | 내지 않음
+T-31, T-42 | 경계 응시자2 | 제출, is_late false, score 6
+T-31, T-42 | 경계 응시자3 | 제출, is_late true, score 0
+T-31, T-42 | 진행 응시자1 | 제출, is_late false, score 3
+T-31, T-42 | 진행 응시자2 | 제출, is_late true, score 0
+T-31, T-42 | 진행 응시자3 | 제출, is_late false, score 5
+T-31, T-42 | 진행 출제자2 | 내지 않음
+T-33 | 짧은 출제자2 | submitted_at이 종료 뒤, is_late false
+T-33 | 짧은화면 응시자2 | submitted_at이 종료 뒤, is_late false
+T-35 | 응시자1 | score 5, floor(extract(epoch from submitted_at - started_at)) = 10
+T-35 | 응시자2 | score 5, floor(extract(epoch from submitted_at - started_at)) = 10
+T-35 | 응시자3 | score 5, floor(extract(epoch from submitted_at - started_at)) = 20
+T-36 | 진행 대회의 응시 수와 서로 다른 question_order의 수 | 4, 4
+T-37, T-38 | 응시자1의 문항20 대회 leave_count | 1
+T-48, T-64, T-125 | 출제자1의 qz_ai_calls | 2026-11-30, day_count 13, 마지막 20:11:20
+T-54 | 1번~5번 기본 흐름 문장 | 판단 기준 「판단 기준 n」, 근거 「기본 흐름 문장 n번은 숫자 60+n을 담고 있다.」, 출처 「기본 흐름 자료 n」(n=1~5의 5행. 값이 화면에 넣은 값과 같음)
+T-54 | 시험-기본 대회의 qz_sources 행 수 | 1
+T-58 | public.qz_ai_calls | user_id, last_called_at, day, day_count
+T-58 | public.qz_attempts | id, contest_id, player_id, started_at, submitted_at, score, is_late, question_order, leave_count, last_leave_at
+T-58 | public.qz_contests | id, setter_id, title, starts_at, ends_at, created_at
+T-58 | public.qz_profiles | user_id, display_name, role, created_at
+T-58 | public.qz_questions | id, contest_id, body, choices, approved, criterion, evidence, evidence_source, origin, created_at
+T-58 | public.qz_responses | attempt_id, question_id, choice, saved_at
+T-58 | public.qz_sources | contest_id, body, updated_at
+T-58 | qz_private.qz_answer_keys | question_id, correct_choice
+T-69 | 응시자1의 경계 대회 question_order 가운데 qz_questions에 없는 문항 수 | 0(응시 문항 6개)
+T-88 | [시험용] 시험-시각-11301956 | 2026-12-15 00:00:00+00 ~ 2026-12-15 00:10:00+00
+- T-54의 5행은 이 파일에 1줄로 줄여 적었음(출력의 원문은 5행). 나머지는 출력 그대로임
+- T-48, T-64, T-125의 앞뒤 비교는 하지 않았음(시험 앞의 day_count를 조회하지 않았음). RUN_AI=1의 실행 1번 뒤의 값만 있음
