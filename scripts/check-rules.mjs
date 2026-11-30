@@ -62,7 +62,7 @@ function check(id, expected, res, mode) {
     : mode === "fail" ? false
     : typeof mode === "function" ? (blocked(res) || denied(res))
     : Boolean(mode);
-  ok ? pass++ : fail++;
+  if (ok) pass++; else fail++;
   console.log(`${id} | 기대: ${expected} | 실제: ${summary(res)} | ${ok ? "통과" : "실패"}`);
 }
 const blocked = (r) => r.status >= 400 && r.value?.message?.startsWith?.("막힘:");

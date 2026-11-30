@@ -72,6 +72,8 @@ test("setter: open a contest, save and approve 5 questions; player flow with RUN
   if (/localhost|127\.0\.0\.1/.test(page.url())) {
     await page.getByTestId("ai-draft").click();
     await expect(page.getByTestId("result")).toHaveText(/^실패: .*손으로 문항을 넣을 수 있습니다/);
+    await page.waitForTimeout(5000); // F-31: the message must stay on screen
+    await expect(page.getByTestId("result")).toHaveText(/^실패: /);
   }
 
   // T-02 and T-101: fill() into question-correct (text field)
