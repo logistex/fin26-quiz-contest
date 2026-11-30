@@ -2,13 +2,23 @@
 // The key stays in the server environment (OPENROUTER_API_KEY, no NEXT_PUBLIC_ prefix).
 import "server-only";
 
-// Free models, tried in order by OpenRouter's `models` fallback. Chosen in P-09; availability
-// of free models changes, so P-10 checks a real call on the deployed app.
+// Free models, tried in order by OpenRouter's `models` fallback (DESIGN 6.3). All three were in the
+// public list (GET /api/v1/models) on 2026-11-30 18:00 KST with pricing 0 and text output.
+// 1. Gemma 4 31B: 30.7B dense, context 262,144, reasoning off by default (answers without a long think).
+// 2. Gemma 4 26B A4B: 25.2B total, context 262,144, reasoning off by default.
+// 3. Nemotron 3 Ultra: 550B total, context 1,000,000, another vendor. Reasoning is on by default,
+//    so it may hit the 45 s limit and comes last.
+// Three entries as before: the docs do not state a maximum for `models`.
 export const AI_MODELS = [
-  "meta-llama/llama-3.3-70b-instruct:free",
-  "google/gemma-3-27b-it:free",
-  "mistralai/mistral-small-3.2-24b-instruct:free",
+  "google/gemma-4-31b-it:free",
+  "google/gemma-4-26b-a4b-it:free",
+  "nvidia/nemotron-3-ultra-550b-a55b:free",
 ];
+
+const API = "https://openrouter.ai/api/v1";
+// Statuses read as "the chosen models cannot be used" (OpenRouter errors doc: 400 invalid params,
+// 404 the requested model does not exist, 503 no available model provider). They trigger the list lookup.
+const MODEL_GONE = [400, 404, 503];
 
 export type Draft = {
   body: string; choices: [string, string, string, string]; correct: number;
@@ -23,47 +33,128 @@ const SYSTEM = [
   '"evidence"(자료에서 글자 그대로 따온 문장 1개), "evidence_source"(자료의 출처를 알 수 있으면 적고, 모르면 빈 글).',
 ].join("\n");
 
-function parseDraft(text: string): Draft {
-  const json = text.replace(/^```(?:json)?\s*/i, "").replace(/```\s*$/, "").trim();
-  const start = json.indexOf("{");
-  const end = json.lastIndexOf("}");
-  const o = JSON.parse(json.slice(start, end + 1));
-  const choices = Array.isArray(o.choices) ? o.choices.map((c: unknown) => String(c ?? "")) : [];
-  const correct = Number(o.correct);
-  if (typeof o.body !== "string" || choices.length !== 4 || !(correct >= 1 && correct <= 4)) {
-    throw new Error("format");
-  }
+function toDraft(o: unknown): Draft | null {
+  if (typeof o !== "object" || o === null) return null;
+  const r = o as Record<string, unknown>;
+  const choices = Array.isArray(r.choices) ? r.choices.map((c: unknown) => String(c ?? "")) : [];
+  const correct = Number(r.correct);
+  if (typeof r.body !== "string" || choices.length !== 4 || !(correct >= 1 && correct <= 4)) return null;
   return {
-    body: o.body, choices: choices as Draft["choices"], correct,
-    criterion: String(o.criterion ?? ""), evidence: String(o.evidence ?? ""), evidence_source: String(o.evidence_source ?? ""),
+    body: r.body, choices: choices as Draft["choices"], correct,
+    criterion: String(r.criterion ?? ""), evidence: String(r.evidence ?? ""), evidence_source: String(r.evidence_source ?? ""),
   };
 }
 
+// Reads the first JSON object that has the draft's shape. Models may wrap it in a code fence, put prose
+// around it, or put a <think>…</think> block before it, so every "{" is tried up to its matching "}".
+function parseDraft(text: string): Draft {
+  const t = text.replace(/<think>[\s\S]*?(<\/think>|$)/gi, "");
+  for (let start = t.indexOf("{"); start !== -1; start = t.indexOf("{", start + 1)) {
+    let depth = 0;
+    let inString = false;
+    for (let i = start; i < t.length; i++) {
+      const c = t[i];
+      if (inString) {
+        if (c === "\\") i++;
+        else if (c === '"') inString = false;
+      } else if (c === '"') inString = true;
+      else if (c === "{") depth++;
+      else if (c === "}" && --depth === 0) {
+        try {
+          const draft = toDraft(JSON.parse(t.slice(start, i + 1)));
+          if (draft) return draft;
+        } catch {
+          // not JSON from this "{": try the next one
+        }
+        break;
+      }
+    }
+  }
+  throw new Error("format");
+}
+
+async function callModels(models: string[], source: string, key: string, signal: AbortSignal): Promise<Draft> {
+  const res = await fetch(`${API}/chat/completions`, {
+    method: "POST",
+    signal,
+    headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      models,
+      messages: [
+        { role: "system", content: SYSTEM },
+        { role: "user", content: `자료:\n${source}` },
+      ],
+      temperature: 0.4,
+    }),
+  });
+  if (!res.ok) throw new Error(`http-${res.status}`);
+  const data = await res.json();
+  // An error can also come in the body of a 200 response (OpenRouter errors doc).
+  const bodyError = data?.error ?? data?.choices?.[0]?.error;
+  if (bodyError) throw new Error(`http-${Number(bodyError.code) || 502}`);
+  const text = data?.choices?.[0]?.message?.content;
+  if (typeof text !== "string") throw new Error("format");
+  const draft = parseDraft(text);
+  if (typeof data.model === "string") console.log("ai draft: model", data.model.slice(0, 100));
+  return draft;
+}
+
+type Listed = {
+  id?: unknown; context_length?: unknown; pricing?: Record<string, unknown> | null;
+  architecture?: { input_modalities?: unknown; output_modalities?: unknown } | null;
+  reasoning?: { mandatory?: unknown; default_enabled?: unknown } | null;
+};
+
+// Up to 3 models from the public list: id ends with ":free", every price is 0, text in, text only out.
+// Models of AI_MODELS still listed keep their order and come first; if all of them are listed (they
+// failed for another reason) only the others are taken. The others: reasoning off by default, then
+// reasoning on, then reasoning mandatory; within a group the larger context first.
+function pickFreeModels(list: Listed[]): string[] {
+  const free = list.filter((m) => {
+    const prices = Object.values(m.pricing ?? {});
+    const input = m.architecture?.input_modalities;
+    const output = m.architecture?.output_modalities;
+    return typeof m.id === "string" && m.id.endsWith(":free")
+      && prices.length > 0 && prices.every((p) => parseFloat(String(p)) === 0)
+      && Array.isArray(input) && input.includes("text")
+      && Array.isArray(output) && output.length === 1 && output[0] === "text";
+  });
+  const ids = free.map((m) => m.id as string);
+  const kept = AI_MODELS.filter((id) => ids.includes(id));
+  const rank = (m: Listed) => (m.reasoning?.mandatory === true ? 2 : m.reasoning?.default_enabled === true ? 1 : 0);
+  const others = free
+    .filter((m) => !AI_MODELS.includes(m.id as string))
+    .sort((a, b) => rank(a) - rank(b) || Number(b.context_length ?? 0) - Number(a.context_length ?? 0))
+    .map((m) => m.id as string);
+  return (kept.length === AI_MODELS.length ? others : [...kept, ...others]).slice(0, 3);
+}
+
+// One 45 s limit covers the first call, the list lookup (5 s at most) and the second call.
 export async function requestDraft(source: string): Promise<Draft> {
   const key = process.env.OPENROUTER_API_KEY;
   if (!key) throw new Error("no-key");
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 45_000);
   try {
-    const res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
-      method: "POST",
-      signal: controller.signal,
-      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-      body: JSON.stringify({
-        models: AI_MODELS,
-        messages: [
-          { role: "system", content: SYSTEM },
-          { role: "user", content: `자료:\n${source}` },
-        ],
-        temperature: 0.4,
-      }),
-    });
-    if (res.status === 429) throw new Error("rate");
-    if (!res.ok) throw new Error(`http-${res.status}`);
-    const data = await res.json();
-    const text = data?.choices?.[0]?.message?.content;
-    if (typeof text !== "string") throw new Error("format");
-    return parseDraft(text);
+    try {
+      return await callModels(AI_MODELS, source, key, controller.signal);
+    } catch (e) {
+      const status = e instanceof Error ? Number(/^http-(\d+)$/.exec(e.message)?.[1]) : NaN;
+      if (!MODEL_GONE.includes(status)) throw e;
+      let models: string[];
+      try {
+        const res = await fetch(`${API}/models`, { signal: AbortSignal.any([controller.signal, AbortSignal.timeout(5_000)]) });
+        if (!res.ok) throw e;
+        const list = (await res.json())?.data;
+        models = pickFreeModels(Array.isArray(list) ? list : []);
+      } catch {
+        if (controller.signal.aborted) throw new DOMException("aborted", "AbortError");
+        throw e;
+      }
+      if (models.length === 0) throw new Error("no-model");
+      console.warn(`ai draft: http-${status}, fallback models`, models.join(", "));
+      return await callModels(models, source, key, controller.signal);
+    }
   } finally {
     clearTimeout(timer);
   }
@@ -72,7 +163,10 @@ export async function requestDraft(source: string): Promise<Draft> {
 // Short reason for `result` (the OpenRouter error body is never passed through, DESIGN 6.3).
 export function failureReason(e: unknown): string {
   const m = e instanceof Error ? e.message : "";
-  if (m === "rate") return "AI 서비스의 호출 한도에 걸림";
+  const status = Number(/^http-(\d+)$/.exec(m)?.[1]);
+  if (m === "no-model" || MODEL_GONE.includes(status)) return "쓸 수 있는 AI 모델이 없음";
+  if (status === 401 || status === 403) return "AI 서비스의 인증에 실패함";
+  if (status === 429 || status === 402) return "AI 서비스의 호출 한도에 걸림";
   if (m === "no-key") return "AI 서비스가 설정되지 않음";
   if (m === "format" || e instanceof SyntaxError) return "AI 응답의 형식이 틀림";
   if (e instanceof Error && e.name === "AbortError") return "AI 응답이 늦음";
