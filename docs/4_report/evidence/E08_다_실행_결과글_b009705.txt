@@ -1,0 +1,78 @@
+사례 E08의 「다」: 2번째 고침(b009705) 뒤 같은 시험의 재실행
+기록 시각(한국): 2026-11-30 16:06 (date 실행). 실행 시각은 출력마다의 첫 줄
+실행: 총괄02, Playwright. 고친 커밋: b009705 fix: 결과 쿠키를 서버 액션이 아닌 경로 처리기로 지워 글이 화면에 남게 함(R
+고치기 전의 증거: E08_나_실행_지난결과가남음_e677bf4.txt(성공 뒤에도 앞의 글이 남음), E08_나2_실행_결과글이사라짐_b68c920.txt(글이 4초 안에 사라짐)
+
+== 1. 배포 앱의 결과 글 시험과 로컬 주소의 화면 흐름 시험(1번째 실행)
+2026-11-30 15:59:14
+9d6e624 docs: 토큰을 쓰는 거절 시험 71개의 원격 실행 출력(총괄02 실행, 통과 71, 실패 0)
+$ curl -s https://fin26-quiz-contest.vercel.app/ | grep -o build-sha…
+data-testid="build-sha">9d6e624
+$ BASE_URL=https://fin26-quiz-contest.vercel.app npx playwright test result-message
+
+Running 1 test using 1 worker
+
+  ✓  1 tests/e2e/result-message.spec.ts:8:1 › result message stays, is gone after reload, and cannot come from the address (13.5s)
+
+  1 passed (14.0s)
+exit 0
+
+$ BASE_URL=http://localhost:3000 RUN_PLAYER=1 npx playwright test setter-flow
+15:59:30
+
+Running 2 tests using 1 worker
+
+  ✓  1 tests/e2e/setter-flow.spec.ts:46:1 › first screen tags without login (T-91) (463ms)
+  ✘  2 tests/e2e/setter-flow.spec.ts:52:1 › setter: open a contest, save and approve 5 questions; player flow with RUN_PLAYER=1 (2.5m)
+
+
+  1) tests/e2e/setter-flow.spec.ts:52:1 › setter: open a contest, save and approve 5 questions; player flow with RUN_PLAYER=1 
+
+    Error: 표지 start-attempt
+
+    expect(received).toContain(expected) // indexOf
+
+    Expected value: "start-attempt"
+    Received array: ["logout", "contest-link", "build-sha", "submitter"]
+
+      20 |   const unknown = here.filter((t) => !ALL.includes(t as string));
+      21 |   expect(unknown, "notice에 없는 표지").toEqual([]);
+    > 22 |   for (const t of mustHave) expect(here, `표지 ${t}`).toContain(t);
+         |                                                     ^
+      23 | }
+      24 |
+      25 | async function login(page: Page, email: string, password: string | undefined) {
+        at tagCheck (/Users/logistex/Library/CloudStorage/SynologyDrive-gDrive/연도/yr26/DS26/vibe coding for DSMP/과제/yr26-2 wk13 기말과제/tests/e2e/setter-flow.spec.ts:22:53)
+        at /Users/logistex/Library/CloudStorage/SynologyDrive-gDrive/연도/yr26/DS26/vibe coding for DSMP/과제/yr26-2 wk13 기말과제/tests/e2e/setter-flow.spec.ts:108:3
+
+    Error Context: test-results/setter-flow-setter-open-a--f4643-ayer-flow-with-RUN-PLAYER-1/error-context.md
+
+  1 failed
+    tests/e2e/setter-flow.spec.ts:52:1 › setter: open a contest, save and approve 5 questions; player flow with RUN_PLAYER=1 
+  1 passed (2.6m)
+exit 1
+16:02:05
+
+- 1번째 실행의 실패는 시험 코드가 contest-link를 누른 뒤 화면이 바뀌기 전에 표지를 점검한 것임(108줄). 출제자 부분(대회 개최, ai-draft의 「실패:」가 5초 뒤에도 남음, 문항 5개의 저장과 승인 뒤 result가 빈 글)은 이 실행에서 통과함
+
+== 2. 기다리는 2줄을 더한 사본으로 다시 실행
+$ diff tests/e2e/setter-flow.spec.ts tests/e2e/zz-chonggwal-tmp.spec.ts
+107a108
+>   await expect(player.getByTestId("start-attempt")).toBeVisible();
+118a120
+>   await expect(player.getByTestId("my-answers-link")).toBeVisible();
+2026-11-30 16:03:30
+34d0c2d feat: P-15 화면 설계 적용(색, 글꼴 Pretendard, 간격, 카드, 주된 단추 1개, 응시 화면의 선택지 간격과 고정 머리글, 화면마다 탭 제목)(R-76, R-77, R-78)
+$ BASE_URL=http://localhost:3000 RUN_PLAYER=1 npx playwright test zz-chonggwal-tmp
+
+Running 2 tests using 1 worker
+
+  ✓  1 tests/e2e/zz-chonggwal-tmp.spec.ts:46:1 › first screen tags without login (T-91) (744ms)
+  ✓  2 tests/e2e/zz-chonggwal-tmp.spec.ts:52:1 › setter: open a contest, save and approve 5 questions; player flow with RUN_PLAYER=1 (2.7m)
+
+  2 passed (2.7m)
+exit 0
+16:06:12
+
+판정: 조건 4개가 모두 충족됨. ① 실패 뒤 result에 글이 보이고 5초 뒤에도 그대로(setter-flow 73~75줄, result-message) ② 새로 고치면 빈 글(result-message) ③ 그 뒤의 성공한 동작(문항 저장과 승인 5번) 뒤에는 빈 글(setter-flow 87줄) ④ 주소의 ?r=로는 글이 들어가지 않음(result-message)
+주의: 2번의 실행은 로컬 작업 폴더가 34d0c2d(P-15 화면 설계 적용)일 때 실행됨. 그 판은 b009705의 고침을 담고 있음
