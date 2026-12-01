@@ -1,0 +1,71 @@
+erDiagram
+  auth_users ||--o| qz_profiles : "user_id"
+  qz_profiles ||--o| qz_ai_calls : "user_id"
+  qz_profiles ||--o{ qz_contests : "setter_id"
+  qz_profiles ||--o{ qz_attempts : "player_id"
+  qz_contests ||--o{ qz_attempts : "contest_id"
+  qz_contests ||--o{ qz_questions : "contest_id"
+  qz_contests ||--o| qz_sources : "contest_id"
+  qz_attempts ||--o{ qz_responses : "attempt_id"
+  qz_questions ||--o{ qz_responses : "question_id"
+  qz_questions ||--o| qz_answer_keys : "question_id"
+
+  qz_profiles {
+    uuid user_id PK
+    text display_name
+    text role "setter | player"
+    timestamptz created_at
+  }
+  qz_contests {
+    uuid id PK
+    uuid setter_id FK
+    text title
+    timestamptz starts_at
+    timestamptz ends_at
+    timestamptz created_at
+  }
+  qz_sources {
+    uuid contest_id PK
+    text body
+    timestamptz updated_at
+  }
+  qz_questions {
+    uuid id PK
+    uuid contest_id FK
+    text body
+    text_array choices "4개"
+    boolean approved
+    text criterion
+    text evidence
+    text evidence_source
+    text origin "manual | ai"
+    timestamptz created_at
+  }
+  qz_attempts {
+    uuid id PK
+    uuid contest_id FK
+    uuid player_id FK
+    timestamptz started_at
+    timestamptz submitted_at
+    integer score
+    boolean is_late
+    jsonb question_order
+    integer leave_count
+    timestamptz last_leave_at
+  }
+  qz_responses {
+    uuid attempt_id PK
+    uuid question_id PK
+    smallint choice "1~4"
+    timestamptz saved_at
+  }
+  qz_answer_keys {
+    uuid question_id PK "qz_private 스키마"
+    smallint correct_choice "1~4"
+  }
+  qz_ai_calls {
+    uuid user_id PK
+    timestamptz last_called_at
+    date day
+    integer day_count
+  }
