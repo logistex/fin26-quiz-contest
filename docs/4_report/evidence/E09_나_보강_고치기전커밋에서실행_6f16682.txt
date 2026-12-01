@@ -1,0 +1,48 @@
+사례 E09의 「나」 보강: 고치기 전 커밋 6f16682를 꺼낸 폴더에서, 코드가 정한 무료 모델 3개를 OpenRouter의 공개 모델 목록과 다시 대조함
+기록 시각(한국): 2026-12-01 23:01 (date 실행). 실행 시각은 아래 출력의 첫 명령(date)에 있음
+실행한 쪽: 검토·총괄 세션(총괄04, 저자를 대신한 클로드). 실행한 곳: 저장소 밖 스크래치 폴더의 워크트리(git worktree add --detach)와 OpenRouter의 공개 모델 목록(키 없이 조회). Postgres, 원격 DB, 배포 앱은 쓰지 않음
+보강하는 까닭: 검토 의견 13(docs/3_review/검토_261201_13.md)의 의견 1. 앞선 증거는 git log -1이 고친 뒤의 커밋을 보였음. 이 파일은 고치기 전 커밋을 꺼낸 폴더에서 git log -1과 같은 명령을 한 터미널로 실행한 출력임
+줄인 곳: 스크래치 폴더의 긴 경로만 <스크래치 폴더>로 바꿈. 그 밖의 출력은 고치지 않음
+
+== 명령과 출력의 원문
+$ TZ=Asia/Seoul date '+%Y-%m-%d %H:%M:%S %Z'
+2026-12-01 23:00:31 KST
+
+$ pwd | sed 's|.*/scratchpad/|<스크래치 폴더>/|'
+<스크래치 폴더>/wt6f1
+
+$ git log -1 --oneline
+6f16682 docs: 밝은 파랑 안의 캡처 12장과 판정용 묶음, 시험 출력, 변경 기록의 커밋 번호, 검토 기록부(O-67의 결과)
+
+$ git status --short | wc -l
+       0
+
+$ sed -n 7,11p src/lib/ai/draft.ts
+export const AI_MODELS = [
+  "meta-llama/llama-3.3-70b-instruct:free",
+  "google/gemma-3-27b-it:free",
+  "mistralai/mistral-small-3.2-24b-instruct:free",
+];
+
+$ curl -s https://openrouter.ai/api/v1/models | python3 -I $S/sql/e09.py
+meta-llama/llama-3.3-70b-instruct:free 없음
+google/gemma-3-27b-it:free 없음
+mistralai/mistral-small-3.2-24b-instruct:free 없음
+전체 모델 468 개, 이름이 :free로 끝나는 모델 10 개
+
+== 읽은 것
+- git log -1이 6f16682이고 추적 파일의 변경이 0개임
+- 그 커밋의 src/lib/ai/draft.ts 7줄~11줄의 모델 3개가 2026-12-01 23:00의 목록에 모두 없음(전체 468개, :free로 끝나는 모델 10개. 2026-11-30 17:58에는 전체 472개였음)
+- 한계: 목록은 실행한 날의 것이고 틀린 코드를 쓴 날(2026-11-30)의 것이 아님. 배포 앱에서 단추를 눌러 실패한 화면(build-sha 6f16682)은 E09_나_실행_AI모델없음_6f16682.txt에 글로만 있고 캡처가 없으며, 그 버전은 이미 고친 버전으로 바뀌어 다시 찍을 수 없음
+
+== 스크립트 원문: e09.py
+import json, re, sys
+ids = {m["id"] for m in json.load(sys.stdin)["data"]}
+src = open("src/lib/ai/draft.ts", encoding="utf-8").read().splitlines()[6:11]
+for line in src:
+    m = re.search(r'"([^"]+)"', line)
+    if m:
+        print(m.group(1), "있음" if m.group(1) in ids else "없음")
+free = sorted(i for i in ids if i.endswith(":free"))
+print("전체 모델", len(ids), "개, 이름이 :free로 끝나는 모델", len(free), "개")
+

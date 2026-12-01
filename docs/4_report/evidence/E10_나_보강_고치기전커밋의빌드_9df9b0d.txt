@@ -1,0 +1,131 @@
+사례 E10의 「나」 보강: 고치기 전 커밋 9df9b0d를 꺼내 만든 빌드에서, 로그인한 대회 개최 화면에 logout 표지가 없음을 다시 실행함
+기록 시각(한국): 2026-12-01 23:03 (date 실행). 실행 시각은 아래 출력의 date 줄에 있음
+실행한 쪽: 검토·총괄 세션(총괄04, 저자를 대신한 클로드). 실행한 곳: 저장소 밖 스크래치 폴더에 고치기 전 커밋 9df9b0d를 꺼낸 워크트리(git worktree add --detach), 그 폴더에서 npm ci와 npm run build로 만든 운영 빌드(localhost:3100), 원격 DB. 3000번 포트와 배포 앱은 쓰지 않음. .env.local은 저장소의 것을 열지 않고 복사해 썼고 실행 뒤 워크트리와 함께 지움
+보강하는 까닭: 검토 의견 13(docs/3_review/검토_261201_13.md)의 의견 1. 앞선 로컬 실행(E10_나_실행_logout표지없음_9df9b0d.txt)은 git log -1이 고친 커밋 6697345를 보였음. 이 파일은 고치기 전 커밋의 폴더에서 git log -1, 빌드, 같은 시험 파일의 시험 1개를 한 터미널로 실행한 출력임
+줄인 곳: 스크래치 폴더의 긴 경로만 <스크래치 폴더>로 바꿈. 빌드 출력은 끝 25줄만 둠(npm run build 2>&1 | tail -25). 그 밖의 출력은 고치지 않음
+
+== 1. 빌드(명령과 출력의 원문)
+$ TZ=Asia/Seoul date '+%Y-%m-%d %H:%M:%S %Z'
+2026-12-01 23:01:47 KST
+exit=0
+
+$ pwd | sed 's|.*/scratchpad/|<스크래치 폴더>/|'
+<스크래치 폴더>/wt9df
+exit=0
+
+$ git log -1 --oneline
+9df9b0d docs: 변경 기록의 커밋 번호를 채움(시험 실적, 개발자 매뉴얼)
+exit=0
+
+$ git status --short | wc -l
+       0
+exit=0
+
+$ npm run build 2>&1 | tail -25
+  Generating static pages using 7 workers (2/4) 
+  Generating static pages using 7 workers (3/4) 
+✓ Generating static pages using 7 workers (4/4) in 87ms
+  Finalizing page optimization ...
+
+Route (app)
+┌ ƒ /
+├ ○ /_not-found
+├ ƒ /api/attempts/[id]/leave
+├ ƒ /api/contests/[id]/ai-draft
+├ ƒ /api/contests/[id]/result
+├ ƒ /auth/callback
+├ ƒ /contests/[id]
+├ ƒ /contests/[id]/attempt
+├ ƒ /contests/[id]/leaderboard
+├ ƒ /contests/[id]/my
+├ ƒ /contests/new
+└ ƒ /role
+
+
+ƒ Proxy (Middleware)
+
+○  (Static)   prerendered as static content
+ƒ  (Dynamic)  server-rendered on demand
+
+exit=0
+
+$ cat .next/BUILD_ID; echo; TZ=Asia/Seoul date -r .next/BUILD_ID '+%Y-%m-%d %H:%M:%S %Z'
+DaS7B4e69pfK0yFXvxgDp
+2026-12-01 23:01:52 KST
+exit=0
+
+== 2. 시험(명령과 출력의 원문)
+$ TZ=Asia/Seoul date '+%Y-%m-%d %H:%M:%S %Z'
+2026-12-01 23:01:55 KST
+exit=0
+
+$ pwd | sed 's|.*/scratchpad/|<스크래치 폴더>/|'
+<스크래치 폴더>/wt9df
+exit=0
+
+$ git log -1 --oneline
+9df9b0d docs: 변경 기록의 커밋 번호를 채움(시험 실적, 개발자 매뉴얼)
+exit=0
+
+$ git status --short | wc -l
+       0
+exit=0
+
+$ curl -s http://localhost:3100 | grep -o 'data-testid="build-sha"[^<]*'
+data-testid="build-sha">local
+exit=0
+
+$ BASE_URL=http://localhost:3100 npx playwright test stage6-flow -g '대회 개최 화면'
+
+Running 1 test using 1 worker
+
+T-93 | 기대: 대회 개최: ① 설계 8.6절의 표지 8개가 모두 있음 | 실제: 없는 표지: logout | 실패
+T-93 | 기대: 대회 개최: ② 공고에 없는 표지 0개 | 실제: 0개 | 통과
+T-120 | 기대: 대회 개최: build-sha가 커밋 번호 7자리, submitter가 「9999 신해웅」 | 실제: build-sha local, submitter 9999 신해웅 | 통과
+T-21 | 기대: 시작 시각이 1시간 전 → result가 「막힘」이고 대회가 생기지 않음 | 실제: 막힘: 시작 시각은 지금 이후여야 함 | 통과
+T-22 | 기대: 길이 5분 → 「막힘」 | 실제: 막힘: 대회 길이는 6분 이상 24시간 이하임 | 통과
+T-22 | 기대: 길이 24시간 1분 → 「막힘」 | 실제: 막힘: 대회 길이는 6분 이상 24시간 이하임 | 통과
+T-22 | 기대: 길이 6분 → 대회가 생김 | 실제: 열림 | 통과
+T-22 | 기대: 길이 24시간 → 대회가 생김 | 실제: 열림 | 통과
+T-01 | 기대: 대회 화면에 넣은 한국 시각이 보임(시작 2026년 12월 15일 09:00, 종료 09:10) | 실제: 예정 · 시작 2026년 12월 15일 09:00 · 종료 2026년 12월 15일 09:10(한국 시각) | 통과
+T-88 | 기대: 화면에서 넣은 2026-12-15T09:00~09:10이 DB에 2026-12-15 00:00:00+00~00:10:00+00으로 저장됨 | 실제: 2026-12-15T00:00:00+00:00 ~ 2026-12-15T00:10:00+00:00 | 통과
+T-88의 대회: [시험용] 시험-시각-12012301 (4c9f2c1d-43da-4ec8-9019-2f51c42f3711)
+T-113 | 기대: 불러오는 중(요청을 1.5초 늦춤)에 단추의 글이 「여는 중」으로 바뀜 | 실제: 여는 중 | 통과
+  ✘  1 tests/e2e/stage6-flow.spec.ts:145:1 › T-01, T-21, T-22, T-88, T-93, T-113: 대회 개최 화면 (9.5s)
+
+
+  1) tests/e2e/stage6-flow.spec.ts:145:1 › T-01, T-21, T-22, T-88, T-93, T-113: 대회 개최 화면 ───────────
+
+    Error: T-93 대회 개최: ① 설계 8.6절의 표지 8개가 모두 있음 (실제: 없는 표지: logout)
+
+    expect(received).toBe(expected) // Object.is equality
+
+    Expected: true
+    Received: false
+
+       at stage6-helpers.ts:31
+
+      29 | export function rec(id: string, expected: string, actual: string, ok: boolean) {
+      30 |   console.log(`${id} | 기대: ${expected} | 실제: ${actual} | ${ok ? "통과" : "실패"}`);
+    > 31 |   expect.soft(ok, `${id} ${expected} (실제: ${actual})`).toBe(true);
+         |                                                        ^
+      32 | }
+      33 | export function skipLine(id: string, expected: string, why: string) {
+      34 |   console.log(`${id} | 기대: ${expected} | 실제: ${why} | 건너뜀`);
+        at rec (<스크래치 폴더>/wt9df/tests/e2e/stage6-helpers.ts:31:56)
+        at tagCheck (<스크래치 폴더>/wt9df/tests/e2e/stage6-helpers.ts:58:3)
+        at <스크래치 폴더>/wt9df/tests/e2e/stage6-flow.spec.ts:151:3
+
+    Error Context: test-results/stage6-flow-T-01-T-21-T-22-T-88-T-93-T-113-대회-개최-화면/error-context.md
+
+  1 failed
+    tests/e2e/stage6-flow.spec.ts:145:1 › T-01, T-21, T-22, T-88, T-93, T-113: 대회 개최 화면 ────────────
+exit=1
+
+== 읽은 것
+- git log -1이 9df9b0d이고 추적 파일의 변경이 0개이며, 빌드는 그 폴더에서 2026-12-01 23:01:52에 만들었음
+- 출제자1로 로그인한 대회 개최 화면에서 T-93의 ①이 「없는 표지: logout」으로 실패함. 같은 시험의 나머지 줄은 통과함
+- 한계: 앞선 실행은 화면 시험 4개 파일을 모두 돌렸고(대회 화면, 응시 화면, 내 답안의 logout도 없었음), 이 보강은 대회 개최 화면의 시험 1개만 실행함(나머지 시험은 2026-11-30에 만든 시험용 대회가 이미 시작되거나 끝나 같은 상태로 실행할 수 없음). 로컬 빌드의 build-sha는 local임
+- 이 실행으로 원격 DB에 「[시험용]」 대회가 3개 생김(길이 6분, 길이 24시간, 「[시험용] 시험-시각-12012301」)
+
+== 스크립트 원문: 시험 파일은 커밋 9df9b0d의 tests/e2e/stage6-flow.spec.ts와 tests/e2e/stage6-helpers.ts 그대로임(git show 9df9b0d:tests/e2e/stage6-flow.spec.ts)

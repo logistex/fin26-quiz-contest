@@ -1,0 +1,143 @@
+사례 E12의 「나」 보강: 고치기 전 커밋 9df9b0d를 꺼내 만든 빌드에서, AI 초안이 실패한 뒤 초점이 question-body로 가지 않음을 다시 실행함
+기록 시각(한국): 2026-12-01 23:03 (date 실행). 실행 시각은 아래 출력의 date 줄에 있음
+실행한 쪽: 검토·총괄 세션(총괄04, 저자를 대신한 클로드). 실행한 곳: 저장소 밖 스크래치 폴더에 고치기 전 커밋 9df9b0d를 꺼낸 워크트리(git worktree add --detach), 그 폴더에서 npm ci와 npm run build로 만든 운영 빌드(localhost:3100), 원격 DB. 3000번 포트와 배포 앱은 쓰지 않음. .env.local은 저장소의 것을 열지 않고 복사해 썼고 실행 뒤 워크트리와 함께 지움
+보강하는 까닭: 검토 의견 13(docs/3_review/검토_261201_13.md)의 의견 1. 앞선 실행(E12_나_실행_AI실패뒤초점_9df9b0d.txt)에는 git log -1 출력이 없었고 실행 시각이 고친 커밋의 뒤였음. 이 파일은 고치기 전 커밋의 폴더에서 git log -1, 빌드, 같은 시험을 한 터미널로 실행한 출력임
+줄인 곳: 스크래치 폴더의 긴 경로만 <스크래치 폴더>로 바꿈. 빌드 출력은 끝 25줄만 둠(npm run build 2>&1 | tail -25). 그 밖의 출력은 고치지 않음
+
+== 1. 빌드(명령과 출력의 원문)
+$ TZ=Asia/Seoul date '+%Y-%m-%d %H:%M:%S %Z'
+2026-12-01 23:01:47 KST
+exit=0
+
+$ pwd | sed 's|.*/scratchpad/|<스크래치 폴더>/|'
+<스크래치 폴더>/wt9df
+exit=0
+
+$ git log -1 --oneline
+9df9b0d docs: 변경 기록의 커밋 번호를 채움(시험 실적, 개발자 매뉴얼)
+exit=0
+
+$ git status --short | wc -l
+       0
+exit=0
+
+$ npm run build 2>&1 | tail -25
+  Generating static pages using 7 workers (2/4) 
+  Generating static pages using 7 workers (3/4) 
+✓ Generating static pages using 7 workers (4/4) in 87ms
+  Finalizing page optimization ...
+
+Route (app)
+┌ ƒ /
+├ ○ /_not-found
+├ ƒ /api/attempts/[id]/leave
+├ ƒ /api/contests/[id]/ai-draft
+├ ƒ /api/contests/[id]/result
+├ ƒ /auth/callback
+├ ƒ /contests/[id]
+├ ƒ /contests/[id]/attempt
+├ ƒ /contests/[id]/leaderboard
+├ ƒ /contests/[id]/my
+├ ƒ /contests/new
+└ ƒ /role
+
+
+ƒ Proxy (Middleware)
+
+○  (Static)   prerendered as static content
+ƒ  (Dynamic)  server-rendered on demand
+
+exit=0
+
+$ cat .next/BUILD_ID; echo; TZ=Asia/Seoul date -r .next/BUILD_ID '+%Y-%m-%d %H:%M:%S %Z'
+DaS7B4e69pfK0yFXvxgDp
+2026-12-01 23:01:52 KST
+exit=0
+
+== 2. 시험(명령과 출력의 원문)
+$ TZ=Asia/Seoul date '+%Y-%m-%d %H:%M:%S %Z'
+2026-12-01 23:02:50 KST
+exit=0
+
+$ pwd | sed 's|.*/scratchpad/|<스크래치 폴더>/|'
+<스크래치 폴더>/wt9df
+exit=0
+
+$ git log -1 --oneline
+9df9b0d docs: 변경 기록의 커밋 번호를 채움(시험 실적, 개발자 매뉴얼)
+exit=0
+
+$ git status --short | wc -l
+       0
+exit=0
+
+$ cat .next/BUILD_ID; echo; TZ=Asia/Seoul date -r .next/BUILD_ID '+%Y-%m-%d %H:%M:%S %Z'
+DaS7B4e69pfK0yFXvxgDp
+2026-12-01 23:01:52 KST
+exit=0
+
+$ sed -n 20,40p 'src/app/contests/[id]/AiDraftButton.tsx'
+      });
+      result = ((await res.json()) as { result?: string }).result ?? "";
+    } catch {
+      result = "실패: AI 서비스에 연결하지 못함. 아래 칸에 손으로 문항을 넣을 수 있습니다";
+    }
+    setBusy(false);
+    // The route handler already set the one-time result cookie when it failed.
+    void result;
+    router.refresh();
+  }
+
+  return (
+    <button data-testid="ai-draft" type="button" onClick={onClick} disabled={busy}>
+      {busy ? "AI 초안을 만드는 중" : "AI 초안 만들기"}
+    </button>
+  );
+}
+exit=0
+
+$ RUN_AI=1 BASE_URL=http://localhost:3100 npx playwright test stage6-flow -g ai-draft
+
+Running 1 test using 1 worker
+
+T-48 | 기대: 10초 안의 두 번째 ai-draft 요청 → 「막힘」 | 실제: HTTP 403 막힘: AI 초안은 10초에 1번만 만들 수 있음 | 통과
+T-08 | 기대: ai-draft 1회: 초안이 1개 생기거나, result가 「실패」로 시작하고 손으로 넣는 칸을 안내함 | 실제: AI 초안 0 → 0개, result 「실패: AI 서비스가 설정되지 않음. 아래 칸에 손으로 문항을 넣을 수 있습니다」 | 통과
+T-49 | 기대: 실패하면 초점이 question-body로 감 | 실제: 초점: body | 실패
+T-104 | 기대: 실패한 동작의 result가 ^실패 | 실제: 실패: AI 서비스가 설정되지 않음. 아래 칸에 손으로 문항을 넣을 수  | 통과
+  ✘  1 tests/e2e/stage6-flow.spec.ts:392:1 › T-08, T-48, T-49: ai-draft(RUN_AI=1일 때만) (6.4s)
+
+
+  1) tests/e2e/stage6-flow.spec.ts:392:1 › T-08, T-48, T-49: ai-draft(RUN_AI=1일 때만) ────────────────
+
+    Error: T-49 실패하면 초점이 question-body로 감 (실제: 초점: body)
+
+    expect(received).toBe(expected) // Object.is equality
+
+    Expected: true
+    Received: false
+
+       at stage6-helpers.ts:31
+
+      29 | export function rec(id: string, expected: string, actual: string, ok: boolean) {
+      30 |   console.log(`${id} | 기대: ${expected} | 실제: ${actual} | ${ok ? "통과" : "실패"}`);
+    > 31 |   expect.soft(ok, `${id} ${expected} (실제: ${actual})`).toBe(true);
+         |                                                        ^
+      32 | }
+      33 | export function skipLine(id: string, expected: string, why: string) {
+      34 |   console.log(`${id} | 기대: ${expected} | 실제: ${why} | 건너뜀`);
+        at rec (<스크래치 폴더>/wt9df/tests/e2e/stage6-helpers.ts:31:56)
+        at <스크래치 폴더>/wt9df/tests/e2e/stage6-flow.spec.ts:414:5
+
+    Error Context: test-results/stage6-flow-T-08-T-48-T-49-ai-draft-RUN-AI-1일-때만-/error-context.md
+
+  1 failed
+    tests/e2e/stage6-flow.spec.ts:392:1 › T-08, T-48, T-49: ai-draft(RUN_AI=1일 때만) ─────────────────
+exit=1
+
+== 읽은 것
+- git log -1이 9df9b0d이고 추적 파일의 변경이 0개이며, 빌드는 그 폴더에서 2026-12-01 23:01:52에 만들었음
+- AI 초안이 「실패: AI 서비스가 설정되지 않음」으로 끝난 뒤 T-49가 「초점: body」로 실패함. T-48, T-08, T-104는 통과함
+- 앞선 실행과 다른 것 1개: 시험이 여는 대회(K1)를 screens-out/stage6-contests.json의 사본에서 「[시험용] 시험-시각-12012301」(4c9f2c1d-43da-4ec8-9019-2f51c42f3711, 2026-12-15 09:00 시작, 같은 날 E10 보강 실행이 만든 대회)로 바꿈. 2026-11-30의 K1은 이미 시작되어 ai-draft 단추가 없었음(바꾸기 전의 첫 실행은 23:02:07에 getByTestId('ai-draft')를 찾지 못해 끝났음). 시험 파일은 바꾸지 않음
+- 한계: 로컬에는 OpenRouter 키가 없어 「설정되지 않음」으로 실패하는 경우만 실행됨. 채점용 출제자1의 하루 20회 가운데 2026-12-01의 1회를 씀(첫 실행은 단추를 누르지 못했으므로 쓰지 않았음)
+
+== 스크립트 원문: 시험 파일은 커밋 9df9b0d의 tests/e2e/stage6-flow.spec.ts와 tests/e2e/stage6-helpers.ts 그대로임(git show 9df9b0d:tests/e2e/stage6-flow.spec.ts)

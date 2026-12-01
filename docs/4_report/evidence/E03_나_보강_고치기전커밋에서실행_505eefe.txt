@@ -1,0 +1,142 @@
+사례 E03의 「나」 보강: 고치기 전 커밋 505eefe를 꺼낸 폴더에서, 고치기 전 시험 T-31이 「지각이면 0점」이 깨진 함수를 통과시킴을 다시 실행함
+기록 시각(한국): 2026-12-01 23:01 (date 실행). 실행 시각은 아래 출력의 첫 명령(date)에 있음
+실행한 쪽: 검토·총괄 세션(총괄04, 저자를 대신한 클로드). 실행한 곳: 저장소 밖 스크래치 폴더의 워크트리(git worktree add --detach)와 임시 로컬 Postgres 17.11(127.0.0.1:54399, 실행 뒤 내림). 원격 DB와 배포 앱은 쓰지 않음
+보강하는 까닭: 검토 의견 13(docs/3_review/검토_261201_13.md)의 의견 1. 앞선 증거는 git log -1이 고친 뒤의 커밋을 보였음. 이 파일은 고치기 전 커밋을 꺼낸 폴더에서 git log -1과 같은 명령을 한 터미널로 실행한 출력임
+줄인 곳: 스크래치 폴더의 긴 경로만 <스크래치 폴더>로 바꿈. 그 밖의 출력은 고치지 않음
+
+== 명령과 출력의 원문
+$ TZ=Asia/Seoul date '+%Y-%m-%d %H:%M:%S %Z'
+2026-12-01 23:00:31 KST
+
+$ pwd | sed 's|.*/scratchpad/|<스크래치 폴더>/|'
+<스크래치 폴더>/wt505
+
+$ git log -1 --oneline
+505eefe wip: 고치기 전 상태 - 구현·시험 계획 초안이 첫 배포 전 보안 점검을 빠뜨리고 T-31이 지각 0점 위반을 놓침
+
+$ git status --short | wc -l
+       0
+
+$ grep -n '^| T-31 ' docs/TEST-PLAN.md
+117:| T-31 | R-19, R-20 | Playwright, 점검 쿼리 | Q가 C2에서 응시를 시작하고 화면의 문항 순서를 기록 → 5분 10초 기다림 → `submit-answers` | `result`가 「지각」으로 시작함. `is_late` = true, `score` = 0, 내 답안의 `my-score`는 0 |
+
+$ psql --version
+psql (PostgreSQL) 17.11 (Homebrew)
+
+$ psql -d e03 -a -f $S/sql/e03.sql
+\set ON_ERROR_STOP on
+-- 축소판 표: 응시, 문항의 정답, 응답(설계 문서의 qz_attempts, qz_private.qz_answer_keys, qz_responses에서 판정에 쓰는 열만 둠)
+create table attempts(id int primary key, started_at timestamptz not null, submitted_at timestamptz, is_late boolean, score int);
+CREATE TABLE
+create table answer_keys(question_id int primary key, correct_choice int not null);
+CREATE TABLE
+create table responses(attempt_id int, question_id int, choice int, primary key(attempt_id, question_id));
+CREATE TABLE
+insert into answer_keys select g, 1 from generate_series(1,5) g;
+INSERT 0 5
+-- 바른 제출 함수: 제한 시간 5분을 넘기면 지각이고 점수는 0(공고 2.2절 5번)
+create function submit_ok(p int) returns text language plpgsql as $$
+declare late boolean; sc int;
+begin
+  select now() > started_at + interval '5 minutes' into late from attempts where id = p;
+  select count(*) into sc from responses r join answer_keys k using (question_id) where r.attempt_id = p and r.choice = k.correct_choice;
+  if late then sc := 0; end if;
+  update attempts set submitted_at = now(), is_late = late, score = sc where id = p;
+  return case when late then '지각: 점수 ' else '제출: 점수 ' end || sc;
+end $$;
+CREATE FUNCTION
+-- 틀린 제출 함수: 지각은 표시하지만 점수를 0으로 만들지 않음(「지각이면 0점」이 깨진 구현)
+create function submit_bug(p int) returns text language plpgsql as $$
+declare late boolean; sc int;
+begin
+  select now() > started_at + interval '5 minutes' into late from attempts where id = p;
+  select count(*) into sc from responses r join answer_keys k using (question_id) where r.attempt_id = p and r.choice = k.correct_choice;
+  update attempts set submitted_at = now(), is_late = late, score = sc where id = p;
+  return case when late then '지각: 점수 ' else '제출: 점수 ' end || sc;
+end $$;
+CREATE FUNCTION
+-- 시험의 판정: 기대 결과는 두 판 모두 「result가 지각으로 시작, is_late = true, score = 0」
+create function verdict(p int, r text) returns text language sql as $$
+  select case when r like '지각%' and is_late and score = 0 then '통과' else '실패' end
+         || ' (result=' || r || ', is_late=' || is_late || ', score=' || score || ')' from attempts where id = p $$;
+CREATE FUNCTION
+-- 절차 가: 고치기 전 T-31(커밋 505eefe). 답을 고르지 않고 5분 10초 뒤에 제출
+-- 절차 나: 고친 T-31(커밋 a579c54). 정답 5개를 모두 고른 뒤 5분 5초 뒤에 제출
+-- 기다리는 대신 started_at을 그만큼 앞선 시각으로 넣음
+insert into attempts(id, started_at) values (1, now() - interval '5 minutes 10 seconds'), (2, now() - interval '5 minutes 5 seconds'),
+                                            (3, now() - interval '5 minutes 10 seconds'), (4, now() - interval '5 minutes 5 seconds');
+INSERT 0 4
+insert into responses select a, g, 1 from (values (2),(4)) v(a), generate_series(1,5) g;
+INSERT 0 10
+select '1. 틀린 함수 + 고치기 전 T-31' as 실행, verdict(1, submit_bug(1)) as 판정;
+             실행              |                       판정                        
+-------------------------------+---------------------------------------------------
+ 1. 틀린 함수 + 고치기 전 T-31 | 통과 (result=지각: 점수 0, is_late=true, score=0)
+(1 row)
+
+select '2. 틀린 함수 + 고친 T-31' as 실행, verdict(2, submit_bug(2)) as 판정;
+           실행           |                       판정                        
+--------------------------+---------------------------------------------------
+ 2. 틀린 함수 + 고친 T-31 | 실패 (result=지각: 점수 5, is_late=true, score=5)
+(1 row)
+
+select '3. 바른 함수 + 고치기 전 T-31' as 실행, verdict(3, submit_ok(3)) as 판정;
+             실행              |                       판정                        
+-------------------------------+---------------------------------------------------
+ 3. 바른 함수 + 고치기 전 T-31 | 통과 (result=지각: 점수 0, is_late=true, score=0)
+(1 row)
+
+select '4. 바른 함수 + 고친 T-31' as 실행, verdict(4, submit_ok(4)) as 판정;
+           실행           |                       판정                        
+--------------------------+---------------------------------------------------
+ 4. 바른 함수 + 고친 T-31 | 통과 (result=지각: 점수 0, is_late=true, score=0)
+(1 row)
+
+
+== 읽은 것
+- git log -1이 505eefe이고 추적 파일의 변경이 0개임
+- 그 커밋의 시험 계획 117줄의 T-31은 답을 고르지 않고 5분 10초 뒤에 제출함
+- 틀린 함수에 고치기 전 T-31의 절차를 넣으면 「통과」(점수 0), 고친 T-31의 절차를 넣으면 「실패」(점수 5)임. 바른 함수는 두 절차 모두 「통과」임
+- 한계: 함수는 판정 방식만 옮긴 축소판이고(505eefe에는 제출 함수가 없음), submit_bug는 시험이 놓치는 구현을 보이려고 검토 세션이 쓴 것임. 틀린 대상은 시험 T-31임. SQL은 2026-11-30 14:07의 증거(E03_나_실행_지각0점시험_505eefe.txt)의 출력에서 명령 줄만 뽑아 복원한 것임
+
+== 스크립트 원문: e03.sql
+\set ON_ERROR_STOP on
+-- 축소판 표: 응시, 문항의 정답, 응답(설계 문서의 qz_attempts, qz_private.qz_answer_keys, qz_responses에서 판정에 쓰는 열만 둠)
+create table attempts(id int primary key, started_at timestamptz not null, submitted_at timestamptz, is_late boolean, score int);
+create table answer_keys(question_id int primary key, correct_choice int not null);
+create table responses(attempt_id int, question_id int, choice int, primary key(attempt_id, question_id));
+insert into answer_keys select g, 1 from generate_series(1,5) g;
+-- 바른 제출 함수: 제한 시간 5분을 넘기면 지각이고 점수는 0(공고 2.2절 5번)
+create function submit_ok(p int) returns text language plpgsql as $$
+declare late boolean; sc int;
+begin
+  select now() > started_at + interval '5 minutes' into late from attempts where id = p;
+  select count(*) into sc from responses r join answer_keys k using (question_id) where r.attempt_id = p and r.choice = k.correct_choice;
+  if late then sc := 0; end if;
+  update attempts set submitted_at = now(), is_late = late, score = sc where id = p;
+  return case when late then '지각: 점수 ' else '제출: 점수 ' end || sc;
+end $$;
+-- 틀린 제출 함수: 지각은 표시하지만 점수를 0으로 만들지 않음(「지각이면 0점」이 깨진 구현)
+create function submit_bug(p int) returns text language plpgsql as $$
+declare late boolean; sc int;
+begin
+  select now() > started_at + interval '5 minutes' into late from attempts where id = p;
+  select count(*) into sc from responses r join answer_keys k using (question_id) where r.attempt_id = p and r.choice = k.correct_choice;
+  update attempts set submitted_at = now(), is_late = late, score = sc where id = p;
+  return case when late then '지각: 점수 ' else '제출: 점수 ' end || sc;
+end $$;
+-- 시험의 판정: 기대 결과는 두 판 모두 「result가 지각으로 시작, is_late = true, score = 0」
+create function verdict(p int, r text) returns text language sql as $$
+  select case when r like '지각%' and is_late and score = 0 then '통과' else '실패' end
+         || ' (result=' || r || ', is_late=' || is_late || ', score=' || score || ')' from attempts where id = p $$;
+-- 절차 가: 고치기 전 T-31(커밋 505eefe). 답을 고르지 않고 5분 10초 뒤에 제출
+-- 절차 나: 고친 T-31(커밋 a579c54). 정답 5개를 모두 고른 뒤 5분 5초 뒤에 제출
+-- 기다리는 대신 started_at을 그만큼 앞선 시각으로 넣음
+insert into attempts(id, started_at) values (1, now() - interval '5 minutes 10 seconds'), (2, now() - interval '5 minutes 5 seconds'),
+                                            (3, now() - interval '5 minutes 10 seconds'), (4, now() - interval '5 minutes 5 seconds');
+insert into responses select a, g, 1 from (values (2),(4)) v(a), generate_series(1,5) g;
+select '1. 틀린 함수 + 고치기 전 T-31' as 실행, verdict(1, submit_bug(1)) as 판정;
+select '2. 틀린 함수 + 고친 T-31' as 실행, verdict(2, submit_bug(2)) as 판정;
+select '3. 바른 함수 + 고치기 전 T-31' as 실행, verdict(3, submit_ok(3)) as 판정;
+select '4. 바른 함수 + 고친 T-31' as 실행, verdict(4, submit_ok(4)) as 판정;
+
