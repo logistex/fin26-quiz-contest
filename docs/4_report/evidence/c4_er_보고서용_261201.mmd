@@ -11,7 +11,7 @@ erDiagram
   qz_questions ||--o| qz_answer_keys : "question_id"
 
   qz_profiles {
-    uuid user_id PK
+    uuid user_id PK, FK
     text display_name
     text role "setter | player"
     timestamptz created_at
@@ -25,7 +25,7 @@ erDiagram
     timestamptz created_at
   }
   qz_sources {
-    uuid contest_id PK
+    uuid contest_id PK, FK
     text body
     timestamptz updated_at
   }
@@ -54,17 +54,17 @@ erDiagram
     timestamptz last_leave_at
   }
   qz_responses {
-    uuid attempt_id PK
-    uuid question_id PK
+    uuid attempt_id PK, FK
+    uuid question_id PK, FK
     smallint choice "1~4"
     timestamptz saved_at
   }
   qz_answer_keys {
-    uuid question_id PK "qz_private 스키마"
+    uuid question_id PK, FK "qz_private 스키마"
     smallint correct_choice "1~4"
   }
   qz_ai_calls {
-    uuid user_id PK
+    uuid user_id PK, FK
     timestamptz last_called_at
     date day
     integer day_count
