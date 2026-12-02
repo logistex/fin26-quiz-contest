@@ -1,0 +1,43 @@
+# 2026-12-02 11:03 KST 매뉴얼 2개의 틀린 곳 3개를 코드와 대조함(고치기 전). 2차 검토의 서브에이전트(general-purpose, 2026-12-02 10:56 호출)가 찾았고 수행03이 아래 명령으로 확인함
+# 고치기 전 상태의 커밋: 사용자 매뉴얼 5d9f117 docs: 변경 기록의 커밋 번호를 채움(READM, 개발자 매뉴얼 9df9b0d docs: 변경 기록의 커밋 번호를 채움(시�
+
+## 1. 사용자 매뉴얼 2.1절: 「로그인 안내와 로그아웃은 … 모든 화면의 제목 위에 보임」
+$ git show HEAD:docs/2_단계문서/9_매뉴얼_사용자.md | grep -n "제목 위"
+32:5. 첫 화면에 「<표시 이름>(출제자)로 로그인했습니다.」와 「로그아웃」, 「새 대회 열기」가 보임. 로그인 안내와 「로그아웃」은 로그인한 동안 모든 화면의 제목 위에 보임
+$ sed -n 19,21p src/app/page.tsx  (첫 화면은 제목과 안내 글의 아래에 그림)
+      <h1>대회 목록</h1>
+      <p className="lead">출제자가 대회를 열고, 응시자는 5분 안에 풀며, 누구나 순위표를 볼 수 있습니다.</p>
+      {viewer.profile ? <SessionBar viewer={viewer} /> : <LoginForm />}
+
+## 2. 사용자 매뉴얼 2.3절: 문항 양식의 칸 순서(근거 문장 → 출처 → 판단 기준으로 적음)
+$ git show HEAD:docs/2_단계문서/9_매뉴얼_사용자.md | grep -n "판단 기준\|근거 문장" | head -6
+44:4. 「자료(문항의 근거 문장을 따올 글)」에 문항의 근거가 될 글을 넣음. 자료는 대회 화면에서 넣어도 됨
+53:3. 「근거 문장(자료에서 그대로 따옴)」에 자료의 문장을 그대로 넣고, 「근거의 출처(자료를 어디서 가져왔는지)」를 넣음
+54:4. 본문에 최상급 표현이 있으면 「판단 기준(최상급 표현이 있으면 무엇으로, 언제 기준인지 적음)」을 넣음
+61:- 승인 조건(근거 문장, 출처, 판단 기준, 서로 다른 선택지)은 [2_PRD.md](2_PRD.md) 4.2절의 R-42~R-47에 있음
+$ grep -n -o "data-testid=\"question-[a-z-]*\"" src/app/contests/[id]/SetterPanel.tsx  (화면은 판단 기준 → 근거 문장 → 출처)
+40:data-testid="question-body"
+50:data-testid="question-correct"
+54:data-testid="question-criterion"
+58:data-testid="question-evidence"
+62:data-testid="question-evidence-source"
+65:data-testid="question-save"
+83:data-testid="question-approve"
+
+## 3. 개발자 매뉴얼 5장 결론: 「확인 스크립트 4개 … Playwright 시험 3개」
+$ git show HEAD:docs/2_단계문서/9_매뉴얼_개발자.md | grep -n "확인 스크립트 4개"
+82:- 결론: 시험은 확인 스크립트 4개(DB 함수와 REST에 직접 요청)와 Playwright 시험 3개(화면)로 실행함. 시험의 환경, 데이터,
+$ git ls-tree --name-only 5d9f117 scripts/ tests/e2e/ | grep "check-\|spec.ts"  (고치기 전 판의 파일)
+scripts/check-p05.mjs
+scripts/check-p06.mjs
+scripts/check-p10-flow.mjs
+scripts/check-rules-2.mjs
+scripts/check-rules.mjs
+tests/e2e/result-message.spec.ts
+tests/e2e/screens.spec.ts
+tests/e2e/setter-flow.spec.ts
+tests/e2e/stage6-basic.spec.ts
+tests/e2e/stage6-flow.spec.ts
+tests/e2e/stage6-public.spec.ts
+tests/e2e/stage6-role.spec.ts
+tests/e2e/stage6-short.spec.ts
