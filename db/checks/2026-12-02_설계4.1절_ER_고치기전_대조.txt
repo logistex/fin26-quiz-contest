@@ -1,0 +1,392 @@
+# 2026-12-02 10:32 KST 설계 4.1절 ER 다이어그램과 db/schema.sql, 보고서 판(.mmd)의 대조(고치기 전). 고치기 전 상태의 커밋: 085b220(3_설계.md를 마지막으로 고친 커밋), 대조한 때의 HEAD d357157
+# 2026-12-02 10:29 KST
+## 1번: 설계 4.1절의 mermaid 블록(고치기 전)과 .mmd의 비교
+$ awk (4.1절의 ```mermaid 블록을 뽑음) > before.mmd
+      71 /private/tmp/claude-501/-Users-logistex-Library-CloudStorage-SynologyDrive-gDrive----yr26-DS26-vibe-coding-for-DSMP----yr26-2-wk13-----/93d99651-4425-4e6f-8086-0d7c18f38c67/scratchpad/s03/before.mmd
+      71 docs/4_report/evidence/c4_er_????_261201.mmd
+     142 total
+$ diff before.mmd .mmd ; echo exit=$?
+2a3
+>   qz_profiles ||--o| qz_ai_calls : "user_id"
+4,6d4
+<   qz_contests ||--o| qz_sources : "contest_id"
+<   qz_contests ||--o{ qz_questions : "contest_id"
+<   qz_contests ||--o{ qz_attempts : "contest_id"
+7a6,8
+>   qz_contests ||--o{ qz_attempts : "contest_id"
+>   qz_contests ||--o{ qz_questions : "contest_id"
+>   qz_contests ||--o| qz_sources : "contest_id"
+10,11c11
+<   qz_questions ||--|| qz_answer_keys : "question_id"
+<   qz_profiles ||--o{ qz_ai_calls : "user_id"
+---
+>   qz_questions ||--o| qz_answer_keys : "question_id"
+14c14
+<     uuid user_id PK
+---
+>     uuid user_id PK, FK
+28c28
+<     uuid contest_id PK
+---
+>     uuid contest_id PK, FK
+57,58c57,58
+<     uuid attempt_id PK
+<     uuid question_id PK
+---
+>     uuid attempt_id PK, FK
+>     uuid question_id PK, FK
+63c63
+<     uuid question_id PK "qz_private 스키마"
+---
+>     uuid question_id PK, FK "qz_private 스키마"
+67c67
+<     uuid user_id PK
+---
+>     uuid user_id PK, FK
+exit=1
+$ diff <(sort before.mmd) <(sort .mmd)  (줄의 순서를 빼고 비교)
+32c32
+<     uuid attempt_id PK
+---
+>     uuid attempt_id PK, FK
+35c35
+<     uuid contest_id PK
+---
+>     uuid contest_id PK, FK
+40,41c40,41
+<     uuid question_id PK
+<     uuid question_id PK "qz_private 스키마"
+---
+>     uuid question_id PK, FK
+>     uuid question_id PK, FK "qz_private 스키마"
+43,44c43,44
+<     uuid user_id PK
+<     uuid user_id PK
+---
+>     uuid user_id PK, FK
+>     uuid user_id PK, FK
+55d54
+<   qz_profiles ||--o{ qz_ai_calls : "user_id"
+57a57
+>   qz_profiles ||--o| qz_ai_calls : "user_id"
+60c60
+<   qz_questions ||--|| qz_answer_keys : "question_id"
+---
+>   qz_questions ||--o| qz_answer_keys : "question_id"
+exit=1
+$ tail -c 20 .mmd | xxd ; file
+00000000: 7465 6765 7220 6461 795f 636f 756e 740a  teger day_count.
+00000010: 2020 7d0a                                  }.
+docs/4_report/evidence/c4_er_보고서용_261201.mmd: Unicode text, UTF-8 text
+0
+
+## 2번: db/schema.sql의 테이블 정의
+$ grep -n "create schema" ; sed -n 30,130p db/schema.sql
+-- 1장. 스키마 qz_private (설계 3.4절, 0001)
+--   정답 테이블과 도우미 함수, 트리거 함수를 두며 API에 노출하지 않음
+-- ============================================================
+
+create schema qz_private;
+revoke all on schema qz_private from public, anon, authenticated;
+
+-- ============================================================
+-- 2장. 테이블 8개와 제약 (설계 4.2절, 0001)
+--   공고 2.7.3항에서 바꾼 것: 정답 correct_choice를 qz_questions에서 떼어
+--   qz_private.qz_answer_keys로 옮김. 더한 테이블은 qz_sources, qz_ai_calls임(README.md 3장)
+-- ============================================================
+
+create table public.qz_profiles (
+  user_id      uuid primary key references auth.users (id),
+  display_name text not null
+    check (char_length(btrim(display_name)) between 1 and 30
+           and position('@' in display_name) = 0),
+  role         text not null check (role in ('setter', 'player')),
+  created_at   timestamptz not null default now()
+);
+
+create table public.qz_contests (
+  id         uuid primary key default gen_random_uuid(),
+  setter_id  uuid not null references public.qz_profiles (user_id),
+  title      text not null check (char_length(title) between 1 and 100),
+  starts_at  timestamptz not null,
+  ends_at    timestamptz not null,
+  created_at timestamptz not null default now(),
+  constraint qz_contests_duration_check
+    check (ends_at - starts_at between interval '6 minutes' and interval '24 hours')
+);
+
+create table public.qz_sources (
+  contest_id uuid primary key references public.qz_contests (id),
+  body       text not null check (char_length(body) between 1 and 20000),
+  updated_at timestamptz not null default now()
+);
+
+-- choices: 빈 배열('{}')은 array_ndims 등이 null을 내어 CHECK를 통과하므로 전체를 "is true"로 감쌈.
+-- 하한이 1이 아닌 배열('[0:3]={...}')은 choices[4]가 null이 되므로 array_lower = 1도 검사함
+create table public.qz_questions (
+  id              uuid primary key default gen_random_uuid(),
+  contest_id      uuid not null references public.qz_contests (id),
+  body            text not null check (char_length(body) between 1 and 1000),
+  choices         text[] not null,
+  approved        boolean not null default false,
+  criterion       text not null default '' check (char_length(criterion) <= 1000),
+  evidence        text not null default '' check (char_length(evidence) <= 1000),
+  evidence_source text not null default '' check (char_length(evidence_source) <= 1000),
+  origin          text not null default 'manual' check (origin in ('manual', 'ai')),
+  created_at      timestamptz not null default now(),
+  constraint qz_questions_choices_check check ((
+        array_ndims(choices) = 1
+    and array_lower(choices, 1) = 1
+    and array_length(choices, 1) = 4
+    and array_position(choices, null) is null
+    and char_length(choices[1]) between 1 and 200
+    and char_length(choices[2]) between 1 and 200
+    and char_length(choices[3]) between 1 and 200
+    and char_length(choices[4]) between 1 and 200
+  ) is true)
+);
+
+create table public.qz_attempts (
+  id             uuid primary key default gen_random_uuid(),
+  contest_id     uuid not null references public.qz_contests (id),
+  player_id      uuid not null references public.qz_profiles (user_id),
+  started_at     timestamptz not null default now(),
+  submitted_at   timestamptz,
+  score          integer,
+  is_late        boolean not null default false,
+  question_order jsonb not null,
+  leave_count    integer not null default 0 check (leave_count >= 0),
+  last_leave_at  timestamptz,
+  constraint qz_attempts_contest_player_key unique (contest_id, player_id)
+);
+
+create table public.qz_responses (
+  attempt_id  uuid not null references public.qz_attempts (id),
+  question_id uuid not null references public.qz_questions (id),
+  choice      smallint not null check (choice between 1 and 4),
+  saved_at    timestamptz not null default now(),
+  primary key (attempt_id, question_id)
+);
+
+create table public.qz_ai_calls (
+  user_id        uuid primary key references public.qz_profiles (user_id),
+  last_called_at timestamptz not null default now(),
+  day            date not null,
+  day_count      integer not null default 0 check (day_count >= 0)
+);
+
+create table qz_private.qz_answer_keys (
+  question_id    uuid primary key references public.qz_questions (id) on delete cascade,
+  correct_choice smallint not null check (correct_choice between 1 and 4)
+);
+
+-- ============================================================
+-- 3장. RLS와 정책 2개 (설계 4.3절, 0001)
+--   8개 테이블 모두 RLS를 켜고 읽기 정책 2개만 둠. 쓰기 정책은 없음(쓰기는 7장의 함수로만 함)
+$ grep -n -iE "alter table.*(add|drop|alter) |add column|add constraint|foreign key|unique" db/schema.sql
+105:  constraint qz_attempts_contest_player_key unique (contest_id, player_id)
+475:  when unique_violation then
+856:  when unique_violation then raise exception '막힘: 이미 응시했음';
+
+## 2번(이어서): 관계의 수를 정하는 근거
+$ grep -n "qz_ai_calls" db/schema.sql
+40:--   qz_private.qz_answer_keys로 옮김. 더한 테이블은 qz_sources, qz_ai_calls임(README.md 3장)
+116:create table public.qz_ai_calls (
+139:alter table public.qz_ai_calls       enable row level security;
+167:revoke all on table public.qz_ai_calls       from anon, authenticated, public;
+1063:  select last_called_at, day, day_count into v_call from public.qz_ai_calls where user_id = v_uid for update;
+1071:    update public.qz_ai_calls
+1077:    insert into public.qz_ai_calls (user_id, last_called_at, day, day_count) values (v_uid, now(), v_today, 1);
+$ grep -n "qz_answer_keys" db/schema.sql
+40:--   qz_private.qz_answer_keys로 옮김. 더한 테이블은 qz_sources, qz_ai_calls임(README.md 3장)
+123:create table qz_private.qz_answer_keys (
+140:alter table qz_private.qz_answer_keys enable row level security;
+168:revoke all on table qz_private.qz_answer_keys from anon, authenticated, public;
+391:-- qz_answer_keys_lock_after_start: 문항이 속한 대회의 시작 뒤 정답 행 쓰기(insert, update, delete)와
+394:create function qz_private.qz_answer_keys_lock_after_start()
+428:revoke all on function qz_private.qz_answer_keys_lock_after_start() from public, anon, authenticated;
+430:create trigger qz_answer_keys_lock_after_start
+431:  before insert or update or delete on qz_private.qz_answer_keys
+432:  for each row execute function qz_private.qz_answer_keys_lock_after_start();
+622:    insert into qz_private.qz_answer_keys (question_id, correct_choice) values (v_id, p_correct);
+630:    insert into qz_private.qz_answer_keys (question_id, correct_choice) values (v_id, p_correct)
+688:  if not exists (select 1 from qz_private.qz_answer_keys k where k.question_id = p_question_id) then
+748:        left join qz_private.qz_answer_keys k on k.question_id = q.id
+956:      join qz_private.qz_answer_keys k on k.question_id = r.question_id
+1009:        left join qz_private.qz_answer_keys k on k.question_id = q.id), '[]'::jsonb)
+$ grep -n -i "constraint trigger\|deferrable" db/schema.sql ; echo exit=$?
+exit=1
+
+## 5번: 4.1절을 가리키는 곳
+$ git grep -n -e "4\.1절" -e "ER" -e "erDiagram" -- . ":!docs/기말_교수_쪽지용.csv" ":!.env*" | grep -v "^docs/3_review/검토 기록부" | cut -c1-260
+.gitignore:21:# 대화 기록과 제출용 압축 파일(공고 4.1절 6번)
+db/checks/2026-11-30_P02_P11_적용뒤점검.txt:22:qz_ 밖: INFO 같은 경고 18건(다른 앱의 표), WARN 2건(public.rls_auto_enable()를 anon과 authenticated가 실행 가능, SECURITY DEFINER). 다른 앱의 함수이므로 고치지 않음(CLAUDE.md 
+db/migrations/0001_qz_tables.sql:4:-- 만드는 것(설계 4.1절~4.3절, 구현 계획 P-02)
+docs/2_단계문서/0_착수계획.md:85:| ER 다이어그램 | 설계에서 만들고 12/8에 마감 판에 맞춤 |
+docs/2_단계문서/0_착수계획.md:100:| 3. 설계 | 설계 문서, ER 다이어그램 | 수행 세션, security-reviewer |
+docs/2_단계문서/0_착수계획.md:229:- 세 세션 모두 지우거나 고치지 않고, 작업을 마친 뒤 내보내 대화 기록으로 제출함(공고 4.1절 6번)
+docs/2_단계문서/0_착수계획.md:267:| 11/30(월) | 11/29(PRD 태그 `FIN_01_01` 12:15, 설계 태그 `FIN_03_01` 12:44) | 탐색, PRD, 설계(B1~B9, ER 다이어그램) | PRD와 설계를 공고 2장과 대조해 검토 | 검토 의견의 수용 여부�
+docs/2_단계문서/0_착수계획_단편.md:29:| 4. | DB 설계 | 3.3절 6번 | ER 다이어그램, 테이블별 열과 제약, 2.7.3항 대비 추가 구조 |
+docs/2_단계문서/0_착수계획_단편.md:68:- 캡처는 공개 전에 키, 토큰, 이메일, 다른 세션 목록이 보이는지 확인함. 저장소는 12/15에 공개되기 때문임(공고 4.1절 1번)
+docs/2_단계문서/0_착수계획_단편.md:69:- 대화 기록은 과제에 쓴 세션을 모두 보존하고, 세션마다 작업을 모두 마친 뒤 내보냄. 내보낸 뒤 그 세션에서 더 작업하면 다시 내보내고, 1시간에 6회까지만 �
+docs/2_단계문서/0_착수계획_단편.md:70:- 이 논의 세션에서는 코드를 만들지 않음. 이 세션에는 학생이 볼 수 없는 자료와 계정 정보가 들어 있어 4.1절과 부딪히기 때문임(공개 판에서 지움: 자료의 이�
+docs/2_단계문서/0_착수계획_단편.md:116:- (공개 판에서 지움: 학생이 볼 수 없는 자료에 관한 불릿 2개. 그 자료를 쓰지 않는다는 결정은 4.1절에 있음)
+docs/2_단계문서/0_착수계획_단편.md:150:- 커밋을 합치거나 이력을 덮어쓰지 않음. 증거로 든 커밋은 `final`의 이력에 있어야 함(공고 4.1절 1번)
+docs/2_단계문서/0_착수계획_단편.md:226:- 보고서 PDF는 `final` 전에 저장소 `docs/4_report/`에 커밋함. 마감 뒤에 커밋하면 3.2절 1번 ①에 걸림(공고 4.1절 5번)
+docs/2_단계문서/2_PRD.md:312:| 11/30(월) | 탐색, PRD, 설계(ER 다이어그램 포함) | 착수 계획 8.4절 |
+docs/2_단계문서/2_PRD.md:322:| 12/15(화) 08:00까지 | 저장소를 공개로 바꿈 | 공고 4.1절 1번 |
+docs/2_단계문서/2_PRD.md:401:| 2026-11-29 | 3단계(설계 검토, 신 교수의 문제 제기) | 4.2절 R-70 | 정답을 문항 테이블에서 떼어 노출하지 않는 스키마의 테이블로 옮기기로 함(검토_261129_10.md 10장). 같은 테이
+docs/2_단계문서/3_설계.md:80:### 4.1 ER 다이어그램
+docs/2_단계문서/3_설계.md:86:erDiagram
+docs/2_단계문서/3_설계.md:641:| S-17 `schema.sql`의 범위와 계정 스크립트 | 하 | 수용 | 저장소 점검(공고 3.1.1항), 저장소 공개(공고 4.1절 1번) | 3.5절, 4.4절 끝 |
+docs/2_단계문서/3_설계.md:653:| 2026-11-29 | 3단계(설계 검토) | 3.3절, 3.4절(새로 둠), 3.5절(번호 바뀜), 4.1절~4.4절, 5장 Q-03, Q-07, 6.1절~6.3절, 7장 R-04, R-15, R-17, R-24, R-36, R-38, R-39, R-42~R-45, R-64, R-65, 10장, 11장 | �
+docs/2_단계문서/3_설계.md:655:| 2026-11-29 | 3단계(설계 검토, 신 교수의 문제 제기) | 3.4절, 4.1절(ER), 4.2절, 4.3절(정답 테이블의 권한과 트리거 `qz_answer_keys_lock_after_start`), 4.4절(정답을 다루는 함수 5개, `sch
+docs/2_단계문서/4_구현계획.md:58:| P-02 | 테이블 8개, 제약, RLS, 정책 2개, 권한 회수와 부여, 스키마 `qz_private`와 도우미 함수 `parse_kst`, `norm`, `has_superlative`(설계 4.1절~4.3절). SQL은 `db/migrations/`에 파일로 �
+docs/2_단계문서/4_구현계획.md:106:- DB 함수에는 처음부터 설계 4.4절의 검사와 실행 권한 회수를 넣고, 트리거는 함수보다 먼저 만듦(4.1절 결론)
+docs/2_단계문서/4_구현계획.md:115:| 2026-11-29 | 4단계(security-reviewer의 검토, `docs/PLAN_보안검토_초안.md`) | 2장 전역 제약 4개 행, 3장 첫 행, 4.1절 결론, P-02, P-03, P-05~P-13, P-16(P-11을 P-02 뒤로 옮김), 6장 | 첫 �
+docs/2_단계문서/4_구현계획.md:124:| 2026-11-30 | 5단계(묶음 A의 끝, 검토 기록부 O-48) | 1장 결론, 4.1절~4.3절 제목의 날짜 | 신 교수가 일정을 앞당기기로 함. 묶음 A의 코드는 11/30에 마침. 묶음 B와 C는 날짜
+docs/2_단계문서/4_구현계획_보안검토_초안.md:24:| 2 | 중 | P-11(68줄), 4.1절 결론(47줄) | 트리거 6개가 묶음 B에 있어 첫 배포에 두 번째 벽이 없음(설계 4.3절, R-15, R-17, R-36). P-11은 「나중에 검사를 더하면 
+docs/2_단계문서/5_시험계획.md:184:| T-62 | R-38, S-2 | 점검 쿼리 | 아래 4.1절의 SQL(원문 S-2 그대로) | 설계 4.4절의 「부를 수 있는 역할」과 같음: `qz_contest_status`와 `qz_leaderboard`는 `anon`과 `authenticated`, 나머�
+docs/2_단계문서/8_기술보고서.md:35:| ER 다이어그램 | [3_설계.md](3_설계.md) 4.1절 |
+docs/2_단계문서/9_매뉴얼_개발자.md:55:- 결론: `db/migrations/`의 파일을 번호 순서대로 적용하며, 순서는 테이블, 트리거, 함수임([4_구현계획.md](4_구현계획.md) 4.1절)
+docs/2_단계문서/9_매뉴얼_개발자.md:59:- 함수를 적용할 때마다 S-2 점검 쿼리로 권한을 대조함([5_시험계획.md](5_시험계획.md) 4.1절)
+docs/2_단계문서/9_매뉴얼_사용자.md:142:| 쓰는 법 | 이 장의 4.1절~4.2절, [README.md](../../README.md) 1장 |
+docs/3_review/검토_261129_01.md:41:- 근거: 공고 4.1절 6번의 「대화 기록은 저장소에 커밋하지 말아야 함」
+docs/3_review/검토_261129_01.md:66:| 의견 2(하) | 수용 | 공고 4.1절 6번이 대화 기록의 커밋을 금지하므로 받아들임. `.gitignore`에 `session-export-*.zip`, `*_대화기록.zip`, `*_저장소.zip`, `.vercel`을 더함 |
+docs/3_review/검토_261129_10.md:62:| 설계 문서에서 바뀌는 곳 | 없음 | 4.1절(ER 다이어그램), 4.2절(테이블), 4.3절(권한과 트리거), 4.4절(정답을 읽고 쓰는 함수: 문항 저장, 승인, 출제자 화면, 제출의 채점, �
+docs/3_review/검토_261129_10_독립검토_원문.md:93:  - 4.1절 ER: `qz_questions`에서 `correct_choice`를 뺌. `qz_answer_keys {uuid question_id PK, smallint correct_choice}`와 관계 `qz_questions ||--|| qz_answer_keys`를 더함. 머메이드 이름�
+docs/3_review/검토_261129_11.md:21:| 첫 묶음이 기본 기능 8개의 최소 판과 첫 배포인지, 신 교수가 할 일의 표 | 구현 계획 4.1절과 5장을 읽음 | 묶음 A가 태스크 11개(P-01~P-11)이며 P-10이 기본 기능 ①~⑧과 보
+docs/3_review/검토_261129_11.md:26:- 지적 1~8(구현 계획): 구현 계획 2장 30~33줄, 4.1절의 결론, P-03, P-09, P-10, P-11의 행을 읽음. 트리거(P-11)가 P-02 바로 뒤로 옮겨졌고, 함수를 만드는 태스크 7개의 완료 확인에
+docs/3_review/검토_261129_11.md:37:| 1 | 하 | 구현 계획 1장 7줄, 4.1절 제목 | 묶음 A의 기간이 1장은 「12/2~12/3」, 4.1절 제목은 「12/1~12/3」임 | 한 값으로 맞춤 |
+docs/3_review/검토_261201_14_원문A.md:21:| 6번(DB 설계, ER 다이어그램) | 4.1절 그림10, 표12, 표13 | 채움(그림을 열어 테이블 8개와 열 43개를 `db/schema.sql`과 대조함) | 6 |
+docs/3_review/검토_261201_14_원문B.md:114:- 범위 밖에서 읽은 것 1개: 공고 4.1절 5번은 보고서를 「저장소에도 `report/`에 함께 두어야 함」이라고 적었는데 저장소에 `report/` 폴더가 없음(`ls -d report` → 없음
+docs/3_review/검토_261201_14_원문C_맞춤법.tsv:17:460	지시 대상(판단 필요)	문서마다의 경로를	문서별 경로를	report-writing 4.1절(같은 뜻과 조사를 겹쳐 쓰지 않음), CLAUDE.md 6.1절 5번
+docs/3_review/검토_261201_14_원문C_맞춤법.tsv:20:467	맞춤법(판단 필요)	문항 자료)를 제안을	문항 자료)는 제안을	목적격 조사가 겹침(grammar-checker 조사 사용, report-writing 4.1절)
+docs/3_review/검토_261201_14_원문C_맞춤법.tsv:22:558	표기 통일(판단 필요)	85%를 넘음(	85%를 넘었음(	report-writing 4.1절(실행한 결과는 과거형), 같은 열의 563줄은 「넘었음」
+docs/3_review/검토_261201_14_원문C_맞춤법.tsv:25:600	종결어미(판단 필요)	2026-12-01에 그림(원문	2026-12-01에 그렸음(원문	「그림」이 명사와 겹쳐 읽힘, report-writing 4.1절(실행한 결과는 과거형)
+docs/3_review/검토_기록부.md:184:| F-28의 진행 | 2026-11-30 14:59: 노출된 값은 2026-11-30에 만든 OpenRouter 키 `fin26-quiz-contest`임(쪽지 파일 첫 줄의 끝 3자리와 OpenRouter 목록의 끝 3자리가 같음. 값은 읽지 않았음)
+docs/3_review/검토_기록부.md:260:| O-79 | 2026-12-01 15:29(`date` 실행): 보고서 본문의 준비. 신 교수의 말(2026-12-01 「보고서 작성을 시작했나?」)에 「아직 시작하지 않았음」으로 답함: 2026-11-30 밤에 「보고�
+docs/3_review/검토_기록부.md:262:| O-80 | 2026-12-01 15:38: 스킬이 오기 전에 채울 수 있는 것 3개를 채움. ① 사례 E05의 고친 커밋은 `dd0672c`임(`git log -S`로 찾음) ② ER 다이어그램: 설계 문서 4.1절의 원문을 그
+docs/3_review/검토_기록부.md:265:| O-82 | 2026-12-01 16:55(`date` 실행): 보고서 본문을 쓰는 방식과 경과. ① 본문을 쓰는 쪽과 검토하는 쪽을 나눔. 새 세션 「[에어] 기말과제 보고서01」을 열려 했으나 호출�
+docs/3_review/검토_기록부.md:280:| O-95 | 2026-12-02 10:20(`date` 실행): 신 교수의 말 3개(2026-12-02, 총괄04 세션). ① 「내가 보기에 재사용성은 둘 다 공통적인 것이고, 맥락의 분리 여부와 병렬 실행의 가능성�
+docs/3_review/검토_기록부.md:281:| O-96 | 2026-12-02 10:23(`date` 실행): 신 교수의 질문(「지금 보니 구현 단계에서 병렬 수행이 가능했던 서브에이전트가 있었나?」). 태스크 11개의 대표 커밋이 고친 파일을 �
+docs/3_review/인계_총괄04.md:66:   - 설계 문서 4.1절의 ER 다이어그램 원문을 `docs/4_report/evidence/c4_er_보고서용_261201.mmd`대로 고침
+docs/4_report/evidence/E03_다_계획_고친뒤_a579c54.txt:19:# 묶음 A의 태스크 행(4.1절 제목과 4.2절 제목 사이)에서 권한 회수와 점검 시험을 가리키는 줄 번호
+docs/4_report/evidence/E04_나_계획_첫배포점검_505eefe.txt:16:# 묶음 A(4.1절 제목과 4.2절 제목 사이)의 태스크 행 가운데 권한 회수나 점검 시험(T-62, T-65, T-117, T-119)을 가리키는 행
+docs/4_report/evidence/E04_다_계획_첫배포점검_a579c54.txt:16:# 묶음 A(4.1절 제목과 4.2절 제목 사이)의 태스크 행 가운데 권한 회수나 점검 시험(T-62, T-65, T-117, T-119)을 가리키는 행
+docs/4_report/evidence/c4_er_보고서용_261201.mmd:1:erDiagram
+docs/4_report/evidence/목록.md:28:| E04 | 위와 같음 | [에어] 기말과제 수행01 | 구현 계획 초안이 함수 실행 권한의 점검(S-2), 트리거 6개, 사용자별 화면의 캐시 확인, 번들의 키 점검을 묶음 B(12/4~12/6)에 두�
+docs/4_report/evidence/목록.md:90:- ER 다이어그램을 그림으로 만듦(같은 시각): `c4_er_설계_4fdd8b2.png`. 설계 문서 4.1절의 다이어그램 원문(86줄~156줄, 마지막으로 바뀐 커밋 `4fdd8b2`)을 그대로 그렸음. 5장의 �
+docs/4_report/evidence/목록.md:117:- ER 다이어그램을 보고서용으로 다시 그림(2026-12-01 16:52, 총괄03): `c4_er_보고서용_261201.png`(원문은 `c4_er_보고서용_261201.mmd`). 독립 검토(하위 에이전트)의 의견으로 `c4_er_설
+docs/4_report/evidence/목록.md:119:- 보고서용 ER 다이어그램을 1번 더 고침(2026-12-01 16:55, 총괄03): 기본 키이면서 다른 테이블을 가리키는 열 6개(`qz_profiles.user_id`, `qz_sources.contest_id`, `qz_ai_calls.user_id`, `qz_resp
+docs/4_report/evidence/목록.md:144:| ER 다이어그램 | 3.3절 6번 | 11/30(초안), 12/8(최종) | `c4_er_초안.png`, `c4_er_최종.png` | | |
+docs/4_report/보고서_초안.md:542:  | 3단계(설계 검토) | PRD R-70 | 정답을 API에 노출하지 않는 스키마의 테이블로 옮기기로 함(이 보고서 4.3절) | 설계 3.4절, 4.1절~4.5절, `README.md` 3장 | `4fdd8b2` |
+docs/4_report/보고서_초안.md:605:- DB는 테이블 8개로 이루어지며, 공고 2.7.3항의 테이블 5개에 열 12개와 테이블 3개(정답 열 1개를 옮겨 담아 API에 노출하지 않는 스키마에 둔 테이블 1개 포함)를 더했음(4
+docs/4_report/보고서_초안.md:617:![ER 다이어그램](evidence/c4_er_보고서용_261201.png)
+docs/4_report/보고서_초안.md:619:그림10. 테이블 8개와 Supabase의 사용자 테이블(`auth_users`)의 관계. 출처: 설계 문서(`docs/2_단계문서/3_설계.md`) 4.1절의 다이어그램 원문에서 관계 2개의 수와 FK 표시 6개를 �
+docs/4_report/보고서_초안.md:1228:  - 구현 계획 4.1절은 “표의 순서대로 함”이라고 적었고, 표에는 「맡을 에이전트」 칸만 있고 함께 실행할 묶음과 고칠 파일을 적는 칸이 없었음(`docs/2_단계문서/4_�
+docs/4_report/보고서_초안.md:2492:- 이 부록은 본문에 적은 세션, 커밋, 증거 파일을 제출물에서 찾을 수 있게 목록으로 적음(공고 3.2절 13번, 공고 4.1절 1번과 6번)
+docs/4_report/보고서_초안.md:2550:| 2026-12-01 | 다음 커밋 | 2장~8장 | 독립 검토의 의견 47개(2장~4장 24개, 5장~8장 23개) 가운데 미룬 1개(표의 들여쓰기)를 뺀 46개를 반영함: 틀린 사실을 원본으로 다시 확인�
+docs/4_report/작업일지.md:59:| 2026-11-29 15:16 | [에어] 기말과제 총괄01 | 검사 | 수행01이 4단계 초안을 security-reviewer 에이전트에게 맡겨 지적 22건을 받았고, 고치기 전 커밋 `505eefe`를 만들고 멈췄음(15:12경 
+docs/기말 과제 공고 261126.md:450:   ① 제출 칸(4.1절)의 주소를 잘못 적음\
+docs/기말 과제 공고 261126.md:504:       - 기록: 자기 대화 기록(4.1절 6번)
+docs/기말 과제 공고 261126.md:508:11. 4.1절의 제출 칸 순서와 다르게 냄
+docs/기말 과제 공고 261126.md:512:13. 클로드 세션의 대화 기록(4.1절 6번)을 제출하지 않음
+docs/기말 과제 공고 261126.md:521:15. 4.1절 4번의 저장소 zip에 숨은 폴더 `.git`이 없음
+docs/기말 과제 공고 261126.md:567:     - 세션 이름과 시각: 그 보고가 있는 대화 기록(4.1절 6번)의 세션 이름과 시각
+docs/기말 과제 공고 261126.md:624:6. DB 설계(테이블, 열, 테이블 사이의 관계)를 ER 다이어그램 등을 통하여 보고서에서 설명해야 함
+
+## 2번(표): 다이어그램 2개를 db/schema.sql의 create table 8개와 대조(스크립트 cmp.py)
+$ python3 -I cmp.py db/schema.sql before.mmd .mmd
+### 파일: /private/tmp/claude-501/-Users-logistex-Library-CloudStorage-SynologyDrive-gDrive----yr26-DS26-vibe-coding-for-DSMP----yr26-2-wk13-----/93d99651-4425-4e6f-8086-0d7c18f38c67/scratchpad/s03/before.mmd
+테이블 수: schema.sql 8 / 다이어그램 8 / 이름이 같은지 True
+- public.qz_profiles: 열 4개(schema.sql) / 4개(다이어그램)
+    user_id uuid / user_id uuid: 키 표시 다름(schema.sql ['FK', 'PK'], 다이어그램 ['PK'])
+- public.qz_contests: 열 6개(schema.sql) / 6개(다이어그램)
+- public.qz_sources: 열 3개(schema.sql) / 3개(다이어그램)
+    contest_id uuid / contest_id uuid: 키 표시 다름(schema.sql ['FK', 'PK'], 다이어그램 ['PK'])
+- public.qz_questions: 열 10개(schema.sql) / 10개(다이어그램)
+    choices text / choices text_array: 자료형 다름
+- public.qz_attempts: 열 10개(schema.sql) / 10개(다이어그램)
+- public.qz_responses: 열 4개(schema.sql) / 4개(다이어그램)
+    attempt_id uuid / attempt_id uuid: 키 표시 다름(schema.sql ['FK', 'PK'], 다이어그램 ['PK'])
+    question_id uuid / question_id uuid: 키 표시 다름(schema.sql ['FK', 'PK'], 다이어그램 ['PK'])
+- public.qz_ai_calls: 열 4개(schema.sql) / 4개(다이어그램)
+    user_id uuid / user_id uuid: 키 표시 다름(schema.sql ['FK', 'PK'], 다이어그램 ['PK'])
+- qz_private.qz_answer_keys: 열 2개(schema.sql) / 2개(다이어그램)
+    question_id uuid / question_id uuid: 키 표시 다름(schema.sql ['FK', 'PK'], 다이어그램 ['PK'])
+열에서 다른 곳: 7 개
+    관계 auth_users ||--o| qz_profiles : user_id -> 자식 쪽 최소 0, 최대 1
+    관계 qz_profiles ||--o{ qz_contests : setter_id -> 자식 쪽 최소 0, 최대 여럿
+    관계 qz_contests ||--o| qz_sources : contest_id -> 자식 쪽 최소 0, 최대 1
+    관계 qz_contests ||--o{ qz_questions : contest_id -> 자식 쪽 최소 0, 최대 여럿
+    관계 qz_contests ||--o{ qz_attempts : contest_id -> 자식 쪽 최소 0, 최대 여럿
+    관계 qz_profiles ||--o{ qz_attempts : player_id -> 자식 쪽 최소 0, 최대 여럿
+    관계 qz_attempts ||--o{ qz_responses : attempt_id -> 자식 쪽 최소 0, 최대 여럿
+    관계 qz_questions ||--o{ qz_responses : question_id -> 자식 쪽 최소 0, 최대 여럿
+    관계 qz_questions ||--|| qz_answer_keys : question_id -> 자식 쪽 최소 1, 최대 1
+    관계 qz_profiles ||--o{ qz_ai_calls : user_id -> 자식 쪽 최소 0, 최대 여럿
+외래 키 수(schema.sql): 10 / 관계선 수: 10
+schema.sql과 자식 쪽 최대 수가 다른 관계: [('qz_profiles', 'qz_ai_calls', 'user_id', '여럿')]
+다이어그램에 없는 외래 키: [('qz_profiles', 'qz_ai_calls', 'user_id', '1')]
+
+### 파일: docs/4_report/evidence/c4_er_보고서용_261201.mmd
+테이블 수: schema.sql 8 / 다이어그램 8 / 이름이 같은지 True
+- public.qz_profiles: 열 4개(schema.sql) / 4개(다이어그램)
+- public.qz_contests: 열 6개(schema.sql) / 6개(다이어그램)
+- public.qz_sources: 열 3개(schema.sql) / 3개(다이어그램)
+- public.qz_questions: 열 10개(schema.sql) / 10개(다이어그램)
+    choices text / choices text_array: 자료형 다름
+- public.qz_attempts: 열 10개(schema.sql) / 10개(다이어그램)
+- public.qz_responses: 열 4개(schema.sql) / 4개(다이어그램)
+- public.qz_ai_calls: 열 4개(schema.sql) / 4개(다이어그램)
+- qz_private.qz_answer_keys: 열 2개(schema.sql) / 2개(다이어그램)
+열에서 다른 곳: 1 개
+    관계 auth_users ||--o| qz_profiles : user_id -> 자식 쪽 최소 0, 최대 1
+    관계 qz_profiles ||--o| qz_ai_calls : user_id -> 자식 쪽 최소 0, 최대 1
+    관계 qz_profiles ||--o{ qz_contests : setter_id -> 자식 쪽 최소 0, 최대 여럿
+    관계 qz_profiles ||--o{ qz_attempts : player_id -> 자식 쪽 최소 0, 최대 여럿
+    관계 qz_contests ||--o{ qz_attempts : contest_id -> 자식 쪽 최소 0, 최대 여럿
+    관계 qz_contests ||--o{ qz_questions : contest_id -> 자식 쪽 최소 0, 최대 여럿
+    관계 qz_contests ||--o| qz_sources : contest_id -> 자식 쪽 최소 0, 최대 1
+    관계 qz_attempts ||--o{ qz_responses : attempt_id -> 자식 쪽 최소 0, 최대 여럿
+    관계 qz_questions ||--o{ qz_responses : question_id -> 자식 쪽 최소 0, 최대 여럿
+    관계 qz_questions ||--o| qz_answer_keys : question_id -> 자식 쪽 최소 0, 최대 1
+외래 키 수(schema.sql): 10 / 관계선 수: 10
+schema.sql과 자식 쪽 최대 수가 다른 관계: 없음
+다이어그램에 없는 외래 키: 없음
+
+
+## 2번(표)의 정정: 위 출력의 「choices text / text_array: 자료형 다름」은 스크립트가 text[]를 text로 잘못 읽은 것임. 정규식을 고쳐 다시 실행함
+$ python3 -I cmp.py db/schema.sql before.mmd .mmd | grep -E "파일|choices|열에서|최대 수가|없는 외래"
+### 파일: /private/tmp/claude-501/-Users-logistex-Library-CloudStorage-SynologyDrive-gDrive----yr26-DS26-vibe-coding-for-DSMP----yr26-2-wk13-----/93d99651-4425-4e6f-8086-0d7c18f38c67/scratchpad/s03/before.mmd
+    choices text[] / choices text_array: 자료형 줄임(text[] -> text_array)
+열에서 다른 곳: 6 개
+schema.sql과 자식 쪽 최대 수가 다른 관계: [('qz_profiles', 'qz_ai_calls', 'user_id', '여럿')]
+다이어그램에 없는 외래 키: [('qz_profiles', 'qz_ai_calls', 'user_id', '1')]
+### 파일: docs/4_report/evidence/c4_er_보고서용_261201.mmd
+    choices text[] / choices text_array: 자료형 줄임(text[] -> text_array)
+열에서 다른 곳: 0 개
+schema.sql과 자식 쪽 최대 수가 다른 관계: 없음
+다이어그램에 없는 외래 키: 없음
+
+## 7번(일부): .mmd의 mermaid 문법 확인(설계 문서는 고치지 않았으므로 고친 뒤의 diff는 하지 않음)
+$ npx -y @mermaid-js/mermaid-cli -i .mmd -o s03/er_check.svg ; echo exit=$?
+Generating single mermaid chart
+exit=0
+s03/er_check.svg
+       0
+0
+$ wc -c er_check.svg ; grep -o "PK,[ ]*FK" er_check.svg | wc -l ; grep -o "qz_[a-z_]*" er_check.svg | sort -u | tr "
+" " "
+  335515
+       6
+qz_ai_calls qz_answer_keys qz_attempts qz_contests qz_private qz_profiles qz_questions qz_responses qz_sources 
+
+## 3번 판정: 틀린 것(고치지 않고 멈춤)
+- 설계 4.1절 96줄 qz_profiles ||--o{ qz_ai_calls(사용자마다 0개 이상 여럿)는 db/schema.sql 117줄 user_id uuid primary key(사용자마다 0개 또는 1개)와 다름
+$ git status --short -- docs/2_단계문서/3_설계.md ; git diff --stat -- docs/2_단계문서/3_설계.md (출력이 없으면 고치지 않은 것)
+끝: 2026-12-02 10:31:45
+
+## git log -1 --oneline -- docs/2_단계문서/3_설계.md
+085b220 docs: 변경 기록의 커밋 번호를 채움(설계, 시험 실적)
