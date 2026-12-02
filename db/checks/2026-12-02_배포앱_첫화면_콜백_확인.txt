@@ -1,0 +1,127 @@
+# 2026-12-02 11:09:19 KST 수행03이 배포 앱에서 직접 실행함. 원격 main b42b2f3
+$ 첫 화면(로그인 없음)의 data-testid 이름별 수
+   1 data-testid="build-sha"
+  96 data-testid="contest-link"
+   1 data-testid="login-email"
+   1 data-testid="login-github"
+   1 data-testid="login-password"
+   1 data-testid="login-submit"
+   1 data-testid="result"
+   1 data-testid="submitter"
+$ build-sha, submitter
+data-testid="build-sha">4400b4b
+data-testid="submitter">9999 신해웅
+$ 묶음의 제목, details 수
+id="test-contests-title">시험용 대회 96개</h2
+0
+$ curl -sI / (머리글)
+cache-control: private, no-cache, no-store, max-age=0, must-revalidate
+content-security-policy: frame-ancestors 'none'
+x-content-type-options: nosniff
+$ 콜백 실패 분기: next=/.//evil.example, /%09/evil.example
+HTTP/2 307 
+location: https://fin26-quiz-contest.vercel.app/?login=failed
+HTTP/2 307 
+location: https://fin26-quiz-contest.vercel.app/?login=failed
+$ EXPECT_TIMEOUT_MS=15000 BASE_URL=https://fin26-quiz-contest.vercel.app npx playwright test stage6-public callback-next
+
+Running 8 tests using 2 workers
+
+T-133 | 기대: code 없음, next=/role → 307, fin26-quiz-contest.vercel.app/?login=failed | 실제: 307 fin26-quiz-contest.vercel.app/?login=failed | 통과
+T-133 | 기대: code 없음, next=/contests/new → 307, fin26-quiz-contest.vercel.app/?login=failed | 실제: 307 fin26-quiz-contest.vercel.app/?login=failed | 통과
+T-133 | 기대: code 없음, next=/@evil.example(같은 사이트의 경로) → 307, fin26-quiz-contest.vercel.app/?login=failed | 실제: 307 fin26-quiz-contest.vercel.app/?login=failed | 통과
+T-133 | 기대: code 없음, next=/%2F%2Fevil.example(한 번 더 인코딩, 같은 사이트의 경로) → 307, fin26-quiz-contest.vercel.app/?login=failed | 실제: 307 fin26-quiz-contest.vercel.app/?login=failed | 통과
+T-133 | 기대: code 없음, next=next 없음 → 307, fin26-quiz-contest.vercel.app/?login=failed | 실제: 307 fin26-quiz-contest.vercel.app/?login=failed | 통과
+T-133 | 기대: code 없음, next=빈 값 → 307, fin26-quiz-contest.vercel.app/?login=failed | 실제: 307 fin26-quiz-contest.vercel.app/?login=failed | 통과
+T-91 | 기대: 첫 화면(로그인 전): ① 설계 8.6절의 표지 7개가 모두 있음 | 실제: 7개 모두 있음 | 통과
+T-91 | 기대: 첫 화면(로그인 전): ② 공고에 없는 표지 0개 | 실제: 0개 | 통과
+T-120 | 기대: 첫 화면(로그인 전): build-sha가 커밋 번호 7자리, submitter가 「9999 신해웅」 | 실제: build-sha b42b2f3, submitter 9999 신해웅 | 통과
+T-106 | 기대: 로그인 칸 4개가 첫 화면에 1개씩 있음 | 실제: 1, 1, 1, 1 | 통과
+T-106 | 기대: 문항 칸, 승인 단추, start-attempt는 첫 화면에 없음 | 실제: 0, 0, 0 | 통과
+T-106 | 기대: 대회 목록에 접힌 묶음(details)이 없음 | 실제: details 0개 | 통과
+T-133 | 기대: code 없음, next=//evil.example → 307, fin26-quiz-contest.vercel.app/?login=failed | 실제: 307 fin26-quiz-contest.vercel.app/?login=failed | 통과
+T-133 | 기대: code 없음, next=%2F%2Fevil.example(풀면 //evil.example) → 307, fin26-quiz-contest.vercel.app/?login=failed | 실제: 307 fin26-quiz-contest.vercel.app/?login=failed | 통과
+T-133 | 기대: code 없음, next=/\evil.example → 307, fin26-quiz-contest.vercel.app/?login=failed | 실제: 307 fin26-quiz-contest.vercel.app/?login=failed | 통과
+T-133 | 기대: code 없음, next=\/evil.example → 307, fin26-quiz-contest.vercel.app/?login=failed | 실제: 307 fin26-quiz-contest.vercel.app/?login=failed | 통과
+T-133 | 기대: code 없음, next=https://evil.example → 307, fin26-quiz-contest.vercel.app/?login=failed | 실제: 307 fin26-quiz-contest.vercel.app/?login=failed | 통과
+T-133 | 기대: code 없음, next=javascript:alert(1) → 307, fin26-quiz-contest.vercel.app/?login=failed | 실제: 307 fin26-quiz-contest.vercel.app/?login=failed | 통과
+T-133 | 기대: code 없음, next=/<탭>/evil.example → 307, fin26-quiz-contest.vercel.app/?login=failed | 실제: 307 fin26-quiz-contest.vercel.app/?login=failed | 통과
+T-133 | 기대: code 없음, next=/<줄바꿈>/evil.example → 307, fin26-quiz-contest.vercel.app/?login=failed | 실제: 307 fin26-quiz-contest.vercel.app/?login=failed | 통과
+T-106 | 기대: 모든 대회의 contest-link가 한 화면에 있고, 새 대회가 위, 시험용 대회가 그 아래 | 실제: DB 96개, 화면 96개, 순서 같음 | 통과
+T-106 | 기대: 링크 글이 대회 이름임 | 실제: 모두 같음 | 통과
+T-106 | 기대: 시험용 대회가 있으면 「시험용 대회」 묶음의 제목이 보임 | 실제: 제목 1개, 시험용 대회 96개 | 통과
+  ✓  2 tests/e2e/stage6-public.spec.ts:13:1 › T-91, T-106, T-120: 첫 화면(로그인 전) (5.9s)
+T-133 | 기대: code 없음, next=/<CR LF>/evil.example → 307, fin26-quiz-contest.vercel.app/?login=failed | 실제: 307 fin26-quiz-contest.vercel.app/?login=failed | 통과
+T-133 | 기대: code 없음, next=/x<CR LF>Set-Cookie: qa=1(머리글 끼워 넣기) → 307, fin26-quiz-contest.vercel.app/?login=failed | 실제: 307 fin26-quiz-contest.vercel.app/?login=failed | 통과
+T-133 | 기대: code 없음, next=/.//evil.example(점 구간) → 307, fin26-quiz-contest.vercel.app/?login=failed | 실제: 307 fin26-quiz-contest.vercel.app/?login=failed | 통과
+T-133 | 기대: code 없음, next=/..//evil.example(점 구간) → 307, fin26-quiz-contest.vercel.app/?login=failed | 실제: 307 fin26-quiz-contest.vercel.app/?login=failed | 통과
+T-133 | 기대: code 없음, next=/%2e//evil.example(인코딩된 점 구간) → 307, fin26-quiz-contest.vercel.app/?login=failed | 실제: 307 fin26-quiz-contest.vercel.app/?login=failed | 통과
+T-133 | 기대: code 없음, next=/x/..//evil.example(점 구간) → 307, fin26-quiz-contest.vercel.app/?login=failed | 실제: 307 fin26-quiz-contest.vercel.app/?login=failed | 통과
+T-133 | 기대: code 없음, next=/./\evil.example(점 구간과 역슬래시) → 307, fin26-quiz-contest.vercel.app/?login=failed | 실제: 307 fin26-quiz-contest.vercel.app/?login=failed | 통과
+T-133 | 기대: code=x, next=/role → 307, fin26-quiz-contest.vercel.app/?login=failed | 실제: 307 fin26-quiz-contest.vercel.app/?login=failed | 통과
+T-133 | 기대: code=x, next=/contests/new → 307, fin26-quiz-contest.vercel.app/?login=failed | 실제: 307 fin26-quiz-contest.vercel.app/?login=failed | 통과
+T-96 | 기대: 대회 화면(외부인): ① 설계 8.6절의 표지 3개가 모두 있음 | 실제: 3개 모두 있음 | 통과
+T-96 | 기대: 대회 화면(외부인): ② 공고에 없는 표지 0개 | 실제: 0개 | 통과
+T-11 | 기대: 외부인의 대회 화면에는 머리 정보와 leaderboard-link만 있음(표지: build-sha, leaderboard-link, result, submitter) | 실제: build-sha, leaderboard-link, result, submitter | 통과
+T-120 | 기대: 대회 화면(외부인): build-sha가 커밋 번호 7자리, submitter가 「9999 신해웅」 | 실제: build-sha b42b2f3, submitter 9999 신해웅 | 통과
+T-133 | 기대: code=x, next=/@evil.example(같은 사이트의 경로) → 307, fin26-quiz-contest.vercel.app/?login=failed | 실제: 307 fin26-quiz-contest.vercel.app/?login=failed | 통과
+T-133 | 기대: code=x, next=/%2F%2Fevil.example(한 번 더 인코딩, 같은 사이트의 경로) → 307, fin26-quiz-contest.vercel.app/?login=failed | 실제: 307 fin26-quiz-contest.vercel.app/?login=failed | 통과
+T-133 | 기대: code=x, next=next 없음 → 307, fin26-quiz-contest.vercel.app/?login=failed | 실제: 307 fin26-quiz-contest.vercel.app/?login=failed | 통과
+T-133 | 기대: code=x, next=빈 값 → 307, fin26-quiz-contest.vercel.app/?login=failed | 실제: 307 fin26-quiz-contest.vercel.app/?login=failed | 통과
+T-11 | 기대: 외부인이 /contests/new를 열면 첫 화면으로 보내짐 | 실제: / | 통과
+T-133 | 기대: code=x, next=//evil.example → 307, fin26-quiz-contest.vercel.app/?login=failed | 실제: 307 fin26-quiz-contest.vercel.app/?login=failed | 통과
+T-133 | 기대: code=x, next=%2F%2Fevil.example(풀면 //evil.example) → 307, fin26-quiz-contest.vercel.app/?login=failed | 실제: 307 fin26-quiz-contest.vercel.app/?login=failed | 통과
+T-133 | 기대: code=x, next=/\evil.example → 307, fin26-quiz-contest.vercel.app/?login=failed | 실제: 307 fin26-quiz-contest.vercel.app/?login=failed | 통과
+T-133 | 기대: code=x, next=\/evil.example → 307, fin26-quiz-contest.vercel.app/?login=failed | 실제: 307 fin26-quiz-contest.vercel.app/?login=failed | 통과
+T-133 | 기대: code=x, next=https://evil.example → 307, fin26-quiz-contest.vercel.app/?login=failed | 실제: 307 fin26-quiz-contest.vercel.app/?login=failed | 통과
+T-133 | 기대: code=x, next=javascript:alert(1) → 307, fin26-quiz-contest.vercel.app/?login=failed | 실제: 307 fin26-quiz-contest.vercel.app/?login=failed | 통과
+T-11 | 기대: 외부인이 /contests/<대회>/attempt를 열면 첫 화면으로 보내짐 | 실제: / | 통과
+T-133 | 기대: code=x, next=/<탭>/evil.example → 307, fin26-quiz-contest.vercel.app/?login=failed | 실제: 307 fin26-quiz-contest.vercel.app/?login=failed | 통과
+T-133 | 기대: code=x, next=/<줄바꿈>/evil.example → 307, fin26-quiz-contest.vercel.app/?login=failed | 실제: 307 fin26-quiz-contest.vercel.app/?login=failed | 통과
+T-133 | 기대: code=x, next=/<CR LF>/evil.example → 307, fin26-quiz-contest.vercel.app/?login=failed | 실제: 307 fin26-quiz-contest.vercel.app/?login=failed | 통과
+T-133 | 기대: code=x, next=/x<CR LF>Set-Cookie: qa=1(머리글 끼워 넣기) → 307, fin26-quiz-contest.vercel.app/?login=failed | 실제: 307 fin26-quiz-contest.vercel.app/?login=failed | 통과
+T-133 | 기대: code=x, next=/.//evil.example(점 구간) → 307, fin26-quiz-contest.vercel.app/?login=failed | 실제: 307 fin26-quiz-contest.vercel.app/?login=failed | 통과
+T-11 | 기대: 외부인이 /contests/<대회>/my를 열면 첫 화면으로 보내짐 | 실제: / | 통과
+T-133 | 기대: code=x, next=/..//evil.example(점 구간) → 307, fin26-quiz-contest.vercel.app/?login=failed | 실제: 307 fin26-quiz-contest.vercel.app/?login=failed | 통과
+T-133 | 기대: code=x, next=/%2e//evil.example(인코딩된 점 구간) → 307, fin26-quiz-contest.vercel.app/?login=failed | 실제: 307 fin26-quiz-contest.vercel.app/?login=failed | 통과
+T-133 | 기대: code=x, next=/x/..//evil.example(점 구간) → 307, fin26-quiz-contest.vercel.app/?login=failed | 실제: 307 fin26-quiz-contest.vercel.app/?login=failed | 통과
+T-133 | 기대: code=x, next=/./\evil.example(점 구간과 역슬래시) → 307, fin26-quiz-contest.vercel.app/?login=failed | 실제: 307 fin26-quiz-contest.vercel.app/?login=failed | 통과
+T-133 | 기대: 브라우저: code=x, next=//evil.example로 연 뒤 끝 주소의 호스트가 fin26-quiz-contest.vercel.app | 실제: fin26-quiz-contest.vercel.app/?login=failed | 통과
+  ✓  1 tests/e2e/callback-next.spec.ts:60:1 › T-133: 실패 분기(인증하지 않음)의 이동 주소 (15.8s)
+T-134 | 기대: 성공 분기의 이동 주소 | 실제: FAKE_AUTH_URL과 로컬 BASE_URL이 없어 실행하지 않음(배포 앱에서는 가짜 인증 서버를 쓸 수 없음) | 건너뜀
+  ✓  4 tests/e2e/callback-next.spec.ts:75:1 › T-134: 성공 분기(가짜 인증 서버로 교환이 성공함)의 이동 주소 (53ms)
+T-134 | 기대: fin26-quiz-contest.vercel.app//evil.example 요청의 응답이 다른 호스트로 보내지 않음 | 실제: 308 Location fin26-quiz-contest.vercel.app/evil.example | 통과
+T-134 | 기대: 브라우저: fin26-quiz-contest.vercel.app//evil.example를 연 뒤 끝 주소의 호스트가 fin26-quiz-contest.vercel.app | 실제: fin26-quiz-contest.vercel.app/evil.example | 통과
+T-134 | 기대: fin26-quiz-contest.vercel.app//evil.example/ 요청의 응답이 다른 호스트로 보내지 않음 | 실제: 308 Location fin26-quiz-contest.vercel.app/evil.example/ | 통과
+T-134 | 기대: 브라우저: fin26-quiz-contest.vercel.app//evil.example/를 연 뒤 끝 주소의 호스트가 fin26-quiz-contest.vercel.app | 실제: fin26-quiz-contest.vercel.app/evil.example | 통과
+T-134 | 기대: fin26-quiz-contest.vercel.app///evil.example 요청의 응답이 다른 호스트로 보내지 않음 | 실제: 308 Location fin26-quiz-contest.vercel.app/evil.example | 통과
+T-134 | 기대: 브라우저: fin26-quiz-contest.vercel.app///evil.example를 연 뒤 끝 주소의 호스트가 fin26-quiz-contest.vercel.app | 실제: fin26-quiz-contest.vercel.app/evil.example | 통과
+  ✓  5 tests/e2e/callback-next.spec.ts:117:1 › T-134: 둘째 이동(성공 분기가 보낸 //evil.example 경로를 앱이 받음) (693ms)
+T-120 | 기대: 순위표: build-sha가 커밋 번호 7자리, submitter가 「9999 신해웅」 | 실제: build-sha b42b2f3, submitter 9999 신해웅 | 통과
+T-06 | 기대: 로그인 없이 첫 화면의 contest-link와 leaderboard-link만 눌러 leaderboard-row가 보임 | 실제: 행 3개 | 통과
+T-100 | 기대: 순위표: ① 설계 8.6절의 표지 7개가 모두 있음 | 실제: 7개 모두 있음 | 통과
+T-100 | 기대: 순위표: ② 공고에 없는 표지 0개 | 실제: 0개 | 통과
+T-43 | 기대: leaderboard-row 안의 표지는 rank, name, score, elapsed뿐 | 실제: rank, name, score, elapsed | 통과
+T-43 | 기대: 순위표 화면에 @가 없음 | 실제: @ 없음 | 통과
+T-105 | 기대: rank, score, elapsed의 글이 숫자뿐(^\d+$) | 실제: 1 5 10 1 5 10 3 5 20 | 통과
+T-05 | 기대: 동점 대회의 순위표: 이름은 표시 이름, 순위는 1, 1, 3 | 실제: 응시자1,응시자2,응시자3 / 1,1,3 | 통과
+T-112 | 기대: 첫 화면, 대회 화면, 순위표의 탭 제목이 있고 서로 다름 | 실제: 대회 목록 · 공정한 온라인 퀴즈 대회 / 대회 · 공정한 온라인 퀴즈 대회 / 순위표 · 공정한 온라인 퀴즈 대회 | 통과
+T-112 | 기대: 순위표의 「대회로 돌아가기」가 그 대회 화면으로 감 | 실제: /contests/<대회> | 통과
+T-112 | 기대: 대회 화면의 「대회 목록」이 첫 화면으로 감 | 실제: / | 통과
+  ✓  3 tests/e2e/stage6-public.spec.ts:46:1 › T-06, T-11, T-43, T-96, T-100, T-105, T-112, T-120: 외부인의 대회 화면과 순위표 (13.6s)
+T-07 | 기대: 주소가 https://github.com/의 인증 화면으로 바뀜(인증 뒤의 주소는 사람이 확인함) | 실제: https://github.com/login | 통과
+  ✓  6 tests/e2e/stage6-public.spec.ts:101:1 › T-07: login-github를 누르면 깃허브의 인증 화면으로 감 (2.2s)
+T-90 | 기대: UTC: 시작 2026년 12월 15일 09:00, 종료 09:10(한국 시각) | 실제: 예정 · 시작 2026년 12월 15일 09:00 · 종료 2026년 12월 15일 09:10(한국 시각) | 통과
+T-90 | 기대: America/New_York: 시작 2026년 12월 15일 09:00, 종료 09:10(한국 시각) | 실제: 예정 · 시작 2026년 12월 15일 09:00 · 종료 2026년 12월 15일 09:10(한국 시각) | 통과
+T-90 | 기대: 두 시간대에서 같은 글 | 실제: 같음 | 통과
+  ✓  7 tests/e2e/stage6-public.spec.ts:109:1 › T-90: 브라우저 시간대가 달라도 대회의 시각이 한국 시각으로 보임 (3.2s)
+T-76 | 기대: /api/contests/<대회>/result에 다른 출처(Origin: https://evil.example) → 403 | 실제: HTTP 403 | 통과
+T-76 | 기대: /api/contests/<대회>/result에 Origin 머리 없이 → 403 | 실제: HTTP 403 | 통과
+T-76 | 기대: /api/attempts/<응시>/leave에 다른 출처(Origin: https://evil.example) → 403 | 실제: HTTP 403 | 통과
+T-76 | 기대: /api/attempts/<응시>/leave에 Origin 머리 없이 → 403 | 실제: HTTP 403 | 통과
+T-76 | 기대: /api/contests/<대회>/ai-draft에 다른 출처(Origin: https://evil.example) → 403 | 실제: HTTP 403 | 통과
+T-76 | 기대: /api/contests/<대회>/ai-draft에 Origin 머리 없이 → 403 | 실제: HTTP 403 | 통과
+T-64 | 기대: 쿠키 없는 ai-draft 요청 5회(같은 출처) → 모두 401이나 403 | 실제: 401, 401, 401, 401, 401 | 통과
+  ✓  8 tests/e2e/stage6-public.spec.ts:128:1 › T-64, T-76: 쿠키 없이 경로 처리기에 보낸 요청 (4.8s)
+
+  8 passed (30.5s)
