@@ -32,8 +32,12 @@ export default async function Home() {
       </section>
       {tests.length > 0 && (
         <section className="card" aria-labelledby="test-contests-title">
-          <h2 id="test-contests-title">시험용 대회</h2>
-          <ContestList rows={tests} />
+          <h2 id="test-contests-title">시험용 대회 {tests.length}개</h2>
+          <p className="meta">자동 시험이 만든 대회입니다. 목록 안에서 스크롤하면 모두 볼 수 있습니다.</p>
+          {/* Display only: every contest-link stays in the DOM and visible inside the scroll area (PRD R-49). */}
+          <div className="scroll-list" role="group" aria-label="시험용 대회 목록" tabIndex={0}>
+            <ContestList rows={tests} />
+          </div>
         </section>
       )}
     </>
