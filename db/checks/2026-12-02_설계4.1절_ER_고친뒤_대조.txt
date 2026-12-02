@@ -1,0 +1,13 @@
+# 2026-12-02 10:33 KST 설계 4.1절 ER 다이어그램을 고친 뒤의 대조. 고치기 전 커밋 085b220, 증거 커밋 3af2c99
+$ awk '/^```mermaid/{f=1;next} /^```/{f=0} f' docs/2_단계문서/3_설계.md | diff - docs/4_report/evidence/c4_er_보고서용_261201.mmd; echo "exit $?"
+exit 0
+$ grep -n "qz_ai_calls :\|qz_answer_keys :" docs/2_단계문서/3_설계.md
+88:  qz_profiles ||--o| qz_ai_calls : "user_id"
+96:  qz_questions ||--o| qz_answer_keys : "question_id"
+$ sed -n 116,118p db/schema.sql; sed -n 123,125p db/schema.sql
+create table public.qz_ai_calls (
+  user_id        uuid primary key references public.qz_profiles (user_id),
+  last_called_at timestamptz not null default now(),
+create table qz_private.qz_answer_keys (
+  question_id    uuid primary key references public.qz_questions (id) on delete cascade,
+  correct_choice smallint not null check (correct_choice between 1 and 4)
