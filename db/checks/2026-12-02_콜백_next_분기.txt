@@ -1,0 +1,220 @@
+# 2026-12-02 10:33 KST(로컬 실행 시작 2026-12-02 10:33:12, 배포 앱 실행 시작 2026-12-02 10:33:33)
+# 실행: qa-engineer 하위 에이전트(수행03의 요청). 시험 번호: T-133(실패 분기), T-134(성공 분기와 둘째 이동). 원격 DB에 쓰지 않음, 깃허브 인증 없음
+# git log -1 --oneline: 40331c5 docs: 설계 4.1절 ER 다이어그램을 db/schema.sql과 보고서 판에 맞춤
+#   작업 폴더에 커밋하지 않은 다른 에이전트의 변경(src/app/globals.css, src/app/page.tsx)이 있었음. src/app/auth/callback/route.ts, src/lib/supabase/, src/proxy.ts는 HEAD와 배포 판(d357157)에서 같음(git diff --stat 6f4a5f6 d357157 -- 세 경로: 출력 없음)
+# 실행물: tests/e2e/callback-next.spec.ts, scripts/fake-auth-pkce.mjs(이 출력과 같은 때 더함, 아직 커밋하지 않음)
+# 출력 거름: 2>&1 | sed -E 's/(sb-[a-z0-9]+-auth-token[a-z0-9.-]*=)[^; ]+/\1<지움>/g; s/base64-[A-Za-z0-9_-]{20,}/<지움>/g; s/eyJ[A-Za-z0-9_-]{20,}(\.[A-Za-z0-9_-]+){0,2}/<지움>/g'
+
+== 1. 로컬: 성공 분기(가짜 인증 서버). 대상 http://localhost:3200(개발 서버, build-sha는 local), 가짜 인증 서버 http://localhost:3201
+# 준비: node scripts/fake-auth-pkce.mjs &  /  NEXT_PUBLIC_SUPABASE_URL=http://localhost:3201 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=fake npx next dev -p 3200 &
+# 명령: FAKE_AUTH_URL=http://localhost:3201 BASE_URL=http://localhost:3200 npx playwright test callback-next
+
+Running 3 tests using 1 worker
+
+T-133 | 기대: code 없음, next=/role → 307, localhost:3200/?login=failed | 실제: 307 localhost:3200/?login=failed | 통과
+T-133 | 기대: code 없음, next=/contests/new → 307, localhost:3200/?login=failed | 실제: 307 localhost:3200/?login=failed | 통과
+T-133 | 기대: code 없음, next=/@evil.example(같은 사이트의 경로) → 307, localhost:3200/?login=failed | 실제: 307 localhost:3200/?login=failed | 통과
+T-133 | 기대: code 없음, next=/%2F%2Fevil.example(한 번 더 인코딩, 같은 사이트의 경로) → 307, localhost:3200/?login=failed | 실제: 307 localhost:3200/?login=failed | 통과
+T-133 | 기대: code 없음, next=next 없음 → 307, localhost:3200/?login=failed | 실제: 307 localhost:3200/?login=failed | 통과
+T-133 | 기대: code 없음, next=빈 값 → 307, localhost:3200/?login=failed | 실제: 307 localhost:3200/?login=failed | 통과
+T-133 | 기대: code 없음, next=//evil.example → 307, localhost:3200/?login=failed | 실제: 307 localhost:3200/?login=failed | 통과
+T-133 | 기대: code 없음, next=%2F%2Fevil.example(풀면 //evil.example) → 307, localhost:3200/?login=failed | 실제: 307 localhost:3200/?login=failed | 통과
+T-133 | 기대: code 없음, next=/\evil.example → 307, localhost:3200/?login=failed | 실제: 307 localhost:3200/?login=failed | 통과
+T-133 | 기대: code 없음, next=\/evil.example → 307, localhost:3200/?login=failed | 실제: 307 localhost:3200/?login=failed | 통과
+T-133 | 기대: code 없음, next=https://evil.example → 307, localhost:3200/?login=failed | 실제: 307 localhost:3200/?login=failed | 통과
+T-133 | 기대: code 없음, next=javascript:alert(1) → 307, localhost:3200/?login=failed | 실제: 307 localhost:3200/?login=failed | 통과
+T-133 | 기대: code 없음, next=/<탭>/evil.example → 307, localhost:3200/?login=failed | 실제: 307 localhost:3200/?login=failed | 통과
+T-133 | 기대: code 없음, next=/<줄바꿈>/evil.example → 307, localhost:3200/?login=failed | 실제: 307 localhost:3200/?login=failed | 통과
+T-133 | 기대: code 없음, next=/<CR LF>/evil.example → 307, localhost:3200/?login=failed | 실제: 307 localhost:3200/?login=failed | 통과
+T-133 | 기대: code 없음, next=/x<CR LF>Set-Cookie: qa=1(머리글 끼워 넣기) → 307, localhost:3200/?login=failed | 실제: 307 localhost:3200/?login=failed | 통과
+T-133 | 기대: code=x, next=/role → 307, localhost:3200/?login=failed | 실제: 307 localhost:3200/?login=failed | 통과
+T-133 | 기대: code=x, next=/contests/new → 307, localhost:3200/?login=failed | 실제: 307 localhost:3200/?login=failed | 통과
+T-133 | 기대: code=x, next=/@evil.example(같은 사이트의 경로) → 307, localhost:3200/?login=failed | 실제: 307 localhost:3200/?login=failed | 통과
+T-133 | 기대: code=x, next=/%2F%2Fevil.example(한 번 더 인코딩, 같은 사이트의 경로) → 307, localhost:3200/?login=failed | 실제: 307 localhost:3200/?login=failed | 통과
+T-133 | 기대: code=x, next=next 없음 → 307, localhost:3200/?login=failed | 실제: 307 localhost:3200/?login=failed | 통과
+T-133 | 기대: code=x, next=빈 값 → 307, localhost:3200/?login=failed | 실제: 307 localhost:3200/?login=failed | 통과
+T-133 | 기대: code=x, next=//evil.example → 307, localhost:3200/?login=failed | 실제: 307 localhost:3200/?login=failed | 통과
+T-133 | 기대: code=x, next=%2F%2Fevil.example(풀면 //evil.example) → 307, localhost:3200/?login=failed | 실제: 307 localhost:3200/?login=failed | 통과
+T-133 | 기대: code=x, next=/\evil.example → 307, localhost:3200/?login=failed | 실제: 307 localhost:3200/?login=failed | 통과
+T-133 | 기대: code=x, next=\/evil.example → 307, localhost:3200/?login=failed | 실제: 307 localhost:3200/?login=failed | 통과
+T-133 | 기대: code=x, next=https://evil.example → 307, localhost:3200/?login=failed | 실제: 307 localhost:3200/?login=failed | 통과
+T-133 | 기대: code=x, next=javascript:alert(1) → 307, localhost:3200/?login=failed | 실제: 307 localhost:3200/?login=failed | 통과
+T-133 | 기대: code=x, next=/<탭>/evil.example → 307, localhost:3200/?login=failed | 실제: 307 localhost:3200/?login=failed | 통과
+T-133 | 기대: code=x, next=/<줄바꿈>/evil.example → 307, localhost:3200/?login=failed | 실제: 307 localhost:3200/?login=failed | 통과
+T-133 | 기대: code=x, next=/<CR LF>/evil.example → 307, localhost:3200/?login=failed | 실제: 307 localhost:3200/?login=failed | 통과
+T-133 | 기대: code=x, next=/x<CR LF>Set-Cookie: qa=1(머리글 끼워 넣기) → 307, localhost:3200/?login=failed | 실제: 307 localhost:3200/?login=failed | 통과
+T-133 | 기대: 브라우저: code=x, next=//evil.example로 연 뒤 끝 주소의 호스트가 localhost:3200 | 실제: localhost:3200/?login=failed | 통과
+  ✓  1 tests/e2e/callback-next.spec.ts:54:1 › T-133: 실패 분기(인증하지 않음)의 이동 주소 (512ms)
+T-134 | 기대: next=/role → 교환 1회, 세션 쿠키 저장, 307의 Location 호스트가 localhost:3200 | 실제: 교환 1회, 세션 쿠키 있음, 307 localhost:3200/role | 통과
+T-134 | 기대: next=/role → 경로 /role(같은 사이트 경로는 그대로) | 실제: 경로 /role | 통과
+T-134 | 기대: next=/contests/new → 교환 1회, 세션 쿠키 저장, 307의 Location 호스트가 localhost:3200 | 실제: 교환 1회, 세션 쿠키 있음, 307 localhost:3200/contests/new | 통과
+T-134 | 기대: next=/contests/new → 경로 /contests/new(같은 사이트 경로는 그대로) | 실제: 경로 /contests/new | 통과
+T-134 | 기대: next=/@evil.example(같은 사이트의 경로) → 교환 1회, 세션 쿠키 저장, 307의 Location 호스트가 localhost:3200 | 실제: 교환 1회, 세션 쿠키 있음, 307 localhost:3200/@evil.example | 통과
+T-134 | 기대: next=/@evil.example(같은 사이트의 경로) → 경로 /@evil.example(같은 사이트 경로는 그대로) | 실제: 경로 /@evil.example | 통과
+T-134 | 기대: next=/%2F%2Fevil.example(한 번 더 인코딩, 같은 사이트의 경로) → 교환 1회, 세션 쿠키 저장, 307의 Location 호스트가 localhost:3200 | 실제: 교환 1회, 세션 쿠키 있음, 307 localhost:3200/%2F%2Fevil.example | 통과
+T-134 | 기대: next=/%2F%2Fevil.example(한 번 더 인코딩, 같은 사이트의 경로) → 경로 /%2F%2Fevil.example(같은 사이트 경로는 그대로) | 실제: 경로 /%2F%2Fevil.example | 통과
+T-134 | 기대: next=next 없음 → 교환 1회, 세션 쿠키 저장, 307의 Location 호스트가 localhost:3200 | 실제: 교환 1회, 세션 쿠키 있음, 307 localhost:3200/ | 통과
+T-134 | 기대: next=next 없음 → 경로 /(경로가 아니거나 브라우저가 //로 읽는 값은 첫 화면) | 실제: 경로 / | 통과
+T-134 | 기대: next=빈 값 → 교환 1회, 세션 쿠키 저장, 307의 Location 호스트가 localhost:3200 | 실제: 교환 1회, 세션 쿠키 있음, 307 localhost:3200/ | 통과
+T-134 | 기대: next=빈 값 → 경로 /(경로가 아니거나 브라우저가 //로 읽는 값은 첫 화면) | 실제: 경로 / | 통과
+T-134 | 기대: next=//evil.example → 교환 1회, 세션 쿠키 저장, 307의 Location 호스트가 localhost:3200 | 실제: 교환 1회, 세션 쿠키 있음, 307 localhost:3200/ | 통과
+T-134 | 기대: next=//evil.example → 경로 /(경로가 아니거나 브라우저가 //로 읽는 값은 첫 화면) | 실제: 경로 / | 통과
+T-134 | 기대: next=%2F%2Fevil.example(풀면 //evil.example) → 교환 1회, 세션 쿠키 저장, 307의 Location 호스트가 localhost:3200 | 실제: 교환 1회, 세션 쿠키 있음, 307 localhost:3200/ | 통과
+T-134 | 기대: next=%2F%2Fevil.example(풀면 //evil.example) → 경로 /(경로가 아니거나 브라우저가 //로 읽는 값은 첫 화면) | 실제: 경로 / | 통과
+T-134 | 기대: next=/\evil.example → 교환 1회, 세션 쿠키 저장, 307의 Location 호스트가 localhost:3200 | 실제: 교환 1회, 세션 쿠키 있음, 307 localhost:3200/ | 통과
+T-134 | 기대: next=/\evil.example → 경로 /(경로가 아니거나 브라우저가 //로 읽는 값은 첫 화면) | 실제: 경로 / | 통과
+T-134 | 기대: next=\/evil.example → 교환 1회, 세션 쿠키 저장, 307의 Location 호스트가 localhost:3200 | 실제: 교환 1회, 세션 쿠키 있음, 307 localhost:3200/ | 통과
+T-134 | 기대: next=\/evil.example → 경로 /(경로가 아니거나 브라우저가 //로 읽는 값은 첫 화면) | 실제: 경로 / | 통과
+T-134 | 기대: next=https://evil.example → 교환 1회, 세션 쿠키 저장, 307의 Location 호스트가 localhost:3200 | 실제: 교환 1회, 세션 쿠키 있음, 307 localhost:3200/ | 통과
+T-134 | 기대: next=https://evil.example → 경로 /(경로가 아니거나 브라우저가 //로 읽는 값은 첫 화면) | 실제: 경로 / | 통과
+T-134 | 기대: next=javascript:alert(1) → 교환 1회, 세션 쿠키 저장, 307의 Location 호스트가 localhost:3200 | 실제: 교환 1회, 세션 쿠키 있음, 307 localhost:3200/ | 통과
+T-134 | 기대: next=javascript:alert(1) → 경로 /(경로가 아니거나 브라우저가 //로 읽는 값은 첫 화면) | 실제: 경로 / | 통과
+T-134 | 기대: next=/<탭>/evil.example → 교환 1회, 세션 쿠키 저장, 307의 Location 호스트가 localhost:3200 | 실제: 교환 1회, 세션 쿠키 있음, 307 localhost:3200//evil.example | 통과
+T-134 | 기대: next=/<탭>/evil.example → 경로 /(경로가 아니거나 브라우저가 //로 읽는 값은 첫 화면) | 실제: 경로 //evil.example | 실패
+T-134 | 기대: next=/<줄바꿈>/evil.example → 교환 1회, 세션 쿠키 저장, 307의 Location 호스트가 localhost:3200 | 실제: 교환 1회, 세션 쿠키 있음, 307 localhost:3200//evil.example | 통과
+T-134 | 기대: next=/<줄바꿈>/evil.example → 경로 /(경로가 아니거나 브라우저가 //로 읽는 값은 첫 화면) | 실제: 경로 //evil.example | 실패
+T-134 | 기대: next=/<CR LF>/evil.example → 교환 1회, 세션 쿠키 저장, 307의 Location 호스트가 localhost:3200 | 실제: 교환 1회, 세션 쿠키 있음, 307 localhost:3200//evil.example | 통과
+T-134 | 기대: next=/<CR LF>/evil.example → 경로 /(경로가 아니거나 브라우저가 //로 읽는 값은 첫 화면) | 실제: 경로 //evil.example | 실패
+T-134 | 기대: next=/x<CR LF>Set-Cookie: qa=1(머리글 끼워 넣기) → 교환 1회, 세션 쿠키 저장, 307의 Location 호스트가 localhost:3200 | 실제: 교환 1회, 세션 쿠키 있음, 307 localhost:3200/xSet-Cookie:%20qa=1 | 통과
+T-134 | 기대: next=/x<CR LF>Set-Cookie: qa=1(머리글 끼워 넣기) → 경로 앱의 경로, qa 쿠키와 머리글 없음 | 실제: 경로 /xSet-Cookie:%20qa=1 | 통과
+T-134 | 기대: 브라우저: next=/role로 연 뒤 끝 주소의 호스트가 localhost:3200(교환 1회) | 실제: 교환 1회, 끝 주소 localhost:3200/ | 통과
+T-134 | 기대: 브라우저: next=/contests/new로 연 뒤 끝 주소의 호스트가 localhost:3200(교환 1회) | 실제: 교환 1회, 끝 주소 localhost:3200/ | 통과
+T-134 | 기대: 브라우저: next=/@evil.example(같은 사이트의 경로)로 연 뒤 끝 주소의 호스트가 localhost:3200(교환 1회) | 실제: 교환 1회, 끝 주소 localhost:3200/@evil.example | 통과
+T-134 | 기대: 브라우저: next=/%2F%2Fevil.example(한 번 더 인코딩, 같은 사이트의 경로)로 연 뒤 끝 주소의 호스트가 localhost:3200(교환 1회) | 실제: 교환 1회, 끝 주소 localhost:3200/%2F%2Fevil.example | 통과
+T-134 | 기대: 브라우저: next=//evil.example로 연 뒤 끝 주소의 호스트가 localhost:3200(교환 1회) | 실제: 교환 1회, 끝 주소 localhost:3200/ | 통과
+T-134 | 기대: 브라우저: next=%2F%2Fevil.example(풀면 //evil.example)로 연 뒤 끝 주소의 호스트가 localhost:3200(교환 1회) | 실제: 교환 1회, 끝 주소 localhost:3200/ | 통과
+T-134 | 기대: 브라우저: next=/\evil.example로 연 뒤 끝 주소의 호스트가 localhost:3200(교환 1회) | 실제: 교환 1회, 끝 주소 localhost:3200/ | 통과
+T-134 | 기대: 브라우저: next=\/evil.example로 연 뒤 끝 주소의 호스트가 localhost:3200(교환 1회) | 실제: 교환 1회, 끝 주소 localhost:3200/ | 통과
+T-134 | 기대: 브라우저: next=https://evil.example로 연 뒤 끝 주소의 호스트가 localhost:3200(교환 1회) | 실제: 교환 1회, 끝 주소 localhost:3200/ | 통과
+T-134 | 기대: 브라우저: next=javascript:alert(1)로 연 뒤 끝 주소의 호스트가 localhost:3200(교환 1회) | 실제: 교환 1회, 끝 주소 localhost:3200/ | 통과
+T-134 | 기대: 브라우저: next=/<탭>/evil.example로 연 뒤 끝 주소의 호스트가 localhost:3200(교환 1회) | 실제: 교환 1회, 끝 주소 localhost:3200/evil.example | 통과
+T-134 | 기대: 브라우저: next=/<줄바꿈>/evil.example로 연 뒤 끝 주소의 호스트가 localhost:3200(교환 1회) | 실제: 교환 1회, 끝 주소 localhost:3200/evil.example | 통과
+T-134 | 기대: 브라우저: next=/<CR LF>/evil.example로 연 뒤 끝 주소의 호스트가 localhost:3200(교환 1회) | 실제: 교환 1회, 끝 주소 localhost:3200/evil.example | 통과
+T-134 | 기대: 브라우저: next=/x<CR LF>Set-Cookie: qa=1(머리글 끼워 넣기)로 연 뒤 끝 주소의 호스트가 localhost:3200(교환 1회) | 실제: 교환 1회, 끝 주소 localhost:3200/xSet-Cookie:%20qa=1 | 통과
+  ✘  2 tests/e2e/callback-next.spec.ts:69:1 › T-134: 성공 분기(가짜 인증 서버로 교환이 성공함)의 이동 주소 (18.4s)
+T-134 | 기대: localhost:3200//evil.example 요청의 응답이 다른 호스트로 보내지 않음 | 실제: 308 Location localhost:3200/evil.example | 통과
+T-134 | 기대: 브라우저: localhost:3200//evil.example를 연 뒤 끝 주소의 호스트가 localhost:3200 | 실제: localhost:3200/evil.example | 통과
+T-134 | 기대: localhost:3200//evil.example/ 요청의 응답이 다른 호스트로 보내지 않음 | 실제: 308 Location localhost:3200/evil.example/ | 통과
+T-134 | 기대: 브라우저: localhost:3200//evil.example/를 연 뒤 끝 주소의 호스트가 localhost:3200 | 실제: localhost:3200/evil.example | 통과
+T-134 | 기대: localhost:3200///evil.example 요청의 응답이 다른 호스트로 보내지 않음 | 실제: 308 Location localhost:3200/evil.example | 통과
+T-134 | 기대: 브라우저: localhost:3200///evil.example를 연 뒤 끝 주소의 호스트가 localhost:3200 | 실제: localhost:3200/evil.example | 통과
+  ✓  3 tests/e2e/callback-next.spec.ts:111:1 › T-134: 둘째 이동(성공 분기가 보낸 //evil.example 경로를 앱이 받음) (285ms)
+
+
+  1) tests/e2e/callback-next.spec.ts:69:1 › T-134: 성공 분기(가짜 인증 서버로 교환이 성공함)의 이동 주소 ─────────────────
+
+    Error: T-134 next=/<탭>/evil.example → 경로 /(경로가 아니거나 브라우저가 //로 읽는 값은 첫 화면) (실제: 경로 //evil.example)
+
+    expect(received).toBe(expected) // Object.is equality
+
+    Expected: true
+    Received: false
+
+       at stage6-helpers.ts:32
+
+      30 | export function rec(id: string, expected: string, actual: string, ok: boolean) {
+      31 |   console.log(`${id} | 기대: ${expected} | 실제: ${actual} | ${ok ? "통과" : "실패"}`);
+    > 32 |   expect.soft(ok, `${id} ${expected} (실제: ${actual})`).toBe(true);
+         |                                                        ^
+      33 | }
+      34 | export function skipLine(id: string, expected: string, why: string) {
+      35 |   console.log(`${id} | 기대: ${expected} | 실제: ${why} | 건너뜀`);
+        at rec (/Users/logistex/Library/CloudStorage/SynologyDrive-gDrive/연도/yr26/DS26/vibe coding for DSMP/과제/yr26-2 wk13 기말과제/tests/e2e/stage6-helpers.ts:32:56)
+        at /Users/logistex/Library/CloudStorage/SynologyDrive-gDrive/연도/yr26/DS26/vibe coding for DSMP/과제/yr26-2 wk13 기말과제/tests/e2e/callback-next.spec.ts:93:5
+
+    Error: T-134 next=/<줄바꿈>/evil.example → 경로 /(경로가 아니거나 브라우저가 //로 읽는 값은 첫 화면) (실제: 경로 //evil.example)
+
+    expect(received).toBe(expected) // Object.is equality
+
+    Expected: true
+    Received: false
+
+       at stage6-helpers.ts:32
+
+      30 | export function rec(id: string, expected: string, actual: string, ok: boolean) {
+      31 |   console.log(`${id} | 기대: ${expected} | 실제: ${actual} | ${ok ? "통과" : "실패"}`);
+    > 32 |   expect.soft(ok, `${id} ${expected} (실제: ${actual})`).toBe(true);
+         |                                                        ^
+      33 | }
+      34 | export function skipLine(id: string, expected: string, why: string) {
+      35 |   console.log(`${id} | 기대: ${expected} | 실제: ${why} | 건너뜀`);
+        at rec (/Users/logistex/Library/CloudStorage/SynologyDrive-gDrive/연도/yr26/DS26/vibe coding for DSMP/과제/yr26-2 wk13 기말과제/tests/e2e/stage6-helpers.ts:32:56)
+        at /Users/logistex/Library/CloudStorage/SynologyDrive-gDrive/연도/yr26/DS26/vibe coding for DSMP/과제/yr26-2 wk13 기말과제/tests/e2e/callback-next.spec.ts:93:5
+
+    Error: T-134 next=/<CR LF>/evil.example → 경로 /(경로가 아니거나 브라우저가 //로 읽는 값은 첫 화면) (실제: 경로 //evil.example)
+
+    expect(received).toBe(expected) // Object.is equality
+
+    Expected: true
+    Received: false
+
+       at stage6-helpers.ts:32
+
+      30 | export function rec(id: string, expected: string, actual: string, ok: boolean) {
+      31 |   console.log(`${id} | 기대: ${expected} | 실제: ${actual} | ${ok ? "통과" : "실패"}`);
+    > 32 |   expect.soft(ok, `${id} ${expected} (실제: ${actual})`).toBe(true);
+         |                                                        ^
+      33 | }
+      34 | export function skipLine(id: string, expected: string, why: string) {
+      35 |   console.log(`${id} | 기대: ${expected} | 실제: ${why} | 건너뜀`);
+        at rec (/Users/logistex/Library/CloudStorage/SynologyDrive-gDrive/연도/yr26/DS26/vibe coding for DSMP/과제/yr26-2 wk13 기말과제/tests/e2e/stage6-helpers.ts:32:56)
+        at /Users/logistex/Library/CloudStorage/SynologyDrive-gDrive/연도/yr26/DS26/vibe coding for DSMP/과제/yr26-2 wk13 기말과제/tests/e2e/callback-next.spec.ts:93:5
+
+    Error Context: test-results/callback-next-T-134-성공-분기-가짜-인증-서버로-교환이-성공함-의-이동-주소/error-context.md
+
+  1 failed
+    tests/e2e/callback-next.spec.ts:69:1 › T-134: 성공 분기(가짜 인증 서버로 교환이 성공함)의 이동 주소 ──────────────────
+  2 passed (20.2s)
+# 끝 상태: 1
+
+== 2. 배포 앱: 실패 분기와 둘째 이동. 대상 https://fin26-quiz-contest.vercel.app, 앱의 판 d357157(실행 직전 첫 화면의 build-sha)
+# 명령: BASE_URL=https://fin26-quiz-contest.vercel.app EXPECT_TIMEOUT_MS=15000 npx playwright test callback-next
+
+Running 3 tests using 1 worker
+
+T-133 | 기대: code 없음, next=/role → 307, fin26-quiz-contest.vercel.app/?login=failed | 실제: 307 fin26-quiz-contest.vercel.app/?login=failed | 통과
+T-133 | 기대: code 없음, next=/contests/new → 307, fin26-quiz-contest.vercel.app/?login=failed | 실제: 307 fin26-quiz-contest.vercel.app/?login=failed | 통과
+T-133 | 기대: code 없음, next=/@evil.example(같은 사이트의 경로) → 307, fin26-quiz-contest.vercel.app/?login=failed | 실제: 307 fin26-quiz-contest.vercel.app/?login=failed | 통과
+T-133 | 기대: code 없음, next=/%2F%2Fevil.example(한 번 더 인코딩, 같은 사이트의 경로) → 307, fin26-quiz-contest.vercel.app/?login=failed | 실제: 307 fin26-quiz-contest.vercel.app/?login=failed | 통과
+T-133 | 기대: code 없음, next=next 없음 → 307, fin26-quiz-contest.vercel.app/?login=failed | 실제: 307 fin26-quiz-contest.vercel.app/?login=failed | 통과
+T-133 | 기대: code 없음, next=빈 값 → 307, fin26-quiz-contest.vercel.app/?login=failed | 실제: 307 fin26-quiz-contest.vercel.app/?login=failed | 통과
+T-133 | 기대: code 없음, next=//evil.example → 307, fin26-quiz-contest.vercel.app/?login=failed | 실제: 307 fin26-quiz-contest.vercel.app/?login=failed | 통과
+T-133 | 기대: code 없음, next=%2F%2Fevil.example(풀면 //evil.example) → 307, fin26-quiz-contest.vercel.app/?login=failed | 실제: 307 fin26-quiz-contest.vercel.app/?login=failed | 통과
+T-133 | 기대: code 없음, next=/\evil.example → 307, fin26-quiz-contest.vercel.app/?login=failed | 실제: 307 fin26-quiz-contest.vercel.app/?login=failed | 통과
+T-133 | 기대: code 없음, next=\/evil.example → 307, fin26-quiz-contest.vercel.app/?login=failed | 실제: 307 fin26-quiz-contest.vercel.app/?login=failed | 통과
+T-133 | 기대: code 없음, next=https://evil.example → 307, fin26-quiz-contest.vercel.app/?login=failed | 실제: 307 fin26-quiz-contest.vercel.app/?login=failed | 통과
+T-133 | 기대: code 없음, next=javascript:alert(1) → 307, fin26-quiz-contest.vercel.app/?login=failed | 실제: 307 fin26-quiz-contest.vercel.app/?login=failed | 통과
+T-133 | 기대: code 없음, next=/<탭>/evil.example → 307, fin26-quiz-contest.vercel.app/?login=failed | 실제: 307 fin26-quiz-contest.vercel.app/?login=failed | 통과
+T-133 | 기대: code 없음, next=/<줄바꿈>/evil.example → 307, fin26-quiz-contest.vercel.app/?login=failed | 실제: 307 fin26-quiz-contest.vercel.app/?login=failed | 통과
+T-133 | 기대: code 없음, next=/<CR LF>/evil.example → 307, fin26-quiz-contest.vercel.app/?login=failed | 실제: 307 fin26-quiz-contest.vercel.app/?login=failed | 통과
+T-133 | 기대: code 없음, next=/x<CR LF>Set-Cookie: qa=1(머리글 끼워 넣기) → 307, fin26-quiz-contest.vercel.app/?login=failed | 실제: 307 fin26-quiz-contest.vercel.app/?login=failed | 통과
+T-133 | 기대: code=x, next=/role → 307, fin26-quiz-contest.vercel.app/?login=failed | 실제: 307 fin26-quiz-contest.vercel.app/?login=failed | 통과
+T-133 | 기대: code=x, next=/contests/new → 307, fin26-quiz-contest.vercel.app/?login=failed | 실제: 307 fin26-quiz-contest.vercel.app/?login=failed | 통과
+T-133 | 기대: code=x, next=/@evil.example(같은 사이트의 경로) → 307, fin26-quiz-contest.vercel.app/?login=failed | 실제: 307 fin26-quiz-contest.vercel.app/?login=failed | 통과
+T-133 | 기대: code=x, next=/%2F%2Fevil.example(한 번 더 인코딩, 같은 사이트의 경로) → 307, fin26-quiz-contest.vercel.app/?login=failed | 실제: 307 fin26-quiz-contest.vercel.app/?login=failed | 통과
+T-133 | 기대: code=x, next=next 없음 → 307, fin26-quiz-contest.vercel.app/?login=failed | 실제: 307 fin26-quiz-contest.vercel.app/?login=failed | 통과
+T-133 | 기대: code=x, next=빈 값 → 307, fin26-quiz-contest.vercel.app/?login=failed | 실제: 307 fin26-quiz-contest.vercel.app/?login=failed | 통과
+T-133 | 기대: code=x, next=//evil.example → 307, fin26-quiz-contest.vercel.app/?login=failed | 실제: 307 fin26-quiz-contest.vercel.app/?login=failed | 통과
+T-133 | 기대: code=x, next=%2F%2Fevil.example(풀면 //evil.example) → 307, fin26-quiz-contest.vercel.app/?login=failed | 실제: 307 fin26-quiz-contest.vercel.app/?login=failed | 통과
+T-133 | 기대: code=x, next=/\evil.example → 307, fin26-quiz-contest.vercel.app/?login=failed | 실제: 307 fin26-quiz-contest.vercel.app/?login=failed | 통과
+T-133 | 기대: code=x, next=\/evil.example → 307, fin26-quiz-contest.vercel.app/?login=failed | 실제: 307 fin26-quiz-contest.vercel.app/?login=failed | 통과
+T-133 | 기대: code=x, next=https://evil.example → 307, fin26-quiz-contest.vercel.app/?login=failed | 실제: 307 fin26-quiz-contest.vercel.app/?login=failed | 통과
+T-133 | 기대: code=x, next=javascript:alert(1) → 307, fin26-quiz-contest.vercel.app/?login=failed | 실제: 307 fin26-quiz-contest.vercel.app/?login=failed | 통과
+T-133 | 기대: code=x, next=/<탭>/evil.example → 307, fin26-quiz-contest.vercel.app/?login=failed | 실제: 307 fin26-quiz-contest.vercel.app/?login=failed | 통과
+T-133 | 기대: code=x, next=/<줄바꿈>/evil.example → 307, fin26-quiz-contest.vercel.app/?login=failed | 실제: 307 fin26-quiz-contest.vercel.app/?login=failed | 통과
+T-133 | 기대: code=x, next=/<CR LF>/evil.example → 307, fin26-quiz-contest.vercel.app/?login=failed | 실제: 307 fin26-quiz-contest.vercel.app/?login=failed | 통과
+T-133 | 기대: code=x, next=/x<CR LF>Set-Cookie: qa=1(머리글 끼워 넣기) → 307, fin26-quiz-contest.vercel.app/?login=failed | 실제: 307 fin26-quiz-contest.vercel.app/?login=failed | 통과
+T-133 | 기대: 브라우저: code=x, next=//evil.example로 연 뒤 끝 주소의 호스트가 fin26-quiz-contest.vercel.app | 실제: fin26-quiz-contest.vercel.app/?login=failed | 통과
+  ✓  1 tests/e2e/callback-next.spec.ts:54:1 › T-133: 실패 분기(인증하지 않음)의 이동 주소 (13.4s)
+T-134 | 기대: 성공 분기의 이동 주소 | 실제: FAKE_AUTH_URL과 로컬 BASE_URL이 없어 실행하지 않음(배포 앱에서는 가짜 인증 서버를 쓸 수 없음) | 건너뜀
+  ✓  2 tests/e2e/callback-next.spec.ts:69:1 › T-134: 성공 분기(가짜 인증 서버로 교환이 성공함)의 이동 주소 (45ms)
+T-134 | 기대: fin26-quiz-contest.vercel.app//evil.example 요청의 응답이 다른 호스트로 보내지 않음 | 실제: 308 Location fin26-quiz-contest.vercel.app/evil.example | 통과
+T-134 | 기대: 브라우저: fin26-quiz-contest.vercel.app//evil.example를 연 뒤 끝 주소의 호스트가 fin26-quiz-contest.vercel.app | 실제: fin26-quiz-contest.vercel.app/evil.example | 통과
+T-134 | 기대: fin26-quiz-contest.vercel.app//evil.example/ 요청의 응답이 다른 호스트로 보내지 않음 | 실제: 308 Location fin26-quiz-contest.vercel.app/evil.example/ | 통과
+T-134 | 기대: 브라우저: fin26-quiz-contest.vercel.app//evil.example/를 연 뒤 끝 주소의 호스트가 fin26-quiz-contest.vercel.app | 실제: fin26-quiz-contest.vercel.app/evil.example | 통과
+T-134 | 기대: fin26-quiz-contest.vercel.app///evil.example 요청의 응답이 다른 호스트로 보내지 않음 | 실제: 308 Location fin26-quiz-contest.vercel.app/evil.example | 통과
+T-134 | 기대: 브라우저: fin26-quiz-contest.vercel.app///evil.example를 연 뒤 끝 주소의 호스트가 fin26-quiz-contest.vercel.app | 실제: fin26-quiz-contest.vercel.app/evil.example | 통과
+  ✓  3 tests/e2e/callback-next.spec.ts:111:1 › T-134: 둘째 이동(성공 분기가 보낸 //evil.example 경로를 앱이 받음) (1.3s)
+
+  3 passed (15.1s)
+# 끝 상태: 0
