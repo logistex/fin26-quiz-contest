@@ -1,0 +1,66 @@
+7장의 증빙: 세션별 서브에이전트 호출 가운데 실행 시간이 겹친(병렬로 실행된) 쌍
+기록 시각(한국): 2026-12-02 10:19 (date 실행). 실행한 쪽: 검토·총괄 세션(총괄04, 저자를 대신한 클로드). 실행한 곳: 로컬의 대화 기록 폴더(~/.claude/projects/ 아래 이 저장소의 폴더)의 .jsonl 파일
+
+$ git log -1 --oneline
+999edba docs: 보고서 7.1절의 강의 노트 인용을 노션 페이지와 대조해 출처를 고침(스킬에 관한 문장은 8.3.3.1목 b)), 검토 기록부(O-94)
+
+$ python3 par.py <대화 기록 폴더>
+== [에어] 기말과제 총괄04: 호출 8개, 끝난 시각을 모르는 것 0개, 실행 시간이 겹친 쌍 3개
+   12-01 23:36~23:46 general-purpose/독립 검토: 요약~8장  ∥  23:37~23:49 general-purpose/독립 검토: 9장~부록
+   12-01 23:36~23:46 general-purpose/독립 검토: 요약~8장  ∥  23:37~23:46 general-purpose/맞춤법과 문체 검사
+   12-01 23:37~23:49 general-purpose/독립 검토: 9장~부록  ∥  23:37~23:46 general-purpose/맞춤법과 문체 검사
+== [에어] 기말과제 총괄00: 호출 2개, 끝난 시각을 모르는 것 1개, 실행 시간이 겹친 쌍 0개
+== [에어] 기말과제 수행01: 호출 3개, 끝난 시각을 모르는 것 0개, 실행 시간이 겹친 쌍 0개
+== [에어] 기말과제00 기획: 호출 1개, 끝난 시각을 모르는 것 0개, 실행 시간이 겹친 쌍 0개
+== [에어] 기말과제 총괄03: 호출 9개, 끝난 시각을 모르는 것 0개, 실행 시간이 겹친 쌍 3개
+   12-01 16:45~17:02 general-purpose/보고서 5장~8장 본문 쓰기  ∥  16:45~16:51 general-purpose/보고서 2장~4장 독립 검토
+   12-01 17:02~17:17 general-purpose/보고서 9장·10장 본문 쓰기  ∥  17:03~17:11 general-purpose/보고서 5장~8장 독립 검토
+   12-01 17:17~17:42 general-purpose/보고서 2장~8장 검토 의견 반영  ∥  17:18~17:25 general-purpose/보고서 9장·10장 독립 검토
+== [에어] 기말과제 총괄02: 호출 7개, 끝난 시각을 모르는 것 3개, 실행 시간이 겹친 쌍 1개
+   11-30 16:20~16:24 frontend-developer/라디오 모양과 포커스 표시 고침  ∥  16:21~? general-purpose/문서와 코드 불일치 고침
+== [에어] 기말과제 수행00: 호출 6개, 끝난 시각을 모르는 것 0개, 실행 시간이 겹친 쌍 0개
+== [에어] 기말과제 수행02: 호출 1개, 끝난 시각을 모르는 것 1개, 실행 시간이 겹친 쌍 0개
+합계: 호출 37개, 겹친 쌍 7개
+
+== 읽은 것
+- 수행 세션 3개(수행00 6개, 수행01 3개, 수행02 1개)의 호출 10개 가운데 실행 시간이 겹친 쌍은 0개임
+- 겹친 쌍은 총괄02 1쌍(2026-11-30, 화면 고침과 문서 고침), 총괄03 3쌍(2026-12-01, 보고서 본문 쓰기와 앞 묶음의 독립 검토), 총괄04 3쌍(2026-12-01, 독립 검토 2개와 맞춤법 검사)임
+- 한계: 끝난 시각이 기록에 없는 호출은 겹침을 셀 수 없음. 서브에이전트가 그 아래에서 호출한 에이전트(호출한 세션의 subagents/ 폴더의 기록)는 세지 않았음. 총괄04의 수는 이 파일을 쓴 시각까지임
+
+== 스크립트 원문: par.py
+# 세션별 대화 기록(.jsonl)에서 서브에이전트 호출(Agent 도구)의 시작과 끝 시각을 뽑아 실행 시간이 겹친 쌍을 셈
+# 시작: 호출 줄의 timestamp. 끝: 그 호출의 결과 줄(앞에서 기다린 호출) 또는 완료 알림 줄(뒤에서 돈 호출)의 timestamp. 한국 시각
+import json,sys,glob,re,datetime as dt
+P=sys.argv[1]
+def T(s): return dt.datetime.fromisoformat(s.replace('Z','+00:00'))+dt.timedelta(hours=9)
+tot=0; totov=0
+for f in sorted(glob.glob(P+'/*.jsonl')):
+    title=None; calls={}; notes=[]
+    for line in open(f,encoding='utf-8',errors='replace'):
+        try: o=json.loads(line)
+        except: continue
+        if o.get('customTitle'): title=o['customTitle']
+        t=o.get('timestamp'); m=o.get('message') or {}; c=m.get('content')
+        if isinstance(c,str) and '<task-notification>' in c and t:
+            mm=re.search(r'<tool-use-id>([^<]+)',c)
+            if mm: notes.append((mm.group(1),t))
+        if not isinstance(c,list): continue
+        for b in c:
+            if not isinstance(b,dict): continue
+            if b.get('type')=='tool_use' and b.get('name') in ('Agent','Task') and t:
+                i=b.get('input') or {}
+                calls[b['id']]=[T(t),None,i.get('subagent_type') or 'general-purpose',(i.get('description') or '')[:20]]
+            if b.get('type')=='tool_result' and b.get('tool_use_id') in calls and t:
+                txt=json.dumps(b.get('content'),ensure_ascii=False)
+                if not ('Async agent launched' in txt or 'running in background' in txt): calls[b['tool_use_id']][1]=T(t)
+            if b.get('type')=='text' and '<task-notification>' in (b.get('text') or '') and t:
+                mm=re.search(r'<tool-use-id>([^<]+)',b['text'])
+                if mm: notes.append((mm.group(1),t))
+    for k,t in notes:
+        if k in calls and calls[k][1] is None: calls[k][1]=T(t)
+    if not calls: continue
+    L=sorted(calls.values(),key=lambda x:x[0]); ov=[(a,b) for i,a in enumerate(L) for b in L[i+1:] if a[1] and b[0]<a[1]]
+    tot+=len(L); totov+=len(ov)
+    print(f"== {title}: 호출 {len(L)}개, 끝난 시각을 모르는 것 {sum(1 for x in L if not x[1])}개, 실행 시간이 겹친 쌍 {len(ov)}개")
+    for a,b in ov: print(f"   {a[0]:%m-%d %H:%M}~{a[1]:%H:%M} {a[2]}/{a[3]}  ∥  {b[0]:%H:%M}~{(b[1].strftime('%H:%M') if b[1] else '?')} {b[2]}/{b[3]}")
+print(f"합계: 호출 {tot}개, 겹친 쌍 {totov}개")
