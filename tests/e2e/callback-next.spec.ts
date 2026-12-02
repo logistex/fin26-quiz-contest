@@ -38,6 +38,12 @@ const CASES: { label: string; raw: string; want: string }[] = [
   { label: "/<줄바꿈>/evil.example", raw: "/%0A/evil.example", want: "/" },
   { label: "/<CR LF>/evil.example", raw: "/%0D%0A/evil.example", want: "/" },
   { label: "/x<CR LF>Set-Cookie: qa=1(머리글 끼워 넣기)", raw: "/x%0D%0ASet-Cookie:%20qa=1", want: "*" },
+  // Dot segments are removed by URL parsing, so "/.//x" would become "//x" (security review, 2026-12-02).
+  { label: "/.//evil.example(점 구간)", raw: "/.//evil.example", want: "/" },
+  { label: "/..//evil.example(점 구간)", raw: "/..//evil.example", want: "/" },
+  { label: "/%2e//evil.example(인코딩된 점 구간)", raw: "/%252e//evil.example", want: "/" },
+  { label: "/x/..//evil.example(점 구간)", raw: "/x/..//evil.example", want: "/" },
+  { label: "/./\\evil.example(점 구간과 역슬래시)", raw: "/./%5Cevil.example", want: "/" },
 ];
 const SAME_SITE = new Set(["/role", "/contests/new", "/@evil.example", "/%2F%2Fevil.example"]);
 const query = (c: (typeof CASES)[number]) => (c.raw === "" ? "" : c.raw === "=" ? "&next=" : `&next=${c.raw}`);
