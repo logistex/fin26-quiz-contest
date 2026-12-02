@@ -1,0 +1,68 @@
+7장의 증빙: 구현 태스크의 커밋이 고친 파일의 겹침(병렬로 실행할 수 있었던 태스크의 판정에 씀)
+기록 시각(한국): 2026-12-02 10:23 (date 실행). 실행한 쪽: 검토·총괄 세션(총괄04, 저자를 대신한 클로드). 실행한 곳: 로컬 저장소
+
+$ git log -1 --oneline
+1e0918f docs: 보고서 7장(구별 기준을 맥락의 분리 여부와 병렬 실행의 가능성으로, 병렬 실행의 실적과 구현 단계의 한계), 노션 페이지와의 대조 결과, 증거 파일(병렬 실행의 셈), 검토 기록부(O-95)
+
+$ python3 overlap.py
+P-03 0a7e966 파일 9
+P-04 1aa8af3 파일 2
+P-05 7755cfa 파일 9
+P-06 75b1315 파일 5
+P-07 64c50cb 파일 5
+P-08 5cc92f6 파일 2
+P-09 09b9425 파일 7
+P-12 6eab980 파일 2
+P-13 8f10a91 파일 6
+P-15 34d0c2d 파일 21
+P-16 39fe951 파일 2
+--- 같은 파일을 고친 태스크 쌍
+P-03 P-05 1 ['src/app/page.tsx']
+P-03 P-15 5 ['src/app/page.tsx', 'src/app/role/RoleForm.tsx', 'src/app/role/page.tsx', 'src/components/LoginForm.tsx', 'src/components/LogoutButton.tsx']
+P-05 P-06 2 ['src/app/contests/[id]/page.tsx', 'src/lib/contests.ts']
+P-05 P-07 1 ['src/app/contests/[id]/page.tsx']
+P-05 P-09 1 ['src/app/contests/[id]/page.tsx']
+P-05 P-13 1 ['src/app/contests/[id]/page.tsx']
+P-05 P-15 5 ['src/app/contests/[id]/page.tsx', 'src/app/contests/new/NewContestForm.tsx', 'src/app/contests/new/page.tsx', 'src/app/page.tsx', 'src/components/ContestList.tsx']
+P-06 P-07 1 ['src/app/contests/[id]/page.tsx']
+P-06 P-09 2 ['src/app/contests/[id]/SetterPanel.tsx', 'src/app/contests/[id]/page.tsx']
+P-06 P-13 2 ['src/app/contests/[id]/actions.ts', 'src/app/contests/[id]/page.tsx']
+P-06 P-15 2 ['src/app/contests/[id]/SetterPanel.tsx', 'src/app/contests/[id]/page.tsx']
+P-07 P-09 1 ['src/app/contests/[id]/page.tsx']
+P-07 P-12 1 ['src/app/contests/[id]/attempt/AttemptForm.tsx']
+P-07 P-13 2 ['src/app/contests/[id]/page.tsx', 'src/app/contests/[id]/playerActions.ts']
+P-07 P-15 4 ['src/app/contests/[id]/PlayerPanel.tsx', 'src/app/contests/[id]/attempt/AttemptForm.tsx', 'src/app/contests/[id]/attempt/page.tsx', 'src/app/contests/[id]/page.tsx']
+P-08 P-15 2 ['src/app/contests/[id]/leaderboard/page.tsx', 'src/app/contests/[id]/my/page.tsx']
+P-09 P-13 3 ['src/app/api/contests/[id]/ai-draft/route.ts', 'src/app/contests/[id]/AiDraftButton.tsx', 'src/app/contests/[id]/page.tsx']
+P-09 P-15 4 ['package-lock.json', 'package.json', 'src/app/contests/[id]/SetterPanel.tsx', 'src/app/contests/[id]/page.tsx']
+P-12 P-15 1 ['src/app/contests/[id]/attempt/AttemptForm.tsx']
+P-13 P-15 1 ['src/app/contests/[id]/page.tsx']
+쌍 55 개 가운데 같은 파일을 고친 쌍 20 개
+--- 다른 태스크와 같은 파일이 없는 태스크: ['P-04', 'P-16']
+
+$ git log --format='%h %ci' -1 096ed46; git log --format='%h %ci' -1 39fe951
+096ed46 2026-11-30 14:07:54 +0900
+39fe951 2026-11-30 16:19:45 +0900
+
+== 읽은 것
+- 태스크의 커밋은 P-01(096ed46, 14:07:54)부터 P-16(39fe951, 16:19:45)까지 한 세션이 차례로 만들었음
+- src/app/contests/[id]/page.tsx는 P-05, P-06, P-07, P-09, P-13, P-15가 모두 고쳤음
+- 한계: 태스크마다 대표 커밋 1개만 셌음(같은 태스크의 마이그레이션 커밋과 고침 커밋은 세지 않았음). 파일이 겹치지 않는 것은 병렬 실행의 필요 조건이며, 함수 서명 같은 의존은 따로 판정해야 함
+
+== 스크립트 원문: overlap.py
+# 구현 태스크의 커밋마다 고친 파일(docs/와 db/checks/ 제외)을 뽑아, 같은 파일을 고친 태스크 쌍을 셈
+import subprocess
+T={"P-03":"0a7e966","P-04":"1aa8af3","P-05":"7755cfa","P-06":"75b1315","P-07":"64c50cb","P-08":"5cc92f6","P-09":"09b9425","P-12":"6eab980","P-13":"8f10a91","P-15":"34d0c2d","P-16":"39fe951"}
+F={}
+for k,v in T.items():
+    out=subprocess.run(['git','-c','core.quotepath=false','show','--name-only','--format=',v],capture_output=True,text=True).stdout.split('\n')
+    F[k]=set(l for l in out if l and not l.startswith('docs/') and not l.startswith('db/checks'))
+    print(k,v,'파일',len(F[k]))
+ks=list(T); n=0
+print('--- 같은 파일을 고친 태스크 쌍')
+for i,a in enumerate(ks):
+    for b in ks[i+1:]:
+        s=F[a]&F[b]
+        if s: n+=1; print(a,b,len(s),sorted(s)[:5])
+print('쌍',len(ks)*(len(ks)-1)//2,'개 가운데 같은 파일을 고친 쌍',n,'개')
+print('--- 다른 태스크와 같은 파일이 없는 태스크:',[k for k in ks if not any(F[k]&F[o] for o in ks if o!=k)])
