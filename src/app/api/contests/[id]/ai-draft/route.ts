@@ -4,7 +4,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { toBlockedMessage } from "@/lib/errors";
-import { failureReason, probeModels, requestDraft } from "@/lib/ai/draft";
+import { failureReason, requestDraft } from "@/lib/ai/draft";
 import { clearedFlashCookie, flashCookie } from "@/lib/flash";
 
 export const maxDuration = 60;
@@ -49,9 +49,6 @@ export async function POST(request: NextRequest, ctx: RouteContext<"/api/contest
 
   const { data: stored, error: preError } = await supabase.rpc("qz_ai_precheck", { p_contest_id: id });
   if (preError) return json(toBlockedMessage(preError), 403, id);
-
-  // TEMPORARY (cause study 1, reverted after one run): one diagnostic call per model, errors swallowed.
-  await probeModels(String(stored)).catch(() => undefined);
 
   let draft;
   try {

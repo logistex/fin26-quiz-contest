@@ -124,56 +124,6 @@ async function callModels(models: string[], source: string, key: string, signal:
   }
 }
 
-// TEMPORARY (cause study 1, reverted after one run): calls each model of AI_MODELS alone with the same
-// messages and logs one line per model, so that the error of a model that the `models` fallback skips
-// becomes visible. Called by the route handler before requestDraft. Never throws; never logs the key,
-// the request headers, the source or the answer text.
-export async function probeModels(source: string): Promise<void> {
-  const key = process.env.OPENROUTER_API_KEY;
-  if (!key) return;
-  await Promise.all(AI_MODELS.map(async (name) => {
-    const started = Date.now();
-    let status: number | "none" = "none";
-    let provider = "-";
-    let error = "";
-    let detail = "";
-    let limits = "";
-    try {
-      const res = await fetch(`${API}/chat/completions`, {
-        method: "POST",
-        signal: AbortSignal.timeout(12_000),
-        headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-        body: JSON.stringify({
-          model: name,
-          messages: [
-            { role: "system", content: SYSTEM },
-            { role: "user", content: `자료:\n${source}` },
-          ],
-          temperature: 0.4,
-          max_tokens: 32,
-        }),
-      });
-      status = res.status;
-      limits = ["x-ratelimit-limit", "x-ratelimit-remaining", "x-ratelimit-reset", "retry-after"]
-        .filter((h) => res.headers.get(h) !== null).map((h) => ` ${h}=${res.headers.get(h)}`).join("");
-      if (!res.ok) {
-        detail = await res.text().catch(() => "");
-      } else {
-        const data = await res.json();
-        if (typeof data?.provider === "string") provider = data.provider.slice(0, 60);
-        const bodyError = data?.error ?? data?.choices?.[0]?.error;
-        detail = bodyError ? JSON.stringify(bodyError) : JSON.stringify({ finish_reason: data?.choices?.[0]?.finish_reason, model: data?.model });
-      }
-    } catch (e) {
-      error = e instanceof Error ? `${e.name}:${e.message}`.slice(0, 100) : "unknown";
-    }
-    console.log(
-      `ai draft: probe model=${name} status=${status} ms=${Date.now() - started} provider=${provider}`
-      + ` error=${JSON.stringify(error)} body=${JSON.stringify(detail.slice(0, 400))}${limits}`,
-    );
-  }));
-}
-
 type Listed = {
   id?: unknown; context_length?: unknown; pricing?: Record<string, unknown> | null;
   architecture?: { input_modalities?: unknown; output_modalities?: unknown } | null;
