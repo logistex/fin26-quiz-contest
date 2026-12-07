@@ -73,30 +73,55 @@ function parseDraft(text: string): Draft {
   throw new Error("format");
 }
 
+// One line per call for `vercel logs` (DESIGN 6.3): model, HTTP status, first 300 chars of the error
+// body, ms, timeout. On failure `model` is the requested list unless the response names the model
+// (OpenRouter tries the list inside one request). Never the key, the request headers or the request body.
 async function callModels(models: string[], source: string, key: string, signal: AbortSignal): Promise<Draft> {
-  const res = await fetch(`${API}/chat/completions`, {
-    method: "POST",
-    signal,
-    headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-    body: JSON.stringify({
-      models,
-      messages: [
-        { role: "system", content: SYSTEM },
-        { role: "user", content: `자료:\n${source}` },
-      ],
-      temperature: 0.4,
-    }),
-  });
-  if (!res.ok) throw new Error(`http-${res.status}`);
-  const data = await res.json();
-  // An error can also come in the body of a 200 response (OpenRouter errors doc).
-  const bodyError = data?.error ?? data?.choices?.[0]?.error;
-  if (bodyError) throw new Error(`http-${Number(bodyError.code) || 502}`);
-  const text = data?.choices?.[0]?.message?.content;
-  if (typeof text !== "string") throw new Error("format");
-  const draft = parseDraft(text);
-  if (typeof data.model === "string") console.log("ai draft: model", data.model.slice(0, 100));
-  return draft;
+  const started = Date.now();
+  let model = models.join(",");
+  let status: number | "none" = "none";
+  let detail = "";
+  try {
+    const res = await fetch(`${API}/chat/completions`, {
+      method: "POST",
+      signal,
+      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        models,
+        messages: [
+          { role: "system", content: SYSTEM },
+          { role: "user", content: `자료:\n${source}` },
+        ],
+        temperature: 0.4,
+      }),
+    });
+    status = res.status;
+    if (!res.ok) {
+      detail = await res.text().catch(() => "");
+      throw new Error(`http-${res.status}`);
+    }
+    const data = await res.json();
+    if (typeof data?.model === "string") model = data.model.slice(0, 100);
+    // An error can also come in the body of a 200 response (OpenRouter errors doc).
+    const bodyError = data?.error ?? data?.choices?.[0]?.error;
+    if (bodyError) {
+      detail = JSON.stringify(bodyError);
+      throw new Error(`http-${Number(bodyError.code) || 502}`);
+    }
+    const text = data?.choices?.[0]?.message?.content;
+    detail = JSON.stringify({ finish_reason: data?.choices?.[0]?.finish_reason, content: text });
+    if (typeof text !== "string") throw new Error("format");
+    const draft = parseDraft(text);
+    console.log(`ai draft: ok model=${model} ms=${Date.now() - started}`);
+    return draft;
+  } catch (e) {
+    const error = e instanceof Error ? `${e.name}:${e.message}`.slice(0, 100) : "unknown";
+    console.error(
+      `ai draft: fail model=${model} status=${status} ms=${Date.now() - started} timeout=${signal.aborted}`
+      + ` error=${JSON.stringify(error)} body=${JSON.stringify(detail.slice(0, 300))}`,
+    );
+    throw e;
+  }
 }
 
 type Listed = {
@@ -160,7 +185,7 @@ export async function requestDraft(source: string): Promise<Draft> {
   }
 }
 
-// Short reason for `result` (the OpenRouter error body is never passed through, DESIGN 6.3).
+// Short reason for `result` (the OpenRouter error body is never passed to the screen, DESIGN 6.3).
 export function failureReason(e: unknown): string {
   const m = e instanceof Error ? e.message : "";
   const status = Number(/^http-(\d+)$/.exec(m)?.[1]);

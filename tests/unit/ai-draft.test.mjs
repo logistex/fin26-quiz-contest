@@ -38,10 +38,10 @@ const reasonOf = async () => {
 };
 
 const realFetch = globalThis.fetch;
-const quiet = { log: console.log, warn: console.warn };
+const quiet = { log: console.log, warn: console.warn, error: console.error };
 beforeEach(() => {
   process.env.OPENROUTER_API_KEY = "test-key";
-  console.log = console.warn = () => {};
+  console.log = console.warn = console.error = () => {};
 });
 afterEach(() => {
   globalThis.fetch = realFetch;
