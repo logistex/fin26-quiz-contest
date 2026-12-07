@@ -1,0 +1,92 @@
+시험 T-49(R-41)를 시험 계획의 조건 그대로 실행함: 로컬 next dev에서 OpenRouter 키 환경 변수를 틀린 값으로 두고 ai-draft를 누름(stage6-flow의 ai-draft 시험, RUN_AI=1)
+기록 시각(한국): 2026-12-07 22:10 (TZ=Asia/Seoul date). 실행 시각: 2026-12-07 22:09:49~22:09:57(아래 원문). 개발 서버: 21:56:42에 켜고 22:10:21에 끔
+실행한 쪽: QA 하위 에이전트(총괄07이 시킴)
+실행한 곳: 로컬 개발 서버 http://localhost:3100(next dev, Turbopack), 원격 Supabase(.env.local의 NEXT_PUBLIC_SUPABASE_URL이 supabase.co 주소임을 값을 찍지 않고 확인함), Playwright(Chromium), 채점용 출제자1(로컬 주소이므로 시험 도우미 login이 로컬 로그인 칸에 넣음. 비밀번호는 출력하지 않음)
+대회: 규칙 시험 2(2026-12-07 21:52~22:09 실행)가 만든 K1 「[시험용] 시험2-시작전-12072155」(abe52cf9-b35e-4267-bc53-2cd3d6b96cef, 시작 전). 2026-11-30의 screens-out/stage6-contests.json의 K1은 이미 시작해 ai-draft가 없으므로 새로 만든 대회 목록을 STAGE6_JSON으로 줌
+
+== 1. 틀린 키를 넣은 방법과 그 근거
+- 키 변수의 이름(코드에서 읽음)
+$ grep -rn 'process.env' src | grep -i openrouter
+src/lib/ai/draft.ts:134:  const key = process.env.OPENROUTER_API_KEY;
+- 서버를 켠 명령(.env 파일은 열거나 고치지 않았음)
+$ OPENROUTER_API_KEY=wrong-key-for-T49 npx next dev -p 3100
+- 명령 줄의 값이 .env.local보다 앞서는 근거: node_modules/next/dist/docs/01-app/02-guides/environment-variables.md 266~274줄
+  "Environment variables are looked up in the following places, in order, stopping once the variable is found.
+   1. process.env  2. .env.$(NODE_ENV).local  3. .env.local ...  4. .env.$(NODE_ENV)  5. .env"
+- 실행으로 확인한 것: 아래 3장의 서버 기록에 OpenRouter의 인증 오류(HTTP 401)가 찍혔고, result가 「실패: AI 서비스의 인증에 실패함」임(failureReason은 401·403일 때만 이 글을 냄: src/lib/ai/draft.ts의 failureReason). 키가 비었으면 「AI 서비스가 설정되지 않음」이 나오므로, 비어 있지 않은 틀린 키가 OpenRouter에 보내졌음
+
+== 2. 실행한 판(고치기 전 상태)
+- 실행 직전에 다른 세션이 커밋했음(3ec412a 22:06:55 임시 진단 → adb9ac2 22:09:48 되돌림). 실행 때의 src는 5192f44와 같음
+$ git diff --stat 5192f44 HEAD -- src
+(출력 없음)
+- 배포 앱의 build-sha(21:56:56, curl): data-testid="build-sha">5192f44</span>
+
+== 3. 명령과 출력의 원문(값을 지우는 거름을 거침: 7_시험실적_남은시험.md 2.1절의 sed. 지운 곳 없음)
+실행 시작: 2026-12-07 22:09:49
+$ git log -1 --oneline
+adb9ac2 revert: AI 초안의 모델별 진단 호출을 되돌림(원인 조사 1을 끝냄: 1번째와 2번째 모델은 제공자의 호출 한도 429)
+$ git status --short
+ M docs/4_report/build_pdf.py
+?? .claude/launch.json
+?? .playwright-mcp/
+?? db/checks/2026-12-07_응답시간_배포앱_sin1.txt
+?? docs/4_report/assemble_v2.py
+?? docs/4_report/evidence/c10_AI초안_모델로그와_모델목록_5192f44.txt
+?? docs/4_report/evidence/c10_AI초안_모델별진단_261207.txt
+?? docs/4_report/evidence/c10_AI호출_시험계획입력_배포앱_5192f44.txt
+?? docs/4_report/evidence/c10_T13_T72_판정_261207.txt
+?? docs/4_report/evidence/c10_응답시간_지역비교_261207.txt
+?? docs/4_report/evidence/c8_supabase_접근설정변경_261207.txt
+?? docs/4_report/evidence/c8_supabase_접근설정변경_대화화면_261207.png
+?? docs/4_report/evidence/c8_supabase_접근설정변경_바꾼뒤조회_대화화면_261207.png
+?? docs/4_report/evidence/c8_supabase_접근설정변경_요청과거절_대화화면_261207.png
+?? docs/4_report/v2_parts/
+?? docs/4_report/보고서_v2.md
+?? docs/4_report/보고서_v2_작업파일.md
+명령: RUN_AI=1 BASE_URL=http://localhost:3100 STAGE6_JSON=<스크래치>/stage6_1.json npx playwright test stage6-flow -g ai-draft
+
+Running 1 test using 1 worker
+
+T-48 | 기대: 10초 안의 두 번째 ai-draft 요청 → 「막힘」 | 실제: HTTP 403 막힘: AI 초안은 10초에 1번만 만들 수 있음 | 통과
+T-08 | 기대: ai-draft 1회: 초안이 1개 생기거나, result가 「실패」로 시작하고 손으로 넣는 칸을 안내함 | 실제: AI 초안 0 → 0개, result 「실패: AI 서비스의 인증에 실패함. 아래 칸에 손으로 문항을 넣을 수 있습니다」 | 통과
+T-49 | 기대: 실패하면 초점이 question-body로 감 | 실제: 초점: textarea[question-body] | 통과
+T-104 | 기대: 실패한 동작의 result가 ^실패 | 실제: 실패: AI 서비스의 인증에 실패함. 아래 칸에 손으로 문항을 넣을 수  | 통과
+  ✓  1 tests/e2e/stage6-flow.spec.ts:392:1 › T-08, T-48, T-49: ai-draft(RUN_AI=1일 때만) (6.5s)
+
+  1 passed (7.1s)
+exit 0
+실행 끝: 2026-12-07 22:09:57
+
+== 4. 개발 서버의 기록 원문(next dev의 표준 출력과 표준 오류. 키의 값은 찍히지 않음)
+서버 시작: 2026-12-07 21:56:42
+▲ Next.js 16.4.6 (Turbopack)
+- Local:         http://localhost:3100
+- Network:       http://192.168.219.108:3100
+- Environments: .env.local
+✓ Ready in 334ms
+✓ Running next.config.ts took 89ms
+
+ GET / 200 in 1136ms (next.js: 455ms, proxy.ts: 62ms, application-code: 619ms)
+ GET / 200 in 309ms (next.js: 7ms, proxy.ts: 5ms, application-code: 297ms)
+ GET / 200 in 550ms (next.js: 7ms, proxy.ts: 119ms, application-code: 424ms)
+ GET /contests/abe52cf9-b35e-4267-bc53-2cd3d6b96cef 200 in 1071ms (next.js: 384ms, proxy.ts: 6ms, application-code: 681ms)
+ai draft: fail model=google/gemma-4-31b-it:free,google/gemma-4-26b-a4b-it:free,nvidia/nemotron-3-ultra-550b-a55b:free status=401 ms=42 timeout=false error="Error:http-401" body="{\"error\":{\"message\":\"Missing Authentication header\",\"code\":401}}"
+ai draft: http-401
+ POST /api/contests/abe52cf9-b35e-4267-bc53-2cd3d6b96cef/ai-draft 502 in 915ms (next.js: 519ms, proxy.ts: 3ms, application-code: 393ms)
+ GET /contests/abe52cf9-b35e-4267-bc53-2cd3d6b96cef 200 in 585ms (next.js: 6ms, proxy.ts: 9ms, application-code: 570ms)
+ POST /api/contests/abe52cf9-b35e-4267-bc53-2cd3d6b96cef/ai-draft 403 in 114ms (next.js: 14ms, proxy.ts: 5ms, application-code: 95ms)
+ POST /api/contests/abe52cf9-b35e-4267-bc53-2cd3d6b96cef/result 204 in 472ms (next.js: 464ms, proxy.ts: 5ms, application-code: 4ms)
+[?25h
+(22:10:21에 3100번 포트의 프로세스를 kill로 끔. 그 뒤 lsof로 3100번에 듣는 프로세스 0개를 확인함)
+
+== 5. 읽은 것
+- T-49 판정: 통과. 시험 계획 5_시험계획.md 155줄의 기대 결과 3가지를 모두 만족함
+  ① result가 「실패」로 시작함: 「실패: AI 서비스의 인증에 실패함. 아래 칸에 손으로 문항을 넣을 수 있습니다」(T-08, T-104 줄)
+  ② 손으로 넣는 칸을 안내함: 같은 글의 「아래 칸에 손으로 문항을 넣을 수 있습니다」
+  ③ 초점이 question-body로 감: 「초점: textarea[question-body]」(T-49 줄)
+- 계획과 다른 점: 없음(로컬 next dev, 틀린 키). 묶음 15·16의 「키가 없는 운영 빌드」라는 남은 부분이 이 실행으로 채워짐. 배포 앱에서는 실행하지 않았음(계획의 글 「배포 앱에서 확인하지 못함」 그대로)
+- OpenRouter의 응답: 서버 기록의 status=401, body의 message는 "Missing Authentication header". 틀린 키로는 모델이 호출되지 않으므로 과금될 호출은 없음(OpenRouter 사용 기록은 확인하지 않았음)
+- qz_ai_calls: 채점용 출제자1의 2026-12-07(한국 날짜) day_count가 1 늘었을 것으로 판단함(DB는 조회하지 않았음). 근거: 경로 처리기 src/app/api/contests/[id]/ai-draft/route.ts 50줄이 OpenRouter를 부르기 전에 qz_ai_precheck를 부르고, db/schema.sql의 qz_ai_precheck는 검사를 지나면 그 자리에서 day_count를 1 늘림(되돌리는 코드 없음). 개발 서버가 쓰는 DB는 원격이므로 원격 행이 바뀜
+  - 같은 시험의 두 번째 요청(T-48 줄)은 「막힘: AI 초안은 10초에 1번만 만들 수 있음」(HTTP 403)이었음. qz_ai_precheck는 그 검사에서 예외를 내므로 day_count를 늘리지 않음
+  - 그러므로 이 실행이 쓴 출제자1의 하루 AI 호출은 1회로 판단함. 총괄이 Supabase MCP로 qz_ai_calls의 day와 day_count를 조회하면 확정됨
+- 서버 기록의 "ai draft: fail model=... body=..." 줄은 5192f44가 더한 로그이며, OpenRouter의 오류 본문을 서버 기록에만 남기고 result에는 넣지 않음(result의 글에 OpenRouter의 글이 없음)

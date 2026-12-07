@@ -1,0 +1,164 @@
+서버 함수의 실행 지역을 iad1(미국 동부)에서 sin1(싱가포르)으로 옮긴 뒤 배포 앱의 응답 시간을 다시 재고, 2026-12-02의 측정과 항목마다 비교함
+기록 시각(한국): 2026-12-07 22:02 (TZ=Asia/Seoul date). 실행 시각(한국): 2026-12-07 21:54:25~21:58:25 (측정 출력의 첫 줄과 마지막 줄). 비교한 앞 측정: 2026-12-02 10:47:37 시작
+실행한 쪽: 검토·총괄 세션이 맡긴 하위 에이전트(Claude Code). 실행한 곳: 이 스크립트를 실행한 컴퓨터(한국)에서 배포 앱 https://fin26-quiz-contest.vercel.app 으로 보낸 요청(node의 fetch와 Playwright의 Chromium, 채점용 출제자1과 응시자 3명의 쿠키)
+남긴 것: 「[시험용] 응답시간-12072155」 대회 1개(004f4bf4-5223-495f-bc3d-aa690f6cc9a9, 문항 6개, 응시 3개). 측정 출력의 원문: db/checks/2026-12-07_응답시간_배포앱_sin1.txt (122줄), 앞 측정: db/checks/2026-12-02_응답시간_배포앱.txt (122줄)
+
+== 0. 커밋, 배포 판, 실행 지역
+$ git log -1 --oneline   (21:54:18)
+5192f44 feat: AI 초안 호출마다 결과 로그 1줄(모델, 상태, 걸린 시간, 오류 본문 앞 300자), 서버 함수의 실행 지역을 sin1으로 옮김(R-41, 설계 6.1절과 6.3절)
+$ curl -sI -X POST https://fin26-quiz-contest.vercel.app/api/contests/x/ai-draft | grep -i -E "^HTTP|x-vercel-id"   (21:54:18)
+HTTP/2 403 
+x-vercel-id: icn1::sin1::sbkfs-1796648058608-1a00e5b9c0dc
+$ cat vercel.json
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "regions": ["sin1"]
+}
+측정 출력이 적은 build-sha와 지역(db/checks/2026-12-07_응답시간_배포앱_sin1.txt의 1줄, 12줄, 마지막 줄, 19줄)
+실행 시각(한국) 2026-12-07 21:54:25 | 명령 node --env-file=.env.local scripts/measure-response-time.mjs | 대상 https://fin26-quiz-contest.vercel.app | build-sha 5192f44
+시작 뒤의 build-sha 5192f44(탭을 연 뒤에 배포가 바뀌면 그 탭의 서버 액션은 옛 판의 것임) 2026-12-07 21:58:03
+끝난 시각(한국) 2026-12-07 21:58:25 | 끝날 때의 build-sha 93c7e2a
+외부인 POST /api/contests/<끝난 대회>/result (DB 요청 없음) (전체) | 10 | 518 | 193 | 328 | 746 | 0 | HTTP 204, 엣지 icn1, 함수 sin1, x-vercel-cache MISS, server-timing 없음
+앞 측정의 첫 줄과 같은 항목(db/checks/2026-12-02_응답시간_배포앱.txt)
+실행 시각(한국) 2026-12-02 10:47:37 | 명령 node --env-file=.env.local scripts/measure-response-time.mjs | 대상 https://fin26-quiz-contest.vercel.app | build-sha d09438a
+외부인 POST /api/contests/<끝난 대회>/result (DB 요청 없음) (전체) | 10 | 1060 | 297 | 324 | 1060 | 0 | HTTP 204, 엣지 icn1, 함수 iad1, x-vercel-cache MISS, server-timing 없음
+
+== 1. 측정(명령)
+$ node --env-file=.env.local scripts/measure-response-time.mjs > db/checks/2026-12-07_응답시간_배포앱_sin1.txt   (표준 오류의 진행 줄 53개는 스크래치 폴더에 두었고 옮기지 않음)
+
+== 2. 항목마다의 비교(명령과 출력 원문. 단위 ms)
+$ node <스크래치>/compare-response-time.mjs db/checks/2026-12-02_응답시간_배포앱.txt db/checks/2026-12-07_응답시간_배포앱_sin1.txt
+앞: 실행 시각(한국) 2026-12-02 10:47:37, build-sha d09438a
+뒤: 실행 시각(한국) 2026-12-07 21:54:25, build-sha 5192f44
+
+이름 | 앞 횟수 | 앞 중앙값 | 앞 최대 | 앞 5초 초과 | 앞 함수 지역 | 뒤 횟수 | 뒤 중앙값 | 뒤 최대 | 뒤 5초 초과 | 뒤 함수 지역 | 중앙값의 비(뒤/앞)
+외부인 POST /api/contests/<끝난 대회>/result (DB 요청 없음) (전체) | 10 | 324 | 1060 | 0 | iad1 | 10 | 328 | 746 | 0 | sin1 | 1.01
+외부인 POST /api/contests/<끝난 대회>/result (DB 요청 없음) (첫 바이트) | 10 | 324 | 1060 | 0 | - | 10 | 328 | 746 | 0 | - | 1.01
+외부인 GET / (전체) | 10 | 1308 | 1384 | 0 | iad1 | 10 | 365 | 633 | 0 | sin1 | 0.28
+외부인 GET / (첫 바이트) | 10 | 1128 | 1274 | 0 | - | 10 | 337 | 486 | 0 | - | 0.30
+외부인 GET 대회 화면(끝난 대회) (전체) | 10 | 1440 | 2023 | 0 | iad1 | 10 | 308 | 524 | 0 | sin1 | 0.21
+외부인 GET 대회 화면(끝난 대회) (첫 바이트) | 10 | 1438 | 2022 | 0 | - | 10 | 306 | 522 | 0 | - | 0.21
+외부인 GET 순위표(끝난 대회) (전체) | 10 | 1222 | 1956 | 0 | iad1 | 10 | 303 | 415 | 0 | sin1 | 0.25
+외부인 GET 순위표(끝난 대회) (첫 바이트) | 10 | 1221 | 1953 | 0 | - | 10 | 301 | 413 | 0 | - | 0.25
+이 컴퓨터→Supabase rpc/qz_contest_status(로그인 없음) (전체) | 10 | 171 | 314 | 0 | - | 10 | 238 | 966 | 0 | - | 1.39
+이 컴퓨터→Supabase rpc/qz_contest_status(로그인 없음) (첫 바이트) | 10 | 170 | 311 | 0 | - | 10 | 238 | 965 | 0 | - | 1.40
+이 컴퓨터→Supabase rpc/qz_contest_status(로그인 없음) (x-envoy-upstream-service-time) | 10 | 1 | 3 | 0 | - | 10 | 1 | 2 | 0 | - | 1.00
+출제자 GET / (전체) | 10 | 1088 | 2114 | 0 | iad1 | 10 | 411 | 692 | 0 | sin1 | 0.38
+출제자 GET / (첫 바이트) | 10 | 918 | 1933 | 0 | - | 10 | 371 | 625 | 0 | - | 0.40
+출제자 GET /contests/new (전체) | 10 | 644 | 1137 | 0 | iad1 | 10 | 260 | 405 | 0 | sin1 | 0.40
+출제자 GET /contests/new (첫 바이트) | 10 | 643 | 1136 | 0 | - | 10 | 259 | 403 | 0 | - | 0.40
+응시자 GET / (전체) | 10 | 1061 | 1612 | 0 | iad1 | 10 | 346 | 480 | 0 | sin1 | 0.33
+응시자 GET / (첫 바이트) | 10 | 883 | 1429 | 0 | - | 10 | 280 | 392 | 0 | - | 0.32
+응시자 GET 대회 화면(끝난 대회) (전체) | 10 | 1182 | 1735 | 0 | iad1 | 10 | 299 | 432 | 0 | sin1 | 0.25
+응시자 GET 대회 화면(끝난 대회) (첫 바이트) | 10 | 1181 | 1734 | 0 | - | 10 | 292 | 431 | 0 | - | 0.25
+응시자 GET 내 답안(끝난 대회) (전체) | 10 | 902 | 991 | 0 | iad1 | 10 | 276 | 428 | 0 | sin1 | 0.31
+응시자 GET 내 답안(끝난 대회) (첫 바이트) | 10 | 900 | 989 | 0 | - | 10 | 274 | 427 | 0 | - | 0.30
+contest-save(과거의 시작 시각, 거절): 누름→표지 | 10 | 664 | 804 | 0 | - | 10 | 446 | 509 | 0 | - | 0.67
+contest-save(과거의 시작 시각, 거절): POST 전체 | 10 | 611 | 761 | 0 | iad1 | 10 | 383 | 449 | 0 | sin1 | 0.63
+contest-save(과거의 시작 시각, 거절): POST 첫 바이트 | 10 | 610 | 761 | 0 | - | 10 | 381 | 448 | 0 | - | 0.62
+contest-save(대회 개최): 누름→표지 | 1 | 5816 | 5816 | 1 | - | 1 | 1283 | 1283 | 0 | - | 0.22
+contest-save(대회 개최): POST 전체 | 1 | 5568 | 5568 | 1 | iad1 | 1 | 1136 | 1136 | 0 | sin1 | 0.20
+contest-save(대회 개최): POST 첫 바이트 | 1 | 2326 | 2326 | 0 | - | 1 | 1136 | 1136 | 0 | - | 0.49
+question-save(시작 전, 저장됨): 누름→표지 | 6 | 3240 | 4620 | 0 | - | 6 | 724 | 916 | 0 | - | 0.22
+question-save(시작 전, 저장됨): POST 전체 | 6 | 3193 | 4552 | 0 | iad1 | 6 | 687 | 868 | 0 | sin1 | 0.22
+question-save(시작 전, 저장됨): POST 첫 바이트 | 6 | 1494 | 2235 | 0 | - | 6 | 569 | 867 | 0 | - | 0.38
+question-approve(승인됨): 누름→표지 | 5 | 2433 | 3199 | 0 | - | 5 | 719 | 948 | 0 | - | 0.30
+question-approve(승인됨): POST 전체 | 5 | 2393 | 3150 | 0 | iad1 | 5 | 668 | 904 | 0 | sin1 | 0.28
+question-approve(승인됨): POST 첫 바이트 | 5 | 728 | 1395 | 0 | - | 5 | 459 | 634 | 0 | - | 0.63
+출제자 GET 대회 화면(자기 대회, 문항 6개) (전체) | 10 | 1942 | 2572 | 0 | iad1 | 10 | 386 | 523 | 0 | sin1 | 0.20
+출제자 GET 대회 화면(자기 대회, 문항 6개) (첫 바이트) | 10 | 1941 | 2570 | 0 | - | 10 | 385 | 523 | 0 | - | 0.20
+question-save(시작 뒤, 막힘): 누름→표지 | 10 | 3392 | 5283 | 1 | - | 10 | 641 | 1285 | 0 | - | 0.19
+question-save(시작 뒤, 막힘): POST 전체 | 10 | 3289 | 5197 | 1 | iad1 | 10 | 545 | 1159 | 0 | sin1 | 0.17
+question-save(시작 뒤, 막힘): POST 첫 바이트 | 10 | 1635 | 2115 | 0 | - | 10 | 430 | 874 | 0 | - | 0.26
+start-attempt(응시 시작): 누름→표지 | 3 | 3219 | 3765 | 0 | - | 3 | 503 | 595 | 0 | - | 0.16
+start-attempt(응시 시작): POST 전체 | 3 | 3074 | 3647 | 0 | iad1 | 3 | 412 | 489 | 0 | sin1 | 0.13
+start-attempt(응시 시작): POST 첫 바이트 | 3 | 1224 | 1271 | 0 | - | 3 | 377 | 395 | 0 | - | 0.31
+answer-choice(답 고르기): 누름→표지 | 15 | 668 | 1356 | 0 | - | 15 | 337 | 828 | 0 | - | 0.50
+answer-choice(답 고르기): POST 전체 | 15 | 642 | 1315 | 0 | iad1 | 15 | 301 | 807 | 0 | sin1 | 0.47
+answer-choice(답 고르기): POST 첫 바이트 | 15 | 641 | 1314 | 0 | - | 15 | 300 | 806 | 0 | - | 0.47
+submit-answers(제출): 누름→표지 | 3 | 1286 | 1286 | 0 | - | 3 | 287 | 787 | 0 | - | 0.22
+submit-answers(제출): POST 전체 | 3 | 1078 | 1224 | 0 | iad1 | 3 | 255 | 273 | 0 | sin1 | 0.24
+submit-answers(제출): POST 첫 바이트 | 3 | 1078 | 1223 | 0 | - | 3 | 254 | 272 | 0 | - | 0.24
+응시자 GET 응시 화면(응시 중) (전체) | 10 | 1405 | 2355 | 0 | iad1 | 10 | 307 | 594 | 0 | sin1 | 0.22
+응시자 GET 응시 화면(응시 중) (첫 바이트) | 10 | 1404 | 2353 | 0 | - | 10 | 304 | 592 | 0 | - | 0.22
+
+두 파일에 모두 있는 항목 49개 가운데 중앙값이 줄어든 항목 44개, 늘어난 항목 4개, 같은 항목 1개
+앞의 요약: 표본 409개 가운데 5초(5000ms)를 넘긴 것 4개
+뒤의 요약: 표본 409개 가운데 5초(5000ms)를 넘긴 것 0개
+
+== 3. 같은 시간에 배포 앱에 있던 다른 요청(운영 로그, 21:59:31에 읽음)
+$ vercel logs -p fin26-quiz-contest --environment production --since 2026-12-07T12:56:00Z --query "ai-draft" --no-branch -n 100 -j   (칸은 「한국 시각 | 방법 | 경로 | 상태 | source | level | deploymentId | message」. 14줄)
+21:57:08.535 | POST | /api/contests/f62c47c9-4b46-4faf-b4fc-d7ad730388f7/ai-draft | HTTP 200 | serverless-middleware | info | dpl_BoyvxYwuCZYLULB6wv5TGsTxJ4eP | message="ai draft: ok model=nvidia/nemotron-3-ultra-550b-a55b:free ms=19950"
+21:57:10.098 | POST | /api/contests/f62c47c9-4b46-4faf-b4fc-d7ad730388f7/ai-draft | HTTP 403 | serverless | info | dpl_BoyvxYwuCZYLULB6wv5TGsTxJ4eP | message=""
+21:58:27.118 | POST | /api/contests/f62c47c9-4b46-4faf-b4fc-d7ad730388f7/ai-draft | HTTP 401 | serverless-middleware | info | dpl_5RyEtJFd6K3MZsuMr3tcDKFyhBzH | message=""
+21:58:27.644 | POST | /api/contests/f62c47c9-4b46-4faf-b4fc-d7ad730388f7/ai-draft | HTTP 401 | serverless-middleware | info | dpl_5RyEtJFd6K3MZsuMr3tcDKFyhBzH | message=""
+21:58:28.246 | POST | /api/contests/f62c47c9-4b46-4faf-b4fc-d7ad730388f7/ai-draft | HTTP 401 | serverless | info | dpl_5RyEtJFd6K3MZsuMr3tcDKFyhBzH | message=""
+21:58:28.435 | POST | /api/contests/f62c47c9-4b46-4faf-b4fc-d7ad730388f7/ai-draft | HTTP 401 | serverless-middleware | info | dpl_5RyEtJFd6K3MZsuMr3tcDKFyhBzH | message=""
+21:58:28.683 | POST | /api/contests/f62c47c9-4b46-4faf-b4fc-d7ad730388f7/ai-draft | HTTP 401 | serverless-middleware | info | dpl_5RyEtJFd6K3MZsuMr3tcDKFyhBzH | message=""
+21:58:29.342 | POST | /api/contests/f62c47c9-4b46-4faf-b4fc-d7ad730388f7/ai-draft | HTTP 403 | serverless | info | dpl_5RyEtJFd6K3MZsuMr3tcDKFyhBzH | message=""
+21:58:29.769 | POST | /api/contests/f62c47c9-4b46-4faf-b4fc-d7ad730388f7/ai-draft | HTTP 403 | serverless | info | dpl_5RyEtJFd6K3MZsuMr3tcDKFyhBzH | message=""
+21:58:30.052 | POST | /api/contests/f62c47c9-4b46-4faf-b4fc-d7ad730388f7/ai-draft | HTTP 403 | serverless-middleware | info | dpl_5RyEtJFd6K3MZsuMr3tcDKFyhBzH | message=""
+21:58:30.334 | POST | /api/contests/f62c47c9-4b46-4faf-b4fc-d7ad730388f7/ai-draft | HTTP 403 | serverless | info | dpl_5RyEtJFd6K3MZsuMr3tcDKFyhBzH | message=""
+21:58:30.591 | POST | /api/contests/f62c47c9-4b46-4faf-b4fc-d7ad730388f7/ai-draft | HTTP 403 | serverless | info | dpl_5RyEtJFd6K3MZsuMr3tcDKFyhBzH | message=""
+21:58:42.879 | POST | /api/contests/f62c47c9-4b46-4faf-b4fc-d7ad730388f7/ai-draft | HTTP 403 | serverless-middleware | info | dpl_5RyEtJFd6K3MZsuMr3tcDKFyhBzH | message=""
+21:58:52.571 | POST | /api/contests/f62c47c9-4b46-4faf-b4fc-d7ad730388f7/ai-draft | HTTP 403 | serverless-middleware | info | dpl_5RyEtJFd6K3MZsuMr3tcDKFyhBzH | message=""
+$ vercel logs -p fin26-quiz-contest --environment production --since 10m --query "ai-draft" --no-branch -n 50 -x   (21:57:43. 11줄 가운데 다른 대회의 경로로 온 7줄)
+21:55:31.67  fin26-quiz-contest.vercel.app  info   λ POST /api/contests/1b2cf949-f354-40bb-85bd-39d6d297f5f4/ai-draft   
+21:55:31.47  fin26-quiz-contest.vercel.app  info   λ POST /api/contests/1b2cf949-f354-40bb-85bd-39d6d297f5f4/ai-draft   
+21:55:31.14  fin26-quiz-contest.vercel.app  info   λ POST /api/contests/1b2cf949-f354-40bb-85bd-39d6d297f5f4/ai-draft   
+21:55:30.95  fin26-quiz-contest.vercel.app  info   λ POST /api/contests/1b2cf949-f354-40bb-85bd-39d6d297f5f4/ai-draft   
+21:55:30.62  fin26-quiz-contest.vercel.app  info   λ POST /api/contests/1b2cf949-f354-40bb-85bd-39d6d297f5f4/ai-draft   
+21:55:30.43  fin26-quiz-contest.vercel.app  info     POST /api/contests/1b2cf949-f354-40bb-85bd-39d6d297f5f4/ai-draft   
+21:55:30.11  fin26-quiz-contest.vercel.app  info     POST /api/contests/1b2cf949-f354-40bb-85bd-39d6d297f5f4/ai-draft   
+
+== 읽은 것
+- 5초를 넘긴 표본이 4개에서 0개가 되었음(표본은 두 측정 모두 409개, 2절의 마지막 2줄)
+  - 2026-12-02에 5초를 넘긴 4개는 contest-save(대회 개최)의 누름→표지 5,816ms와 POST 전체 5,568ms, question-save(시작 뒤, 막힘)의 누름→표지 5,283ms와 POST 전체 5,197ms였음
+  - 오늘 같은 항목의 최댓값은 1,283ms, 1,136ms, 1,285ms, 1,159ms였음
+  - 오늘 가장 느린 표본은 1,285ms였음(측정 출력의 「가장 느린 5개」 줄)
+- 두 측정에 모두 있는 49개 항목 가운데 44개의 중앙값이 줄었음
+  - 서버 함수가 DB를 부르는 항목은 중앙값이 앞 측정의 0.13~0.67배가 되었음(예: 출제자 GET 대회 화면 1,942 → 386, question-save(시작 전) POST 전체 3,193 → 687, start-attempt POST 전체 3,074 → 412)
+  - 서버 함수가 DB를 부르지 않는 항목(외부인 POST …/result)은 324 → 328로 그대로였음
+  - 중앙값이 늘어난 4개는 그 항목 2개(전체, 첫 바이트)와 「이 컴퓨터→Supabase」 2개(171 → 238)이며, 뒤의 2개는 서버 함수를 거치지 않는 요청임
+  - 같은 항목 1개는 Supabase의 x-envoy-upstream-service-time(1ms)임
+- 실행 지역은 두 가지로 확인했음
+  - 응답 머리글 x-vercel-id가 icn1::sin1::…임(0절). 측정 출력의 비고 칸도 모든 항목에서 「함수 sin1」이고 앞 측정은 「함수 iad1」임(2절의 「함수 지역」 칸)
+  - vercel.json의 regions가 ["sin1"]임(0절)
+- 줄어든 원인을 지역으로 읽는 근거와 그 한계
+  - 근거: DB를 부르는 항목만 줄고 DB를 부르지 않는 항목은 그대로였음. DB는 ap-southeast-1(싱가포르)에 있고(요청문의 서술. 이 실행에서 따로 조회하지 않았음) 함수가 같은 곳으로 옮겨졌음
+  - 한계: 두 측정은 날짜, 시각(10:47과 21:54), 배포 판(d09438a와 5192f44)이 다름. 지역만 바꾸고 나머지를 같게 둔 비교가 아님
+  - 한계: 항목마다 표본이 1~15개임(contest-save(대회 개최)는 1개)
+- 측정하는 동안 배포 앱에 다른 요청과 배포가 있었음
+  - 다른 세션이 같은 시간에 배포 앱에 화면 시험(WebKit, Firefox)을 실행하고 있을 수 있었음(요청문). 운영 로그에서 21:55:30~21:55:31에 다른 대회(1b2cf949-…)의 ai-draft 경로로 온 POST 7개를 읽었음(3절. 이 하위 에이전트가 보낸 것이 아님). 그 밖의 경로는 조회하지 않았음
+  - 이 하위 에이전트가 21:56:52~21:57:30에 시험 T-48의 준비와 실행(AI 초안 1회 포함)을 같은 배포 앱에 했음. T-64의 첫 요청 3개(21:58:27~21:58:28)는 측정의 끝(21:58:25)과 맞닿아 있음
+  - 21:57:52에 다른 세션의 커밋 93c7e2a가 올라와 21:57:56에 새 배포가 만들어졌고, 측정의 끝에는 build-sha가 93c7e2a였음(0절). 93c7e2a는 src/와 vercel.json을 바꾸지 않았음(git diff --stat 5192f44 93c7e2a: README.md, db/, docs/의 5개 파일). 측정의 마지막 부분(시작 뒤의 question-save, 응시, 제출)의 일부는 새 배포가 받았을 수 있음. 어느 표본부터인지는 확인하지 않았음
+  - 이런 요청들이 있었는데도 5초를 넘긴 표본은 0개였음
+
+== 스크립트 원문(<스크래치>/compare-response-time.mjs. 저장소에 두지 않았음. 측정 스크립트는 저장소의 scripts/measure-response-time.mjs)
+// 2026-12-07 22:00 KST
+// Puts the tables of 2 outputs of scripts/measure-response-time.mjs side by side: median, max, count over 5 s per row.
+//   node compare-response-time.mjs <old file> <new file>
+import fs from "node:fs";
+const read = (f) => {
+  const rows = new Map();
+  let summary = "", head = "";
+  for (const line of fs.readFileSync(f, "utf8").split("\n")) {
+    if (line.startsWith("실행 시각")) head = line.split(" | ").filter((x) => /^실행 시각|^build-sha/.test(x)).join(", ");
+    if (line.startsWith("요약:")) summary = line;
+    const c = line.split(" | ");
+    if (c.length >= 7 && /^\d+$/.test(c[1])) rows.set(c[0], { n: c[1], median: c[4], max: c[5], over: c[6], region: /함수 (\w+)/.exec(c[7] ?? "")?.[1] ?? "" });
+  }
+  return { rows, summary, head };
+};
+const [a, b] = process.argv.slice(2).map(read);
+console.log(`앞: ${a.head}\n뒤: ${b.head}`);
+console.log("\n이름 | 앞 횟수 | 앞 중앙값 | 앞 최대 | 앞 5초 초과 | 앞 함수 지역 | 뒤 횟수 | 뒤 중앙값 | 뒤 최대 | 뒤 5초 초과 | 뒤 함수 지역 | 중앙값의 비(뒤/앞)");
+let down = 0, up = 0, both = 0;
+for (const name of new Set([...a.rows.keys(), ...b.rows.keys()])) {
+  const x = a.rows.get(name), y = b.rows.get(name);
+  const ratio = x && y && Number(x.median) > 0 ? (Number(y.median) / Number(x.median)).toFixed(2) : "-";
+  if (x && y) { both++; if (Number(y.median) < Number(x.median)) down++; else if (Number(y.median) > Number(x.median)) up++; }
+  console.log([name, x?.n ?? "-", x?.median ?? "-", x?.max ?? "-", x?.over ?? "-", x?.region || "-", y?.n ?? "-", y?.median ?? "-", y?.max ?? "-", y?.over ?? "-", y?.region || "-", ratio].join(" | "));
+}
+console.log(`\n두 파일에 모두 있는 항목 ${both}개 가운데 중앙값이 줄어든 항목 ${down}개, 늘어난 항목 ${up}개, 같은 항목 ${both - down - up}개`);
+console.log(`앞의 ${a.summary}\n뒤의 ${b.summary}`);

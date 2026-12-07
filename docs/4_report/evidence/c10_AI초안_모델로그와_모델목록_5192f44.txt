@@ -1,0 +1,119 @@
+AI 초안에서 지정한 모델 1번째와 2번째가 응답하지 않은 원인을 찾으려고, AI 초안 1회의 운영 로그와 OpenRouter의 공개 모델 목록을 읽음
+기록 시각(한국): 2026-12-07 22:02 (TZ=Asia/Seoul date). 실행 시각(한국): 2026-12-07 21:57:05~21:59:49
+실행한 쪽: 검토·총괄 세션이 맡긴 하위 에이전트(Claude Code). 실행한 곳: 배포 앱 https://fin26-quiz-contest.vercel.app 의 운영 로그(Vercel CLI 58.0.0, 계정 logistex), OpenRouter의 공개 주소 2종(키 없이 curl)
+AI 초안 호출: 1회(시험 T-48의 실행이 겸함. c10_AI호출_시험계획입력_배포앱_5192f44.txt 3절). 원인을 찾으려고 더 누르지 않았음
+
+== 0. 커밋과 배포 판
+$ git log -1 --oneline   (21:54:18)
+5192f44 feat: AI 초안 호출마다 결과 로그 1줄(모델, 상태, 걸린 시간, 오류 본문 앞 300자), 서버 함수의 실행 지역을 sin1으로 옮김(R-41, 설계 6.1절과 6.3절)
+build-sha 5192f44 (21:54:25와 21:58:03. scripts/measure-response-time.mjs의 출력 1줄과 12줄)
+AI 초안 요청을 받은 배포: dpl_BoyvxYwuCZYLULB6wv5TGsTxJ4eP (2절의 JSON. vercel inspect의 created는 2026-12-07 21:53:12, 커밋 5192f44는 21:53:08)
+
+== 1. 코드가 지정한 모델(src/lib/ai/draft.ts 12~16줄, 커밋 5192f44)
+export const AI_MODELS = [
+  "google/gemma-4-31b-it:free",
+  "google/gemma-4-26b-a4b-it:free",
+  "nvidia/nemotron-3-ultra-550b-a55b:free",
+];
+(모델 3개를 요청 1개의 models 배열로 보냄. callModels는 요청이 성공하면 「ai draft: ok model=<응답의 model 칸> ms=<수>」 1줄을, 요청이 실패하면 「ai draft: fail …」 1줄을 남김)
+
+== 2. AI 초안 1회의 운영 로그(명령과 출력 원문)
+$ vercel --version
+Vercel CLI 58.0.0 (Node.js 26.6.0)
+$ vercel logs -p fin26-quiz-contest --environment production --since 1h --query "ai draft" --no-branch -n 100 -x   (21:59:49)
+<claude-code-hint v="1" type="plugin" value="vercel@claude-plugins-official" />
+Vercel CLI 58.0.0 (Node.js 26.6.0)
+Fetching project "fin26-quiz-contest"
+Fetching logs...
+TIME         HOST                           LEVEL                                                                       
+21:57:08.53  fin26-quiz-contest.vercel.app  info     POST /api/contests/f62c47c9-4b46-4faf-b4fc-d7ad730388f7/ai-draft   
+ai draft: ok model=nvidia/nemotron-3-ultra-550b-a55b:free ms=19950
+
+Fetched 1 logs for logistexs-projects/fin26-quiz-contest
+
+$ vercel logs -p fin26-quiz-contest --environment production --since 1h --level error --no-branch -n 20   (21:59:49. 끝 6줄)
+<claude-code-hint v="1" type="plugin" value="vercel@claude-plugins-official" />
+Vercel CLI 58.0.0 (Node.js 26.6.0)
+Fetching project "fin26-quiz-contest"
+Fetching logs...
+No logs found for logistexs-projects/fin26-quiz-contest
+
+$ vercel logs -p fin26-quiz-contest --environment production --since 2026-12-07T12:56:00Z --query "ai-draft" --no-branch -n 100 -j   (21:59:31. 14줄 가운데 AI 초안의 대회 C1에 21:57에 온 2줄. 칸은 「한국 시각 | 방법 | 경로 | 상태 | source | level | deploymentId | message」)
+21:57:08.535 | POST | /api/contests/f62c47c9-4b46-4faf-b4fc-d7ad730388f7/ai-draft | HTTP 200 | serverless-middleware | info | dpl_BoyvxYwuCZYLULB6wv5TGsTxJ4eP | message="ai draft: ok model=nvidia/nemotron-3-ultra-550b-a55b:free ms=19950"
+21:57:10.098 | POST | /api/contests/f62c47c9-4b46-4faf-b4fc-d7ad730388f7/ai-draft | HTTP 403 | serverless | info | dpl_BoyvxYwuCZYLULB6wv5TGsTxJ4eP | message=""
+(같은 저장소 폴더에서 --project 없이 실행하면 「Your codebase isn't linked to a project on Vercel」 오류가 나서 -p로 프로젝트 이름을 주었음. 저장소를 연결하지 않았음)
+
+== 3. OpenRouter의 공개 모델 목록(명령과 출력 원문)
+$ curl -s -o models.json -w "HTTP %{http_code} %{size_download}바이트\n" https://openrouter.ai/api/v1/models   (받은 JSON에서 아래 칸만 node로 뽑아 옮김. 스크립트는 끝에 있음)
+모델 수 464 / :free로 끝나는 모델 수 11
+google/gemma-4-31b-it:free | name=Google: Gemma 4 31B (free) | context_length=262144 | pricing={"prompt":"0","completion":"0"} | in=["image","text","video"] | out=["text"] | top_provider={"context_length":262144,"max_completion_tokens":32768,"is_moderated":false} | reasoning={"mandatory":false,"default_enabled":false} | supported_parameters=["include_reasoning","max_tokens","reasoning","response_format","seed","temperature","tool_choice","tools","top_p"] | created=1775148486 | expiration_date=null | per_request_limits=null
+google/gemma-4-26b-a4b-it:free | name=Google: Gemma 4 26B A4B  (free) | context_length=262144 | pricing={"prompt":"0","completion":"0"} | in=["image","text","video"] | out=["text"] | top_provider={"context_length":262144,"max_completion_tokens":32768,"is_moderated":false} | reasoning={"mandatory":false,"default_enabled":false} | supported_parameters=["include_reasoning","max_tokens","reasoning","response_format","seed","temperature","tool_choice","tools","top_p"] | created=1775227989 | expiration_date=null | per_request_limits=null
+nvidia/nemotron-3-ultra-550b-a55b:free | name=NVIDIA: Nemotron 3 Ultra (free) | context_length=1000000 | pricing={"prompt":"0","completion":"0"} | in=["text"] | out=["text"] | top_provider={"context_length":1000000,"max_completion_tokens":65536,"is_moderated":false} | reasoning={"mandatory":false,"default_enabled":true,"supports_max_tokens":true,"supported_efforts":["high","medium","none"],"default_effort":"high"} | supported_parameters=["include_reasoning","max_tokens","reasoning","reasoning_effort","seed","temperature","tool_choice","tools","top_p"] | created=1780551208 | expiration_date=null | per_request_limits=null
+-- 이름에 gemma-4나 nemotron-3이 든 모델
+nvidia/nemotron-3.5-super-vl | prompt 0.00000015 completion 0.00000047 | context 1048576
+nvidia/nemotron-3.5-super-vl:free | prompt 0 completion 0 | context 1000000
+nvidia/nemotron-3.5-lightning | prompt 0.00000006 completion 0.00000016 | context 262144
+nvidia/nemotron-3.5-lightning:free | prompt 0 completion 0 | context 1000000
+nvidia/nemotron-3-ultra-550b-a55b | prompt 0.0000005 completion 0.00000215 | context 262144
+nvidia/nemotron-3-ultra-550b-a55b:free | prompt 0 completion 0 | context 1000000
+nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free | prompt 0 completion 0 | context 256000
+google/gemma-4-26b-a4b-it | prompt 0.00000009 completion 0.00000027 | context 262144
+google/gemma-4-26b-a4b-it:free | prompt 0 completion 0 | context 262144
+google/gemma-4-31b-it | prompt 0.0000002 completion 0.0000004 | context 262144
+google/gemma-4-31b-it:free | prompt 0 completion 0 | context 262144
+nvidia/nemotron-3-super-120b-a12b | prompt 0.000000075 completion 0.0000004 | context 262144
+nvidia/nemotron-3-nano-30b-a3b | prompt 0.00000006 completion 0.00000024 | context 262144
+
+== 4. 모델마다 제공자의 상태(명령과 출력 원문. 줄마다 앞 900자)
+$ curl -s https://openrouter.ai/api/v1/models/<모델 id>/endpoints
+google/gemma-4-31b-it:free HTTP 200 1442바이트
+  endpoints 1개
+  {"name":"Google AI Studio | google/gemma-4-31b-it-20260402:free","model_id":"google/gemma-4-31b-it:free","model_name":"Google: Gemma 4 31B","context_length":262144,"pricing":{"prompt":"0","completion":"0","discount":0},"provider_name":"Google AI Studio","tag":"google-ai-studio","service_tier":null,"quantization":"unknown","max_completion_tokens":32768,"max_prompt_tokens":null,"supported_parameters":["reasoning","include_reasoning","max_tokens","temperature","top_p","seed","response_format","tools","tool_choice"],"supports_tool_choice":{"none":true,"auto":true,"required":true,"function":true},"status":0,"uptime_last_30m":100,"uptime_last_5m":100,"uptime_last_1d":99.83870967741936,"supports_implicit_caching":false,"native_tools":{},"supports_voice_cloning":false,"supports_multiple_audio_references":false,"supports_image_reference":false,"supports_diarization":false,"latency_last_30m":null,
+google/gemma-4-26b-a4b-it:free HTTP 200 1446바이트
+  endpoints 1개
+  {"name":"Google AI Studio | google/gemma-4-26b-a4b-it-20260403:free","model_id":"google/gemma-4-26b-a4b-it:free","model_name":"Google: Gemma 4 26B A4B ","context_length":262144,"pricing":{"prompt":"0","completion":"0","discount":0},"provider_name":"Google AI Studio","tag":"google-ai-studio","service_tier":null,"quantization":"unknown","max_completion_tokens":32768,"max_prompt_tokens":null,"supported_parameters":["reasoning","include_reasoning","max_tokens","temperature","top_p","seed","response_format","tools","tool_choice"],"supports_tool_choice":{"none":true,"auto":true,"required":true,"function":true},"status":0,"uptime_last_30m":100,"uptime_last_5m":100,"uptime_last_1d":100,"supports_implicit_caching":false,"native_tools":{},"supports_voice_cloning":false,"supports_multiple_audio_references":false,"supports_image_reference":false,"supports_diarization":false,"latency_last_30m":null,"
+nvidia/nemotron-3-ultra-550b-a55b:free HTTP 200 1434바이트
+  endpoints 1개
+  {"name":"Nvidia | nvidia/nemotron-3-ultra-550b-a55b-20260604:free","model_id":"nvidia/nemotron-3-ultra-550b-a55b:free","model_name":"NVIDIA: Nemotron 3 Ultra","context_length":1000000,"pricing":{"prompt":"0","completion":"0","discount":0},"provider_name":"Nvidia","tag":"nvidia","service_tier":null,"quantization":"unknown","max_completion_tokens":65536,"max_prompt_tokens":null,"supported_parameters":["reasoning","include_reasoning","temperature","max_tokens","seed","top_p","tools","tool_choice","reasoning_effort"],"supports_tool_choice":{"none":true,"auto":true,"required":true,"function":true},"status":0,"uptime_last_30m":100,"uptime_last_5m":100,"uptime_last_1d":99.72222222222223,"supports_implicit_caching":false,"native_tools":{},"supports_voice_cloning":false,"supports_multiple_audio_references":false,"supports_image_reference":false,"supports_diarization":false,"latency_last_30m":null
+
+== 5. OpenRouter 문서의 대체 규칙(context7로 조회함, 라이브러리 /websites/openrouter_ai, 출처 https://openrouter.ai/docs/guides/routing/model-fallbacks)
+"If the first model returns an error, OpenRouter will automatically try the next model in the list."
+(같은 문서는 대체를 일으키는 오류로 컨텍스트 길이 검증 오류, 걸러진 모델의 검열 표시, 호출 한도, 서비스 중단을 듦)
+
+== 읽은 것
+- 판정: 현상은 다시 나타났고, 원인은 이번 실행으로 찾지 못했음
+  - 현상: 지정한 모델 3개 가운데 3번째(nvidia/nemotron-3-ultra-550b-a55b:free)가 응답했음(2절의 로그 1줄: 「ai draft: ok model=nvidia/nemotron-3-ultra-550b-a55b:free ms=19950」). 2026-11-30 18:06:33의 호출과 같은 모델임(보고서 초안 10.3절이 인용한 E09_다_함수로그_응답모델_2a817fa.txt)
+  - 1번째와 2번째 모델이 응답하지 않은 까닭은 로그에 없음. 요청 1개가 성공했으므로 「fail」 줄이 남지 않았고, 최근 1시간에 오류 수준의 로그도 0개였음(2절)
+  - 까닭이 로그에 남지 않는 이유: 모델 3개를 요청 1개의 models 배열로 보내면 OpenRouter가 그 요청 안에서 다음 모델로 넘어감(5절). 앱이 받는 것은 마지막에 응답한 모델의 이름이 든 HTTP 200 응답 1개뿐임(1절의 callModels)
+- 이번 조회로 지운 원인 후보는 2개임
+  - 「모델이 목록에서 없어졌음」은 아님: 3개 모두 21:58:06의 공개 목록에 있고, id가 :free로 끝나며, 가격이 prompt 0, completion 0임(3절). 컨텍스트 길이는 262,144, 262,144, 1,000,000임
+  - 「제공자가 내려가 있음」은 아님: 21:58:14에 3개 모두 제공자 1곳씩이고 status 0, 최근 5분과 30분의 가동률 100임(4절). 1번째와 2번째의 제공자는 Google AI Studio, 3번째는 Nvidia임
+- 남은 원인 후보는 확인하지 않았음
+  - OpenRouter 문서가 드는 대체의 원인 가운데 호출 한도, 검열 표시, 그 밖의 오류는 앱의 로그와 공개 주소로는 가려낼 수 없음
+  - 걸린 시간 19,950ms가 어느 모델에 얼마씩 쓰였는지도 로그에 없음(1번째와 2번째가 오류를 낸 시간과 3번째가 답을 만든 시간의 합임)
+  - 가려내려면 모델을 1개씩 지정한 호출 2회의 응답 본문이나, OpenRouter의 사용 기록 화면(저자의 계정)에서 21:57:08 요청의 기록을 읽어야 함. 둘 다 하지 않았음(AI 초안을 더 누르지 않기로 한 한도, 저자의 계정)
+- 보고서 초안 10.3절의 서술과 견줌
+  - 「3번째만 응답했고 1번째와 2번째가 응답하지 않은 원인은 확인하지 못했음」은 2026-12-07 21:57의 호출에서도 그대로임
+  - 「운영 로그에 응답하지 않은 모델의 오류가 남지 않음」은 로그 형식을 바꾼 5192f44에서도 그대로임. 새 형식은 요청 전체가 실패한 때의 상태와 오류 본문을 남기며, 대체로 성공한 요청의 앞 모델 오류는 남기지 않음
+  - 새로 적을 수 있는 사실: 모델 3개는 2026-12-07 21:58에도 무료 목록에 있고 제공자가 가동 중이었음. 응답에 19,950ms가 걸렸음(45초 한도 안)
+
+== 스크립트 원문(모델 목록과 제공자 상태에서 칸을 뽑은 node -e 2개)
+const d=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")).data;
+const want=["google/gemma-4-31b-it:free","google/gemma-4-26b-a4b-it:free","nvidia/nemotron-3-ultra-550b-a55b:free"];
+console.log("모델 수",d.length,"/ :free로 끝나는 모델 수",d.filter(m=>String(m.id).endsWith(":free")).length);
+for(const id of want){const m=d.find(x=>x.id===id);
+ if(!m){console.log(id,"| 목록에 없음");continue;}
+ console.log([m.id,"name="+m.name,"context_length="+m.context_length,"pricing="+JSON.stringify(m.pricing),"in="+JSON.stringify(m.architecture?.input_modalities),"out="+JSON.stringify(m.architecture?.output_modalities),"top_provider="+JSON.stringify(m.top_provider),"reasoning="+JSON.stringify(m.reasoning),"supported_parameters="+JSON.stringify(m.supported_parameters),"created="+m.created,"expiration_date="+m.expiration_date,"per_request_limits="+JSON.stringify(m.per_request_limits)].join(" | "));
+}
+console.log("-- 이름에 gemma-4나 nemotron-3이 든 모델");
+for(const m of d.filter(x=>/gemma-4|nemotron-3/.test(x.id)))console.log(m.id,"| prompt",m.pricing?.prompt,"completion",m.pricing?.completion,"| context",m.context_length);
+
+for m in <모델 3개>; do curl -s -o $f -w "$m HTTP %{http_code} %{size_download}바이트\n" "https://openrouter.ai/api/v1/models/$m/endpoints"; node -e '
+try{const d=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));const e=d.data?.endpoints;
+if(!Array.isArray(e)){console.log("  endpoints 칸이 없음:",JSON.stringify(d).slice(0,300));}
+else{console.log("  endpoints",e.length+"개");for(const x of e)console.log("  "+JSON.stringify(x).slice(0,900));}}catch(err){console.log("  JSON이 아님:",require("fs").readFileSync(process.argv[1],"utf8").slice(0,200))}' $f; done
+
+운영 로그의 JSON을 줄로 옮긴 node -e
+const L=fs.readFileSync(process.argv[1],"utf8").trim().split("\n").filter(Boolean).map(JSON.parse).sort((a,b)=>a.timestamp-b.timestamp);
+const k=(t)=>new Date(t+9*3600e3).toISOString().slice(11,23);
+for(const l of L)console.log([k(l.timestamp),l.requestMethod,l.requestPath,"HTTP "+l.responseStatusCode,l.source,l.level,l.deploymentId,"message="+JSON.stringify(l.message)].join(" | "));

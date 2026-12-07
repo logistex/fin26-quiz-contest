@@ -1,0 +1,249 @@
+화면 시험(stage6-public, stage6-flow)을 Firefox 엔진으로 배포 앱에 실행하려 했으나, Playwright의 Firefox가 시작하지 못해 시험 줄이 1개도 실행되지 않았음을 보이는 파일
+기록 시각(한국): 2026-12-07 22:11 (TZ=Asia/Seoul date). 실행 시각: 공개 묶음 2026-12-07 21:55:32~21:55:39, 실행 파일 직접 실행 22:11:10(아래 원문)
+실행한 쪽: QA 하위 에이전트(총괄07이 시킴)
+실행한 곳: 이 맥(macOS 27.2.1)의 Playwright 1.65.1과 그 Firefox 159.0(firefox-1572), 대상은 배포 앱 https://fin26-quiz-contest.vercel.app (build-sha 5192f44, 21:56:56 curl)
+$ git log -1 --oneline   (21:52, 실행 전)
+da0d32a docs: 인계 문서에 총괄07의 session_id를 적음
+(21:55의 HEAD는 5192f44였음(21:53 커밋, 다른 세션). 그 사이에 바뀐 시험 코드는 tests/unit/ai-draft.test.mjs뿐이며, 이 실행이 쓰는 파일(stage6-public.spec.ts, stage6-flow.spec.ts, stage6-helpers.ts, playwright.config.ts)은 바뀌지 않았음: git log --oneline da0d32a..HEAD -- <그 4개 파일>의 출력이 비어 있음)
+
+== 1. 설치
+$ npx playwright install webkit firefox
+(진행 막대는 줄임) Firefox 159.0 (playwright firefox v1572) downloaded to /Users/logistex/Library/Caches/ms-playwright/firefox-1572
+$ ls ~/Library/Caches/ms-playwright/
+b chromium-1234 chromium-1255 chromium_headless_shell-1234 chromium_headless_shell-1255 ffmpeg-1011 ffmpeg-1013 firefox-1572 webkit-2388
+
+== 2. 공개 묶음의 명령과 출력 원문(값을 지우는 거름을 거침. 지운 곳 없음. 실패 5개의 오류 글이 같아 원문 전체를 둠)
+실행 시작: 2026-12-07 21:55:32
+명령: EXPECT_TIMEOUT_MS=15000 BASE_URL=https://fin26-quiz-contest.vercel.app npx playwright test stage6-public --browser=firefox
+
+Running 5 tests using 1 worker
+
+  ✘  1 [firefox] › tests/e2e/stage6-public.spec.ts:13:1 › T-91, T-106, T-120: 첫 화면(로그인 전) (3ms)
+  ✘  2 [firefox] › tests/e2e/stage6-public.spec.ts:46:1 › T-06, T-11, T-43, T-96, T-100, T-105, T-112, T-120: 외부인의 대회 화면과 순위표 (1ms)
+  ✘  3 [firefox] › tests/e2e/stage6-public.spec.ts:101:1 › T-07: login-github를 누르면 깃허브의 인증 화면으로 감 (2ms)
+  ✘  4 [firefox] › tests/e2e/stage6-public.spec.ts:109:1 › T-90: 브라우저 시간대가 달라도 대회의 시각이 한국 시각으로 보임 (1ms)
+  ✘  5 [firefox] › tests/e2e/stage6-public.spec.ts:128:1 › T-64, T-76: 쿠키 없이 경로 처리기에 보낸 요청 (1ms)
+
+
+  1) [firefox] › tests/e2e/stage6-public.spec.ts:13:1 › T-91, T-106, T-120: 첫 화면(로그인 전) ────────────
+
+    Error: browserType.launch: Failed to launch the browser process.
+    Browser logs:
+
+    <launching> /Users/logistex/Library/Caches/ms-playwright/firefox-1572/firefox/Nightly.app/Contents/MacOS/firefox -no-remote -headless -profile /var/folders/cb/w6rxcvhn2wnc7ww1z0_fx7sh0000gn/T/playwright_firefoxdev_profile-AqeB8w -juggler-pipe -silent
+    <launched> pid=30127
+    [pid=30127][err] *** You are running in headless mode.
+    [pid=30127][err] Could not find profile folder.
+    [pid=30127] <process did exit: exitCode=1, signal=null>
+    [pid=30127] starting temporary directories cleanup
+    Call log:
+      - <launching> /Users/logistex/Library/Caches/ms-playwright/firefox-1572/firefox/Nightly.app/Contents/MacOS/firefox -no-remote -headless -profile /var/folders/cb/w6rxcvhn2wnc7ww1z0_fx7sh0000gn/T/playwright_firefoxdev_profile-AqeB8w -juggler-pipe -silent
+      - <launched> pid=30127
+      - [pid=30127][err] *** You are running in headless mode.
+      - [pid=30127][err] Could not find profile folder.
+      - [pid=30127] <process did exit: exitCode=1, signal=null>
+      - [pid=30127] starting temporary directories cleanup
+      - [pid=30127] <gracefully close start>
+      - [pid=30127] <kill>
+      - [pid=30127] <skipped force kill spawnedProcess.killed=false processClosed=true>
+      - [pid=30127] finished temporary directories cleanup
+      - [pid=30127] <gracefully close end>
+
+
+    Error Context: test-results/stage6-public-T-91-T-106-T-120-첫-화면-로그인-전--firefox/error-context.md
+
+  2) [firefox] › tests/e2e/stage6-public.spec.ts:46:1 › T-06, T-11, T-43, T-96, T-100, T-105, T-112, T-120: 외부인의 대회 화면과 순위표 
+
+    Error: browserType.launch: Failed to launch the browser process.
+    Browser logs:
+
+    <launching> /Users/logistex/Library/Caches/ms-playwright/firefox-1572/firefox/Nightly.app/Contents/MacOS/firefox -no-remote -headless -profile /var/folders/cb/w6rxcvhn2wnc7ww1z0_fx7sh0000gn/T/playwright_firefoxdev_profile-FvXGGm -juggler-pipe -silent
+    <launched> pid=30160
+    [pid=30160][err] *** You are running in headless mode.
+    [pid=30160][err] Could not find profile folder.
+    [pid=30160] <process did exit: exitCode=1, signal=null>
+    [pid=30160] starting temporary directories cleanup
+    Call log:
+      - <launching> /Users/logistex/Library/Caches/ms-playwright/firefox-1572/firefox/Nightly.app/Contents/MacOS/firefox -no-remote -headless -profile /var/folders/cb/w6rxcvhn2wnc7ww1z0_fx7sh0000gn/T/playwright_firefoxdev_profile-FvXGGm -juggler-pipe -silent
+      - <launched> pid=30160
+      - [pid=30160][err] *** You are running in headless mode.
+      - [pid=30160][err] Could not find profile folder.
+      - [pid=30160] <process did exit: exitCode=1, signal=null>
+      - [pid=30160] starting temporary directories cleanup
+      - [pid=30160] <gracefully close start>
+      - [pid=30160] <kill>
+      - [pid=30160] <skipped force kill spawnedProcess.killed=false processClosed=true>
+      - [pid=30160] finished temporary directories cleanup
+      - [pid=30160] <gracefully close end>
+
+
+    Error Context: test-results/stage6-public-T-06-T-11-T--ccf8e-T-112-T-120-외부인의-대회-화면과-순위표-firefox/error-context.md
+
+  3) [firefox] › tests/e2e/stage6-public.spec.ts:101:1 › T-07: login-github를 누르면 깃허브의 인증 화면으로 감 ────
+
+    Error: browserType.launch: Failed to launch the browser process.
+    Browser logs:
+
+    <launching> /Users/logistex/Library/Caches/ms-playwright/firefox-1572/firefox/Nightly.app/Contents/MacOS/firefox -no-remote -headless -profile /var/folders/cb/w6rxcvhn2wnc7ww1z0_fx7sh0000gn/T/playwright_firefoxdev_profile-nIkF57 -juggler-pipe -silent
+    <launched> pid=30165
+    [pid=30165][err] *** You are running in headless mode.
+    [pid=30165][err] Could not find profile folder.
+    [pid=30165] <process did exit: exitCode=1, signal=null>
+    [pid=30165] starting temporary directories cleanup
+    Call log:
+      - <launching> /Users/logistex/Library/Caches/ms-playwright/firefox-1572/firefox/Nightly.app/Contents/MacOS/firefox -no-remote -headless -profile /var/folders/cb/w6rxcvhn2wnc7ww1z0_fx7sh0000gn/T/playwright_firefoxdev_profile-nIkF57 -juggler-pipe -silent
+      - <launched> pid=30165
+      - [pid=30165][err] *** You are running in headless mode.
+      - [pid=30165][err] Could not find profile folder.
+      - [pid=30165] <process did exit: exitCode=1, signal=null>
+      - [pid=30165] starting temporary directories cleanup
+      - [pid=30165] <gracefully close start>
+      - [pid=30165] <kill>
+      - [pid=30165] <skipped force kill spawnedProcess.killed=false processClosed=true>
+      - [pid=30165] finished temporary directories cleanup
+      - [pid=30165] <gracefully close end>
+
+
+    Error Context: test-results/stage6-public-T-07-login-github를-누르면-깃허브의-인증-화면으로-감-firefox/error-context.md
+
+  4) [firefox] › tests/e2e/stage6-public.spec.ts:109:1 › T-90: 브라우저 시간대가 달라도 대회의 시각이 한국 시각으로 보임 ────
+
+    Error: browserType.launch: Failed to launch the browser process.
+    Browser logs:
+
+    <launching> /Users/logistex/Library/Caches/ms-playwright/firefox-1572/firefox/Nightly.app/Contents/MacOS/firefox -no-remote -headless -profile /var/folders/cb/w6rxcvhn2wnc7ww1z0_fx7sh0000gn/T/playwright_firefoxdev_profile-a38FwY -juggler-pipe -silent
+    <launched> pid=30197
+    [pid=30197][err] *** You are running in headless mode.
+    [pid=30197][err] Could not find profile folder.
+    [pid=30197] <process did exit: exitCode=1, signal=null>
+    [pid=30197] starting temporary directories cleanup
+    Call log:
+      - <launching> /Users/logistex/Library/Caches/ms-playwright/firefox-1572/firefox/Nightly.app/Contents/MacOS/firefox -no-remote -headless -profile /var/folders/cb/w6rxcvhn2wnc7ww1z0_fx7sh0000gn/T/playwright_firefoxdev_profile-a38FwY -juggler-pipe -silent
+      - <launched> pid=30197
+      - [pid=30197][err] *** You are running in headless mode.
+      - [pid=30197][err] Could not find profile folder.
+      - [pid=30197] <process did exit: exitCode=1, signal=null>
+      - [pid=30197] starting temporary directories cleanup
+      - [pid=30197] <gracefully close start>
+      - [pid=30197] <kill>
+      - [pid=30197] <skipped force kill spawnedProcess.killed=false processClosed=true>
+      - [pid=30197] finished temporary directories cleanup
+      - [pid=30197] <gracefully close end>
+
+
+    Error Context: test-results/stage6-public-T-90-브라우저-시간대가-달라도-대회의-시각이-한국-시각으로-보임-firefox/error-context.md
+
+  5) [firefox] › tests/e2e/stage6-public.spec.ts:128:1 › T-64, T-76: 쿠키 없이 경로 처리기에 보낸 요청 ───────────
+
+    Error: browserType.launch: Failed to launch the browser process.
+    Browser logs:
+
+    <launching> /Users/logistex/Library/Caches/ms-playwright/firefox-1572/firefox/Nightly.app/Contents/MacOS/firefox -no-remote -headless -profile /var/folders/cb/w6rxcvhn2wnc7ww1z0_fx7sh0000gn/T/playwright_firefoxdev_profile-CWLJns -juggler-pipe -silent
+    <launched> pid=30201
+    [pid=30201][err] *** You are running in headless mode.
+    [pid=30201][err] Could not find profile folder.
+    [pid=30201] <process did exit: exitCode=1, signal=null>
+    [pid=30201] starting temporary directories cleanup
+    Call log:
+      - <launching> /Users/logistex/Library/Caches/ms-playwright/firefox-1572/firefox/Nightly.app/Contents/MacOS/firefox -no-remote -headless -profile /var/folders/cb/w6rxcvhn2wnc7ww1z0_fx7sh0000gn/T/playwright_firefoxdev_profile-CWLJns -juggler-pipe -silent
+      - <launched> pid=30201
+      - [pid=30201][err] *** You are running in headless mode.
+      - [pid=30201][err] Could not find profile folder.
+      - [pid=30201] <process did exit: exitCode=1, signal=null>
+      - [pid=30201] starting temporary directories cleanup
+      - [pid=30201] <gracefully close start>
+      - [pid=30201] <kill>
+      - [pid=30201] <skipped force kill spawnedProcess.killed=false processClosed=true>
+      - [pid=30201] finished temporary directories cleanup
+      - [pid=30201] <gracefully close end>
+
+
+    Error Context: test-results/stage6-public-T-64-T-76-쿠키-없이-경로-처리기에-보낸-요청-firefox/error-context.md
+
+  5 failed
+    [firefox] › tests/e2e/stage6-public.spec.ts:13:1 › T-91, T-106, T-120: 첫 화면(로그인 전) ─────────────
+    [firefox] › tests/e2e/stage6-public.spec.ts:46:1 › T-06, T-11, T-43, T-96, T-100, T-105, T-112, T-120: 외부인의 대회 화면과 순위표 
+    [firefox] › tests/e2e/stage6-public.spec.ts:101:1 › T-07: login-github를 누르면 깃허브의 인증 화면으로 감 ─────
+    [firefox] › tests/e2e/stage6-public.spec.ts:109:1 › T-90: 브라우저 시간대가 달라도 대회의 시각이 한국 시각으로 보임 ─────
+    [firefox] › tests/e2e/stage6-public.spec.ts:128:1 › T-64, T-76: 쿠키 없이 경로 처리기에 보낸 요청 ────────────
+exit 1
+실행 끝: 2026-12-07 21:55:39
+
+== 3. 원인을 좁힌 실행
+- 샌드박스 밖에서 같은 시작을 1번 실행했고(node -e로 firefox.launch()), 같은 「Could not find profile folder.」로 꺼졌음(21:57)
+- TMPDIR를 스크래치 폴더로 바꾼 실행, 홈 폴더 아래의 빈 프로필 폴더를 준 실행도 같은 오류였음(21:56~21:57)
+- 실행 파일을 Playwright 없이 직접 띄운 원문:
+== 다시 실행: 2026-12-07 22:11:10
+$ sw_vers
+ProductName:		macOS
+ProductVersion:		27.2.1
+BuildVersion:		26B131
+$ npx playwright --version
+Version 1.65.1
+$ <ms-playwright>/firefox-1572/.../firefox --version
+Mozilla Firefox 159.0
+$ <ms-playwright>/firefox-1572/.../firefox -no-remote -headless -profile <스크래치>/fxprof2 -screenshot <스크래치>/fxprof2/shot.png https://example.com   (미리 만든 빈 프로필 폴더)
+drwxr-xr-x@ 2 logistex  wheel  64 Dec  7 22:11 <스크래치>/fxprof2
+*** You are running in headless mode.
+Could not find profile folder.
+exit 1
+$ ls <스크래치>/fxprof2
+(빈 줄이면 프로필 폴더에 아무것도 만들지 못함)
+
+== 4. 읽은 것
+- Firefox 판정: 실행하지 못함. stage6-public은 시험 5개가 모두 브라우저 시작 단계(browserType.launch)에서 실패했고 판정 줄(T-xx | …)은 0줄임. 앱을 읽기 전에 멈췄으므로 앱의 결함이나 시험 코드의 결함을 가리키지 않음
+- stage6-flow는 실행하지 않았음: 같은 브라우저가 시작하지 못하기 때문이며, 실행하려면 대회 준비(scripts/check-rules-2.mjs, 대회 10개와 응시 13개를 원격 DB에 만듦)를 1번 더 해야 하므로 시작하지 못하는 엔진을 위해 만들지 않았음
+- 원인: Firefox 159.0(Playwright 빌드)이 이 맥(macOS 27.2.1)에서 미리 만든 빈 프로필 폴더를 주어도 「Could not find profile folder.」를 내고 끝남. Playwright의 임시 폴더 처리, 샌드박스, TMPDIR는 원인이 아님(3장). 운영 체제 판과 이 Firefox 빌드의 호환 문제로 보이나 확인하지 않았음
+- 다른 맥이나 CI(리눅스)에서는 실행할 수 있을 것으로 보이나 확인하지 않았음
+
+== 5. 덧붙임(기록 시각 2026-12-07 22:25): 최신 Playwright로 다시 시도함(22:25:01~22:25:46, 저장소의 package.json과 node_modules는 바꾸지 않음)
+$ cd <스크래치>/pwlatest && npm init -y && npm i -D @playwright/test@latest && npx playwright --version && npx playwright install firefox
+Version 1.65.2
+(install은 아무것도 내려받지 않았음: 1.65.2의 Firefox도 revision 1572, browserVersion 159.0으로 이미 설치된 것과 같음)
+$ grep -A3 '"firefox"' node_modules/playwright-core/browsers.json
+      "name": "firefox",
+      "revision": "1572",
+      "installByDefault": true,
+      "browserVersion": "159.0",
+$ npm view @playwright/test dist-tags
+{
+  rc: '1.18.0-rc1',
+  beta: '1.65.1-beta-1796146691000',
+  latest: '1.65.2',
+  next: '1.66.0-alpha-2026-12-06',
+  'next-pending': '1.66.0-alpha-2026-12-07'
+}
+$ node fx-launch.cjs   (firefox.launch() 뒤 배포 주소를 엶)
+Error: browserType.launch: Failed to launch the browser process.
+Browser logs:
+
+<launching> /Users/logistex/Library/Caches/ms-playwright/firefox-1572/firefox/Nightly.app/Contents/MacOS/firefox -no-remote -headless -profile /var/folders/cb/w6rxcvhn2wnc7ww1z0_fx7sh0000gn/T/playwright_firefoxdev_profile-FaO9zp -juggler-pipe -silent
+<launched> pid=40527
+[pid=40527][err] *** You are running in headless mode.
+[pid=40527][err] Could not find profile folder.
+[pid=40527] <process did exit: exitCode=1, signal=null>
+exit 1
+
+-- 다음 판(next, 알파)의 Firefox도 1번 시도함(10분 안)
+$ cd <스크래치>/pwnext && npm init -y && npm i -D @playwright/test@next && npx playwright install firefox
+Version 1.66.0-alpha-2026-12-06
+Firefox 160.0 (playwright firefox v1584) downloaded to /Users/logistex/Library/Caches/ms-playwright/firefox-1584
+$ node fx-launch.cjs
+Error: browserType.launch: Failed to launch the browser process.
+Browser logs:
+
+<launching> /Users/logistex/Library/Caches/ms-playwright/firefox-1584/firefox/Nightly.app/Contents/MacOS/firefox -no-remote -headless -profile /var/folders/cb/w6rxcvhn2wnc7ww1z0_fx7sh0000gn/T/playwright_firefoxdev_profile-o9ly6W -juggler-pipe -silent
+<launched> pid=40531
+[pid=40531][err] *** You are running in headless mode.
+[pid=40531][err] Could not find profile folder.
+[pid=40531] <process did exit: exitCode=1, signal=null>
+exit 1
+
+-- 스크립트 원문(fx-launch.cjs)
+const { firefox } = require("@playwright/test");
+(async () => { const b = await firefox.launch(); const p = await b.newPage(); await p.goto("https://fin26-quiz-contest.vercel.app"); console.log("시작함:", b.version(), await p.title()); await b.close(); })().catch((e) => { console.log(String(e).split("\n").slice(0, 8).join("\n")); process.exit(1); });
+
+-- 읽은 것
+- 최신 판 1.65.2의 Firefox 159.0과 다음 판 1.66.0 알파의 Firefox 160.0 모두 「Could not find profile folder.」로 시작하지 못했음. stage6-public은 Firefox로 실행하지 못함(판정 줄 0줄)
+- 같은 맥에서 같은 Playwright의 Chromium과 WebKit은 시작했으므로(c10_화면시험_webkit_배포앱_261207.txt), 이 맥(macOS 27.2.1)과 Playwright의 Firefox 빌드 사이의 문제로 판단함(원인은 확인하지 않았음)
+- 시도한 뒤 내려받은 firefox-1584는 저장소의 Playwright가 쓰지 않으므로 지웠음

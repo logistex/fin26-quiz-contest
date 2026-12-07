@@ -1,0 +1,184 @@
+AI 초안에서 지정한 모델 1번째와 2번째가 응답하지 않은 원인을 찾으려고, 모델을 1개씩 부르는 진단 호출을 임시로 배포해 AI 초안을 1번 실행하고 운영 로그를 읽음
+기록 시각(한국): 2026-12-07 22:09 (TZ=Asia/Seoul date). 실행 시각(한국): 2026-12-07 22:07:36~22:08:23
+실행한 쪽: 검토·총괄 세션이 맡긴 하위 에이전트(Claude Code)가 진단 코드를 쓰고 실행함. 커밋과 푸시는 검토·총괄 세션이 함. 실행한 곳: 배포 앱 https://fin26-quiz-contest.vercel.app (node의 fetch, 채점용 출제자1의 쿠키), 운영 로그(Vercel CLI 58.0.0), 원격 DB(Supabase MCP의 읽기 조회 2개)
+AI 초안 호출: 1회(출제자1의 2026-12-07 3번째). 이 1회 안에서 앱이 OpenRouter에 보낸 요청은 4개임(진단 3개, 본 호출 1개)
+
+== 0. 커밋과 배포 판(22:07:36)
+$ git log -1 --oneline
+3ec412a chore: AI 초안의 모델별 진단 호출을 임시로 더함(원인 조사 1, 실행 1번 뒤 되돌림)
+$ git ls-remote origin main
+3ec412a75ff72d1f05fcb73aec2dfdb14597c3c5	refs/heads/main
+$ curl -s https://fin26-quiz-contest.vercel.app/ | grep -o 'data-testid="build-sha"[^<]*<'
+data-testid="build-sha">3ec412a<
+$ git show --stat --format='%h %cd %s' --date=format-local:'%Y-%m-%d %H:%M:%S' 3ec412a
+3ec412a 2026-12-07 22:06:55 chore: AI 초안의 모델별 진단 호출을 임시로 더함(원인 조사 1, 실행 1번 뒤 되돌림)
+ src/app/api/contests/[id]/ai-draft/route.ts |  5 ++-
+ src/lib/ai/draft.ts                         | 50 +++++++++++++++++++++++++++++
+ 2 files changed, 54 insertions(+), 1 deletion(-)
+진단 커밋: 3ec412a (앞 커밋 93c7e2a). 되돌리는 커밋: 이 파일을 쓴 때에는 아직 없음(검토·총괄 세션이 이 보고를 받은 뒤 만듦)
+커밋 전의 확인(22:05경, 작업 폴더): npx tsc --noEmit 종료값 0, npm run lint 종료값 0, node --conditions=react-server --test tests/unit/ai-draft.test.mjs 가 tests 10, pass 10, fail 0
+
+== 1. 진단 코드의 diff
+$ git diff 93c7e2a 3ec412a -- src
+diff --git a/src/app/api/contests/[id]/ai-draft/route.ts b/src/app/api/contests/[id]/ai-draft/route.ts
+index 130f6a1..8637058 100644
+--- a/src/app/api/contests/[id]/ai-draft/route.ts
++++ b/src/app/api/contests/[id]/ai-draft/route.ts
+@@ -4,7 +4,7 @@
+ import { NextResponse, type NextRequest } from "next/server";
+ import { createClient } from "@/lib/supabase/server";
+ import { toBlockedMessage } from "@/lib/errors";
+-import { failureReason, requestDraft } from "@/lib/ai/draft";
++import { failureReason, probeModels, requestDraft } from "@/lib/ai/draft";
+ import { clearedFlashCookie, flashCookie } from "@/lib/flash";
+ 
+ export const maxDuration = 60;
+@@ -50,6 +50,9 @@ export async function POST(request: NextRequest, ctx: RouteContext<"/api/contest
+   const { data: stored, error: preError } = await supabase.rpc("qz_ai_precheck", { p_contest_id: id });
+   if (preError) return json(toBlockedMessage(preError), 403, id);
+ 
++  // TEMPORARY (cause study 1, reverted after one run): one diagnostic call per model, errors swallowed.
++  await probeModels(String(stored)).catch(() => undefined);
++
+   let draft;
+   try {
+     draft = await requestDraft(String(stored));
+diff --git a/src/lib/ai/draft.ts b/src/lib/ai/draft.ts
+index 503dc75..18959c4 100644
+--- a/src/lib/ai/draft.ts
++++ b/src/lib/ai/draft.ts
+@@ -124,6 +124,56 @@ async function callModels(models: string[], source: string, key: string, signal:
+   }
+ }
+ 
++// TEMPORARY (cause study 1, reverted after one run): calls each model of AI_MODELS alone with the same
++// messages and logs one line per model, so that the error of a model that the `models` fallback skips
++// becomes visible. Called by the route handler before requestDraft. Never throws; never logs the key,
++// the request headers, the source or the answer text.
++export async function probeModels(source: string): Promise<void> {
++  const key = process.env.OPENROUTER_API_KEY;
++  if (!key) return;
++  await Promise.all(AI_MODELS.map(async (name) => {
++    const started = Date.now();
++    let status: number | "none" = "none";
++    let provider = "-";
++    let error = "";
++    let detail = "";
++    let limits = "";
++    try {
++      const res = await fetch(`${API}/chat/completions`, {
++        method: "POST",
++        signal: AbortSignal.timeout(12_000),
++        headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
++        body: JSON.stringify({
++          model: name,
++          messages: [
++            { role: "system", content: SYSTEM },
++            { role: "user", content: `자료:\n${source}` },
++          ],
++          temperature: 0.4,
++          max_tokens: 32,
++        }),
++      });
++      status = res.status;
++      limits = ["x-ratelimit-limit", "x-ratelimit-remaining", "x-ratelimit-reset", "retry-after"]
++        .filter((h) => res.headers.get(h) !== null).map((h) => ` ${h}=${res.headers.get(h)}`).join("");
++      if (!res.ok) {
++        detail = await res.text().catch(() => "");
++      } else {
++        const data = await res.json();
++        if (typeof data?.provider === "string") provider = data.provider.slice(0, 60);
++        const bodyError = data?.error ?? data?.choices?.[0]?.error;
++        detail = bodyError ? JSON.stringify(bodyError) : JSON.stringify({ finish_reason: data?.choices?.[0]?.finish_reason, model: data?.model });
++      }
++    } catch (e) {
++      error = e instanceof Error ? `${e.name}:${e.message}`.slice(0, 100) : "unknown";
++    }
++    console.log(
++      `ai draft: probe model=${name} status=${status} ms=${Date.now() - started} provider=${provider}`
++      + ` error=${JSON.stringify(error)} body=${JSON.stringify(detail.slice(0, 400))}${limits}`,
++    );
++  }));
++}
++
+ type Listed = {
+   id?: unknown; context_length?: unknown; pricing?: Record<string, unknown> | null;
+   architecture?: { input_modalities?: unknown; output_modalities?: unknown } | null;
+
+== 2. 앞의 값(22:07:39)
+select p.display_name, c.day, c.day_count, (c.last_called_at at time zone 'Asia/Seoul')::text as last_called_kst, (select count(*) from public.qz_questions where contest_id = 'f62c47c9-4b46-4faf-b4fc-d7ad730388f7' and origin = 'ai') as c1_ai_drafts, (select (starts_at at time zone 'Asia/Seoul')::text from public.qz_contests where id = 'f62c47c9-4b46-4faf-b4fc-d7ad730388f7') as c1_starts_kst, (now() at time zone 'Asia/Seoul')::text as kst from public.qz_ai_calls c join public.qz_profiles p on p.user_id = c.user_id;
+[{"display_name":"출제자1","day":"2026-12-07","day_count":2,"last_called_kst":"2026-12-07 21:57:08.852334","c1_ai_drafts":1,"c1_starts_kst":"2026-12-08 00:56:51","kst":"2026-12-07 22:07:39.379048"}]
+
+== 3. AI 초안 1회(명령과 출력 원문)
+$ node --env-file=.env.local <스크래치>/ai-calls-plan-input.mjs ai1
+22:07:44.757 출제자1의 쿠키로 ai-draft 요청 1개를 보냄(C1 f62c47c9-4b46-4faf-b4fc-d7ad730388f7)
+22:08:06.428 응답: HTTP 200 {"result":""} (x-vercel-id icn1::sin1), 걸린 시간 21672ms
+(대회 C1은 c10_AI호출_시험계획입력_배포앱_5192f44.txt 1절에서 연 「[시험용] 시험-시작전-12072156」임. 화면의 단추 대신 같은 경로로 직접 요청 1개를 보냈음: 진단 호출로 응답이 늦어져도 시험의 기다리는 한도에 걸리지 않게 하려는 것임)
+
+== 4. 운영 로그(명령과 출력 원문)
+$ vercel logs -p fin26-quiz-contest --environment production --since 10m --query "ai draft" --no-branch -n 50 -x   (22:08:14)
+<claude-code-hint v="1" type="plugin" value="vercel@claude-plugins-official" />
+Vercel CLI 58.0.0 (Node.js 26.6.0)
+Fetching project "fin26-quiz-contest"
+Fetching logs...
+TIME         HOST                           LEVEL                                                                       
+22:07:44.93  fin26-quiz-contest.vercel.app  info     POST /api/contests/f62c47c9-4b46-4faf-b4fc-d7ad730388f7/ai-draft   
+ai draft: probe model=google/gemma-4-26b-a4b-it:free status=429 ms=472 provider=- error="" body="{\"error\":{\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"google/gemma-4-26b-a4b-it:free is temporarily rate-limited upstream. Please retry shortly, or add your own provider key to use your own limits: https://openrouter.ai/workspaces/default/byok\",\"provider_name\":\"Google AI Studio\",\"is_byok\":false,\"provider_error_code\":\"429\",\"limit_source\":\"upstream_provider_shared_pool\",\"remedy"
+ai draft: probe model=google/gemma-4-31b-it:free status=429 ms=546 provider=- error="" body="{\"error\":{\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"google/gemma-4-31b-it:free is temporarily rate-limited upstream. Please retry shortly, or add your own provider key to use your own limits: https://openrouter.ai/workspaces/default/byok\",\"provider_name\":\"Google AI Studio\",\"is_byok\":false,\"provider_error_code\":\"429\",\"limit_source\":\"upstream_provider_shared_pool\",\"remedy_hin"
+ai draft: probe model=nvidia/nemotron-3-ultra-550b-a55b:free status=200 ms=4239 provider=Nvidia error="" body="{\"finish_reason\":\"length\",\"model\":\"nvidia/nemotron-3-ultra-550b-a55b:free\"}"
+ai draft: ok model=nvidia/nemotron-3-ultra-550b-a55b:free ms=16248
+
+Fetched 1 logs for logistexs-projects/fin26-quiz-contest
+
+$ vercel logs -p fin26-quiz-contest --environment production --since 10m --query "ai draft" --no-branch -n 50 -j   (같은 요청의 JSON에서 시각, 경로, 상태, deploymentId와 logs 배열의 4줄을 옮김. 줄마다 앞 1,500자)
+22:07:44.936 /api/contests/f62c47c9-4b46-4faf-b4fc-d7ad730388f7/ai-draft HTTP 200 dpl_Bn8sSxvszyg3pjgTWSZr8z8JGBqY
+ai draft: probe model=google/gemma-4-26b-a4b-it:free status=429 ms=472 provider=- error="" body="{\"error\":{\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"google/gemma-4-26b-a4b-it:free is temporarily rate-limited upstream. Please retry shortly, or add your own provider key to use your own limits: https://openrouter.ai/workspaces/default/byok\",\"provider_name\":\"Google AI Studio\",\"is_byok\":false,\"provider_error_code\":\"429\",\"limit_source\":\"upstream_provider_shared_pool\",\"remedy"
+  logs[]: {"level":"info","message":"ai draft: probe model=google/gemma-4-26b-a4b-it:free status=429 ms=472 provider=- error=\"\" body=\"{\\\"error\\\":{\\\"message\\\":\\\"Provider returned error\\\",\\\"code\\\":429,\\\"metadata\\\":{\\\"raw\\\":\\\"google/gemma-4-26b-a4b-it:free is temporarily rate-limited upstream. Please retry shortly, or add your own provider key to use your own limits: https://openrouter.ai/workspaces/default/byok\\\",\\\"provider_name\\\":\\\"Google AI Studio\\\",\\\"is_byok\\\":false,\\\"provider_error_code\\\":\\\"429\\\",\\\"limit_source\\\":\\\"upstream_provider_shared_pool\\\",\\\"remedy\""}
+  logs[]: {"level":"info","message":"ai draft: probe model=google/gemma-4-31b-it:free status=429 ms=546 provider=- error=\"\" body=\"{\\\"error\\\":{\\\"message\\\":\\\"Provider returned error\\\",\\\"code\\\":429,\\\"metadata\\\":{\\\"raw\\\":\\\"google/gemma-4-31b-it:free is temporarily rate-limited upstream. Please retry shortly, or add your own provider key to use your own limits: https://openrouter.ai/workspaces/default/byok\\\",\\\"provider_name\\\":\\\"Google AI Studio\\\",\\\"is_byok\\\":false,\\\"provider_error_code\\\":\\\"429\\\",\\\"limit_source\\\":\\\"upstream_provider_shared_pool\\\",\\\"remedy_hin\""}
+  logs[]: {"level":"info","message":"ai draft: probe model=nvidia/nemotron-3-ultra-550b-a55b:free status=200 ms=4239 provider=Nvidia error=\"\" body=\"{\\\"finish_reason\\\":\\\"length\\\",\\\"model\\\":\\\"nvidia/nemotron-3-ultra-550b-a55b:free\\\"}\""}
+  logs[]: {"level":"info","message":"ai draft: ok model=nvidia/nemotron-3-ultra-550b-a55b:free ms=16248"}
+
+== 5. 뒤의 값(22:08:23)
+select p.display_name, c.day, c.day_count, (c.last_called_at at time zone 'Asia/Seoul')::text as last_called_kst, (select count(*) from public.qz_questions where contest_id = 'f62c47c9-4b46-4faf-b4fc-d7ad730388f7' and origin = 'ai') as c1_ai_drafts, (now() at time zone 'Asia/Seoul')::text as kst from public.qz_ai_calls c join public.qz_profiles p on p.user_id = c.user_id;
+[{"display_name":"출제자1","day":"2026-12-07","day_count":3,"last_called_kst":"2026-12-07 22:07:45.668377","c1_ai_drafts":2,"kst":"2026-12-07 22:08:23.403343"}]
+
+== 6. OpenRouter의 현재 문서(2026-12-07 22:09에 WebFetch로 읽음. WebFetch는 작은 모델이 쪽을 읽고 답하므로 아래는 그 답이 옮긴 문장임)
+https://openrouter.ai/docs/api-reference/limits
+- 무료 모델(:free)의 계정 한도: 크레딧을 10 미만으로 산 계정은 분당 20회, 하루 50회. 10 이상 산 계정은 분당 20회, 하루 1,000회
+- 한도의 한 종류로 든 것: "The upstream provider, when the provider serving your request is rate limiting or at capacity."
+- OpenRouter가 건 무료 모델 한도의 오류: "the error response carries `X-RateLimit-Limit`, `X-RateLimit-Remaining`, and `X-RateLimit-Reset` headers"
+https://openrouter.ai/docs/guides/routing/model-fallbacks (context7, 21:59에 읽음)
+- "If the first model returns an error, OpenRouter will automatically try the next model in the list." 대체를 일으키는 오류에 호출 한도(Rate-limiting)가 들어 있음
+
+== 읽은 것
+- 판정: 원인을 찾았음. 1번째와 2번째 모델은 제공자(Google AI Studio)의 호출 한도에 걸려 HTTP 429를 냈음
+  - 1번째 google/gemma-4-31b-it:free: status=429, 546ms, 오류 본문 「google/gemma-4-31b-it:free is temporarily rate-limited upstream. …」, provider_name 「Google AI Studio」, limit_source 「upstream_provider_shared_pool」(4절)
+  - 2번째 google/gemma-4-26b-a4b-it:free: status=429, 472ms, 같은 꼴의 본문과 같은 provider_name, limit_source(4절)
+  - 3번째 nvidia/nemotron-3-ultra-550b-a55b:free: status=200, 4,239ms, provider=Nvidia, finish_reason 「length」(진단 호출이 max_tokens를 32로 두었으므로 길이에서 끊긴 것임)
+  - 본 호출(모델 3개를 한 요청으로 보냄)은 3번째 모델이 응답해 성공했음: 「ai draft: ok model=nvidia/nemotron-3-ultra-550b-a55b:free ms=16248」. 요청 전체는 21,672ms가 걸렸고 HTTP 200으로 초안 1개가 생겼음(3절, 5절의 c1_ai_drafts 1 → 2)
+- 이 한도는 이 계정의 한도가 아니라 여러 사용자가 함께 쓰는 제공자 쪽의 몫으로 읽음
+  - 본문의 limit_source가 「upstream_provider_shared_pool」이고 is_byok가 false임. 본문은 자기 제공자 키를 넣으면 자기 한도를 쓸 수 있다고 안내함
+  - 진단 줄에 x-ratelimit-limit, x-ratelimit-remaining, x-ratelimit-reset, retry-after가 붙지 않았음(응답에 그 머리글이 없었음). 6절의 문서는 OpenRouter가 건 무료 모델 한도의 오류에는 그 머리글이 붙는다고 적음
+  - 「shared pool」이라는 말의 뜻은 문서에서 찾지 못했음(6절의 쪽에 없음). 위의 읽기는 본문의 낱말과 머리글이 없는 것에 근거한 판단임
+- 확인한 범위
+  - 직접 확인한 것은 2026-12-07 22:07:44의 호출 1번임
+  - 2026-11-30 18:06과 2026-12-07 21:57의 호출에서 3번째 모델만 응답한 것은 같은 현상이나, 그때의 1번째와 2번째 모델의 오류 본문은 남아 있지 않음. 같은 원인이었다고 확인하지는 못했음
+  - 21:58:14의 공개 주소에서 두 Gemma 모델의 제공자는 status 0, 가동률 100이었음(c10_AI초안_모델로그와_모델목록_5192f44.txt 4절). 그러므로 제공자가 가동 중이어도 무료 몫의 한도에는 걸릴 수 있음
+- 채점 기간(2026-12-15~2026-12-16)에 같은 일이 생길 때의 앱의 동작
+  - 1번째와 2번째가 한도에 걸리고 3번째가 응답하면 오늘과 같이 초안이 생김. 오늘 걸린 시간은 본 호출 19,950ms(21:57)와 16,248ms(22:07)였고 한도 45초 안이었음
+  - 3개가 모두 429이면 요청이 http-429로 실패하고, 화면에는 「실패: AI 서비스의 호출 한도에 걸림. 아래 칸에 손으로 문항을 넣을 수 있습니다」가 표시됨(src/lib/ai/draft.ts의 failureReason과 경로 처리기를 읽은 것임. 이 경우를 배포 앱에서 실행하지는 않았음)
+  - 429는 공개 목록에서 무료 모델을 다시 고르는 대체 경로를 일으키지 않음. 그 경로는 400, 404, 503에서만 실행됨(draft.ts의 MODEL_GONE)
+  - 계정의 무료 모델 한도(6절: 분당 20회, 하루 50회나 1,000회)는 앱의 한도(사용자마다 10초에 1회, 하루 20회)와 따로 셈함. 이 계정이 크레딧을 10 이상 샀는지는 확인하지 않았음
+- qz_ai_calls: day_count 2 → 3, last_called_at 21:57:08.852334 → 22:07:45.668377(2절과 5절). 진단 호출 3개는 앱의 횟수를 늘리지 않았음(qz_ai_precheck는 요청마다 1번 실행됨)
+- 진단 줄에는 키, 인증 머리글, 자료의 글, 응답의 글이 없음(4절. 본문 칸은 오류 객체나 finish_reason과 모델 이름뿐임)
+- 남은 일: 진단 코드가 배포 앱에 있음(build-sha 3ec412a). 검토·총괄 세션이 되돌리는 커밋을 만들고, git diff 93c7e2a -- src 가 0줄인지와 배포 앱의 build-sha를 확인해야 함
+
+== 스크립트 원문(<스크래치>/ai-calls-plan-input.mjs에 더한 ai1 방식. 나머지는 c10_AI호출_시험계획입력_배포앱_5192f44.txt의 끝에 있음)
+} else if (mode === "ai1") { // added 2026-12-07 22:2x for the per-model probe run: 1 ai-draft request with A's cookie
+  const A = cookieOf(await session("A"));
+  const t = Date.now();
+  say(`출제자1의 쿠키로 ai-draft 요청 1개를 보냄(C1 ${c1()})`);
+  const r = await post(c1(), A);
+  say(`응답: ${r}, 걸린 시간 ${Date.now() - t}ms`);
+
+되돌린 커밋: adb9ac2 (총괄07이 2026-12-07 22:10에 git revert로 만들어 푸시함. git diff 93c7e2a -- src 는 0줄, 배포 앱의 build-sha가 이 커밋임을 curl로 확인함)

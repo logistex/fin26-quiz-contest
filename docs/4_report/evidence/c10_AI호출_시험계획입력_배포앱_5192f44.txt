@@ -1,0 +1,263 @@
+시험 T-48, T-64, T-125를 시험 계획의 입력 그대로 배포 앱에 실행하고, 묶음마다 앞과 뒤에 qz_ai_calls를 조회해 비교함
+기록 시각(한국): 2026-12-07 22:01 (TZ=Asia/Seoul date). 실행 시각(한국): 2026-12-07 21:56:52~21:58:56 (스크립트의 출력과 Supabase의 now()로 읽음)
+실행한 쪽: 검토·총괄 세션이 맡긴 하위 에이전트(Claude Code). 실행한 곳: 배포 앱 https://fin26-quiz-contest.vercel.app (Playwright의 Chromium과 node의 fetch, 채점용 출제자1·출제자2·응시자1의 쿠키와 토큰), 원격 DB(Supabase MCP의 execute_sql. 쓰기는 5절의 update 2개뿐임)
+남긴 것: 「[시험용] 시험-시작전-12072156」 대회 1개(f62c47c9-4b46-4faf-b4fc-d7ad730388f7, 시작 전, 승인 1, 초안 2)와 그 대회의 AI 초안 1개. 출제자1의 2026-12-07 AI 호출 20회 가운데 1회를 씀(이 날의 합계 2회)
+
+== 0. 커밋과 배포 판
+$ git log -1 --oneline   (2026-12-07 21:54:18, 실행을 시작할 때)
+5192f44 feat: AI 초안 호출마다 결과 로그 1줄(모델, 상태, 걸린 시간, 오류 본문 앞 300자), 서버 함수의 실행 지역을 sin1으로 옮김(R-41, 설계 6.1절과 6.3절)
+$ curl -sI -X POST https://fin26-quiz-contest.vercel.app/api/contests/x/ai-draft | grep -i -E "^HTTP|x-vercel-id"   (21:54:18)
+HTTP/2 403 
+x-vercel-id: icn1::sin1::sbkfs-1796648058608-1a00e5b9c0dc
+build-sha: 21:54:25에 5192f44, 21:58:03에 5192f44, 21:58:25에 93c7e2a (같은 시간에 실행한 scripts/measure-response-time.mjs의 출력 1줄, 12줄, 마지막 줄)
+$ git log -2 --format='%h %cd %s' --date=format-local:'%m-%d %H:%M:%S'   (21:59:18. 제목은 앞부분만 옮김)
+93c7e2a 12-07 21:57:52 db: service_role이 쓰지 않는 qz_ 테이블 권한 3가지(REFERENCES, TRIGGER, MAINTAIN)를 회수함(0011, 설계 4.3절)
+5192f44 12-07 21:53:08 feat: AI 초안 호출마다 결과 로그 1줄(…)
+$ git diff --stat 5192f44 93c7e2a
+ README.md                                               |  3 ++-
+ .../0011_qz_revoke_unused_service_role_privileges.sql   | 17 +++++++++++++++++
+ db/schema.sql                                           | 10 ++++++++--
+ docs/2_단계문서/3_설계.md                               |  5 +++++
+ docs/2_단계문서/9_매뉴얼_개발자.md                      |  6 ++++--
+ 5 files changed, 36 insertions(+), 5 deletions(-)
+$ vercel inspect <배포 주소 2개>   (id와 created만 옮김)
+dpl_BoyvxYwuCZYLULB6wv5TGsTxJ4eP  created Mon Dec 07 2026 21:53:12 GMT+0900
+dpl_5RyEtJFd6K3MZsuMr3tcDKFyhBzH  created Mon Dec 07 2026 21:57:56 GMT+0900
+
+== 1. 준비: 시작 전 대회 C1(명령과 출력 원문)
+screens-out/stage6-contests.json의 K1은 끝난 대회였음(아래 조회). 그래서 C1을 새로 열고 그 id를 c1.json에 적어 STAGE6_JSON으로 화면 시험에 넘겼음
+select 'ai_calls' as k, p.display_name as a, c.day::text as b, c.day_count::text as c, (c.last_called_at at time zone 'Asia/Seoul')::text as d from public.qz_ai_calls c join public.qz_profiles p on p.user_id = c.user_id union all select 'K1', title, (starts_at at time zone 'Asia/Seoul')::text, (ends_at at time zone 'Asia/Seoul')::text, id::text from public.qz_contests where id = 'e2d2cf20-3d65-4b8f-801b-ae2c405f6688' union all select 'now','','','',(now() at time zone 'Asia/Seoul')::text;
+[{"k":"ai_calls","a":"출제자1","b":"2026-12-07","c":"1","d":"2026-12-07 18:53:17.819714"},{"k":"K1","a":"[시험용] 시험2-시작전-11302133","b":"2026-12-01 00:33:09","c":"2026-12-01 01:33:09","d":"e2d2cf20-3d65-4b8f-801b-ae2c405f6688"},{"k":"now","a":"","b":"","c":"","d":"2026-12-07 21:55:00.780669"}]
+(K1 행의 b는 시작, c는 종료, 한국 시각)
+$ node --env-file=.env.local <스크래치>/ai-calls-plan-input.mjs prep
+21:56:52.472 C1 f62c47c9-4b46-4faf-b4fc-d7ad730388f7 「[시험용] 시험-시작전-12072156」 시작 2026-12-08T00:56:51(한국 시각), 승인 1, 초안 2, 주인 출제자1
+C2(시작 뒤의 대회)는 K2를 씀:
+select c.id, c.title, p.display_name as setter, (c.starts_at at time zone 'Asia/Seoul')::text as starts_kst, (c.ends_at at time zone 'Asia/Seoul')::text as ends_kst, (now() at time zone 'Asia/Seoul')::text as kst from public.qz_contests c join public.qz_profiles p on p.user_id = c.setter_id where c.id = '9900cca4-b823-487a-a177-522e4d9cf437';
+[{"id":"9900cca4-b823-487a-a177-522e4d9cf437","title":"[시험용] 시험2-진행-11302133","setter":"출제자1","starts_kst":"2026-11-30 21:35:39","ends_kst":"2026-11-30 23:35:39","kst":"2026-12-07 21:56:46.144737"}]
+
+== 2. T-48의 앞의 값(21:56:58)
+select 'ai_calls' as k, p.display_name as a, c.day::text as b, c.day_count::text as c, (c.last_called_at at time zone 'Asia/Seoul')::text as d from public.qz_ai_calls c join public.qz_profiles p on p.user_id = c.user_id union all select 'questions(C1)', origin, approved::text, count(*)::text, max(created_at at time zone 'Asia/Seoul')::text from public.qz_questions where contest_id = 'f62c47c9-4b46-4faf-b4fc-d7ad730388f7' group by origin, approved union all select 'now', '', '', '', (now() at time zone 'Asia/Seoul')::text;
+[{"k":"ai_calls","a":"출제자1","b":"2026-12-07","c":"1","d":"2026-12-07 18:53:17.819714"},{"k":"questions(C1)","a":"manual","b":"false","c":"2","d":"2026-12-07 21:56:52.420106"},{"k":"questions(C1)","a":"manual","b":"true","c":"1","d":"2026-12-07 21:56:51.540905"},{"k":"now","a":"","b":"","c":"","d":"2026-12-07 21:56:58.282611"}]
+(ai_calls 행의 b는 day, c는 day_count, d는 last_called_at의 한국 시각. questions 행의 a는 origin, b는 approved, c는 개수)
+
+== 3. T-48: 출제자1의 ai-draft 1회와 10초 안의 요청 1개(명령과 출력 원문)
+$ STAGE6_JSON=<스크래치>/c1.json RUN_AI=1 EXPECT_TIMEOUT_MS=15000 BASE_URL=https://fin26-quiz-contest.vercel.app npx playwright test stage6-flow -g ai-draft 2>&1 | sed -E '<쿠키와 토큰을 지우는 거름(7_시험실적_남은시험.md 27줄)>'
+시작 2026-12-07 21:57:05
+
+Running 1 test using 1 worker
+
+T-48 | 기대: 10초 안의 두 번째 ai-draft 요청 → 「막힘」 | 실제: HTTP 403 막힘: AI 초안은 10초에 1번만 만들 수 있음 | 통과
+T-08 | 기대: ai-draft 1회: 초안이 1개 생기거나, result가 「실패」로 시작하고 손으로 넣는 칸을 안내함 | 실제: AI 초안 0 → 1개, result 「」 | 통과
+  ✓  1 tests/e2e/stage6-flow.spec.ts:392:1 › T-08, T-48, T-49: ai-draft(RUN_AI=1일 때만) (24.6s)
+
+  1 passed (25.2s)
+끝 2026-12-07 21:57:30
+
+두 요청이 서버에 도착한 차례(운영 로그, 21:59:31에 읽음)
+$ vercel logs -p fin26-quiz-contest --environment production --since 2026-12-07T12:56:00Z --query "ai-draft" --no-branch -n 100 -j   (JSON의 칸을 「한국 시각 | 방법 | 경로 | 상태 | source | level | deploymentId | message」로 옮기고 시각 순서로 놓음. 14줄 모두)
+21:57:08.535 | POST | /api/contests/f62c47c9-4b46-4faf-b4fc-d7ad730388f7/ai-draft | HTTP 200 | serverless-middleware | info | dpl_BoyvxYwuCZYLULB6wv5TGsTxJ4eP | message="ai draft: ok model=nvidia/nemotron-3-ultra-550b-a55b:free ms=19950"
+21:57:10.098 | POST | /api/contests/f62c47c9-4b46-4faf-b4fc-d7ad730388f7/ai-draft | HTTP 403 | serverless | info | dpl_BoyvxYwuCZYLULB6wv5TGsTxJ4eP | message=""
+21:58:27.118 | POST | /api/contests/f62c47c9-4b46-4faf-b4fc-d7ad730388f7/ai-draft | HTTP 401 | serverless-middleware | info | dpl_5RyEtJFd6K3MZsuMr3tcDKFyhBzH | message=""
+21:58:27.644 | POST | /api/contests/f62c47c9-4b46-4faf-b4fc-d7ad730388f7/ai-draft | HTTP 401 | serverless-middleware | info | dpl_5RyEtJFd6K3MZsuMr3tcDKFyhBzH | message=""
+21:58:28.246 | POST | /api/contests/f62c47c9-4b46-4faf-b4fc-d7ad730388f7/ai-draft | HTTP 401 | serverless | info | dpl_5RyEtJFd6K3MZsuMr3tcDKFyhBzH | message=""
+21:58:28.435 | POST | /api/contests/f62c47c9-4b46-4faf-b4fc-d7ad730388f7/ai-draft | HTTP 401 | serverless-middleware | info | dpl_5RyEtJFd6K3MZsuMr3tcDKFyhBzH | message=""
+21:58:28.683 | POST | /api/contests/f62c47c9-4b46-4faf-b4fc-d7ad730388f7/ai-draft | HTTP 401 | serverless-middleware | info | dpl_5RyEtJFd6K3MZsuMr3tcDKFyhBzH | message=""
+21:58:29.342 | POST | /api/contests/f62c47c9-4b46-4faf-b4fc-d7ad730388f7/ai-draft | HTTP 403 | serverless | info | dpl_5RyEtJFd6K3MZsuMr3tcDKFyhBzH | message=""
+21:58:29.769 | POST | /api/contests/f62c47c9-4b46-4faf-b4fc-d7ad730388f7/ai-draft | HTTP 403 | serverless | info | dpl_5RyEtJFd6K3MZsuMr3tcDKFyhBzH | message=""
+21:58:30.052 | POST | /api/contests/f62c47c9-4b46-4faf-b4fc-d7ad730388f7/ai-draft | HTTP 403 | serverless-middleware | info | dpl_5RyEtJFd6K3MZsuMr3tcDKFyhBzH | message=""
+21:58:30.334 | POST | /api/contests/f62c47c9-4b46-4faf-b4fc-d7ad730388f7/ai-draft | HTTP 403 | serverless | info | dpl_5RyEtJFd6K3MZsuMr3tcDKFyhBzH | message=""
+21:58:30.591 | POST | /api/contests/f62c47c9-4b46-4faf-b4fc-d7ad730388f7/ai-draft | HTTP 403 | serverless | info | dpl_5RyEtJFd6K3MZsuMr3tcDKFyhBzH | message=""
+21:58:42.879 | POST | /api/contests/f62c47c9-4b46-4faf-b4fc-d7ad730388f7/ai-draft | HTTP 403 | serverless-middleware | info | dpl_5RyEtJFd6K3MZsuMr3tcDKFyhBzH | message=""
+21:58:52.571 | POST | /api/contests/f62c47c9-4b46-4faf-b4fc-d7ad730388f7/ai-draft | HTTP 403 | serverless-middleware | info | dpl_5RyEtJFd6K3MZsuMr3tcDKFyhBzH | message=""
+
+== 4. T-48의 뒤의 값(21:57:33)
+(2절과 같은 조회)
+[{"k":"ai_calls","a":"출제자1","b":"2026-12-07","c":"2","d":"2026-12-07 21:57:08.852334"},{"k":"questions(C1)","a":"ai","b":"false","c":"1","d":"2026-12-07 21:57:28.93815"},{"k":"questions(C1)","a":"manual","b":"false","c":"2","d":"2026-12-07 21:56:52.420106"},{"k":"questions(C1)","a":"manual","b":"true","c":"1","d":"2026-12-07 21:56:51.540905"},{"k":"now","a":"","b":"","c":"","d":"2026-12-07 21:57:33.929932"}]
+
+== 5. T-64: 쿠키 없는 요청 5회, 응시자1의 쿠키 5회, day_count를 20으로 둔 출제자1의 쿠키 1회
+5.1 앞의 값(21:58:23. T-48의 last_called_at 21:57:08에서 75초 뒤)
+select p.display_name, c.day, c.day_count, (c.last_called_at at time zone 'Asia/Seoul')::text as last_called_kst, (select count(*) from public.qz_questions where contest_id = 'f62c47c9-4b46-4faf-b4fc-d7ad730388f7' and origin = 'ai') as c1_ai_drafts, (now() at time zone 'Asia/Seoul')::text as kst from public.qz_ai_calls c join public.qz_profiles p on p.user_id = c.user_id;
+[{"display_name":"출제자1","day":"2026-12-07","day_count":2,"last_called_kst":"2026-12-07 21:57:08.852334","c1_ai_drafts":1,"kst":"2026-12-07 21:58:23.6544"}]
+
+5.2 권한 없는 요청 10회
+$ node --env-file=.env.local <스크래치>/ai-calls-plan-input.mjs t64a
+21:58:27.634 T-64 쿠키 없는 요청 1: HTTP 401 {"result":"막힘: 로그인이 필요함"} (x-vercel-id icn1::sin1)
+21:58:28.239 T-64 쿠키 없는 요청 2: HTTP 401 {"result":"막힘: 로그인이 필요함"} (x-vercel-id icn1::sin1)
+21:58:28.428 T-64 쿠키 없는 요청 3: HTTP 401 {"result":"막힘: 로그인이 필요함"} (x-vercel-id icn1::sin1)
+21:58:28.676 T-64 쿠키 없는 요청 4: HTTP 401 {"result":"막힘: 로그인이 필요함"} (x-vercel-id icn1::sin1)
+21:58:28.880 T-64 쿠키 없는 요청 5: HTTP 401 {"result":"막힘: 로그인이 필요함"} (x-vercel-id icn1::sin1)
+21:58:29.761 T-64 응시자1의 쿠키로 보낸 요청 1: HTTP 403 {"result":"막힘: 자기 대회에서만 AI 초안을 만들 수 있음"} (x-vercel-id icn1::sin1)
+21:58:30.040 T-64 응시자1의 쿠키로 보낸 요청 2: HTTP 403 {"result":"막힘: 자기 대회에서만 AI 초안을 만들 수 있음"} (x-vercel-id icn1::sin1)
+21:58:30.327 T-64 응시자1의 쿠키로 보낸 요청 3: HTTP 403 {"result":"막힘: 자기 대회에서만 AI 초안을 만들 수 있음"} (x-vercel-id icn1::sin1)
+21:58:30.585 T-64 응시자1의 쿠키로 보낸 요청 4: HTTP 403 {"result":"막힘: 자기 대회에서만 AI 초안을 만들 수 있음"} (x-vercel-id icn1::sin1)
+21:58:30.867 T-64 응시자1의 쿠키로 보낸 요청 5: HTTP 403 {"result":"막힘: 자기 대회에서만 AI 초안을 만들 수 있음"} (x-vercel-id icn1::sin1)
+
+5.3 10회 뒤의 값이자 day_count를 바꾸기 전의 값(21:58:36)
+select p.display_name, c.day, c.day_count, (c.last_called_at at time zone 'Asia/Seoul')::text as last_called_kst, (select count(*) from public.qz_ai_calls) as ai_calls_rows, (select count(*) from public.qz_profiles where display_name = '출제자1') as profiles_named, (now() at time zone 'Asia/Seoul')::text as kst from public.qz_ai_calls c join public.qz_profiles p on p.user_id = c.user_id;
+[{"display_name":"출제자1","day":"2026-12-07","day_count":2,"last_called_kst":"2026-12-07 21:57:08.852334","ai_calls_rows":1,"profiles_named":1,"kst":"2026-12-07 21:58:36.300292"}]
+
+5.4 day_count를 20으로 둠(21:58:39. 이 일에서 한 쓰기 2개 가운데 1번째)
+update public.qz_ai_calls set day_count = 20 where user_id = (select user_id from public.qz_profiles where display_name = '출제자1') and day = '2026-12-07' and day_count = 2 returning day, day_count, (last_called_at at time zone 'Asia/Seoul')::text as last_called_kst, (now() at time zone 'Asia/Seoul')::text as kst;
+[{"day":"2026-12-07","day_count":20,"last_called_kst":"2026-12-07 21:57:08.852334","kst":"2026-12-07 21:58:39.113641"}]
+
+5.5 출제자1의 쿠키로 보낸 요청 1회
+$ node --env-file=.env.local <스크래치>/ai-calls-plan-input.mjs t64b
+21:58:43.398 T-64 출제자1의 쿠키로 보낸 요청(day_count 20): HTTP 403 {"result":"막힘: AI 초안은 하루 20번까지임"} (x-vercel-id icn1::sin1)
+
+5.6 요청 뒤, 되돌리기 전의 값(21:58:45)
+select 'before_restore' as k, day::text, day_count, (last_called_at at time zone 'Asia/Seoul')::text as last_called_kst, (now() at time zone 'Asia/Seoul')::text as kst from public.qz_ai_calls;
+[{"k":"before_restore","day":"2026-12-07","day_count":20,"last_called_kst":"2026-12-07 21:57:08.852334","kst":"2026-12-07 21:58:45.339785"}]
+
+5.7 day_count를 2로 되돌림(21:58:47. 쓰기 2번째)
+update public.qz_ai_calls set day_count = 2 where user_id = (select user_id from public.qz_profiles where display_name = '출제자1') and day = '2026-12-07' and day_count = 20 returning day, day_count, (last_called_at at time zone 'Asia/Seoul')::text as last_called_kst, (now() at time zone 'Asia/Seoul')::text as kst;
+[{"day":"2026-12-07","day_count":2,"last_called_kst":"2026-12-07 21:57:08.852334","kst":"2026-12-07 21:58:47.548119"}]
+
+== 6. T-125: qz_ai_precheck 직접 호출 4개와 출제자2의 쿠키로 보낸 요청 1개
+6.1 앞의 값: 5.7의 returning(21:58:47, day 2026-12-07, day_count 2, last_called 21:57:08.852334)
+6.2 요청 5개
+$ node --env-file=.env.local <스크래치>/ai-calls-plan-input.mjs t125
+21:58:51.863 T-125 qz_ai_precheck(C1) 출제자2의 토큰: HTTP 400 {"code":"P0001","details":null,"hint":null,"message":"막힘: 자기 대회에서만 AI 초안을 만들 수 있음"}
+21:58:52.270 T-125 qz_ai_precheck(C1) 응시자1의 토큰: HTTP 400 {"code":"P0001","details":null,"hint":null,"message":"막힘: 자기 대회에서만 AI 초안을 만들 수 있음"}
+21:58:52.399 T-125 qz_ai_precheck(C1) 토큰 없음: HTTP 401 {"code":"42501","details":null,"hint":null,"message":"permission denied for function qz_ai_precheck"}
+21:58:52.537 T-125 qz_ai_precheck(C2 9900cca4-b823-487a-a177-522e4d9cf437, 시작 뒤) 출제자1의 토큰: HTTP 400 {"code":"P0001","details":null,"hint":null,"message":"막힘: 시작한 대회에는 문항을 넣을 수 없음"}
+21:58:52.838 T-125 출제자2의 쿠키로 보낸 POST /api/contests/<C1>/ai-draft: HTTP 403 {"result":"막힘: 자기 대회에서만 AI 초안을 만들 수 있음"} (x-vercel-id icn1::sin1)
+
+6.3 뒤의 값(21:58:56. T-64와 T-125를 모두 마친 뒤)
+select p.display_name, c.day, c.day_count, (c.last_called_at at time zone 'Asia/Seoul')::text as last_called_kst, (select count(*) from public.qz_ai_calls) as ai_calls_rows, (select count(*) from public.qz_questions where contest_id = 'f62c47c9-4b46-4faf-b4fc-d7ad730388f7' and origin = 'ai') as c1_ai_drafts, (select count(*) from public.qz_contests where title like '[시험용] 시험-시작전-12072156%' or title like '[시험용] 응답시간-%' and created_at > now() - interval '30 minutes') as new_test_contests, (now() at time zone 'Asia/Seoul')::text as kst from public.qz_ai_calls c join public.qz_profiles p on p.user_id = c.user_id;
+[{"display_name":"출제자1","day":"2026-12-07","day_count":2,"last_called_kst":"2026-12-07 21:57:08.852334","ai_calls_rows":1,"c1_ai_drafts":1,"new_test_contests":2,"kst":"2026-12-07 21:58:56.167728"}]
+
+== 읽은 것
+- T-48은 시험 계획의 기대와 같았음
+  - 두 번째 요청(같은 쿠키의 직접 요청)이 HTTP 403 「막힘: AI 초안은 10초에 1번만 만들 수 있음」을 받았음(3절의 T-48 줄)
+  - 먼저 누른 단추의 요청은 HTTP 200으로 AI 초안 1개를 만들었음(3절의 T-08 줄: 「AI 초안 0 → 1개」, result는 빈 글)
+  - 운영 로그에서 단추의 요청이 21:57:08.535에, 직접 요청이 21:57:10.098에 도착했음(차이 1.563초. 시험 코드는 누른 뒤 1.5초를 기다리고 보냄)
+  - day_count가 1에서 2로 1만 늘었고 last_called_at은 21:57:08.852334의 1번임(2절과 4절). C1의 origin이 ai인 문항은 0개에서 1개가 되었음
+  - 2026-12-07 18:53의 실행(c10_AI호출_앞뒤비교_배포앱_180de75.txt)에서는 「막힘」을 받은 쪽이 단추의 요청이었음. 이번에는 직접 요청이 받았음. 두 실행 사이에 서버 함수의 실행 지역이 iad1에서 sin1으로 바뀌었음(0절의 x-vercel-id). 지역이 차례를 바꾼 원인인지는 확인하지 않았음(앞 실행의 요청 도착 시각이 기록에 없음)
+- T-64의 직접 요청 11회는 모두 401이나 403의 「막힘」이었고 qz_ai_calls가 늘지 않았음
+  - 쿠키 없는 5회는 HTTP 401 「막힘: 로그인이 필요함」, 응시자1의 쿠키 5회는 HTTP 403 「막힘: 자기 대회에서만 AI 초안을 만들 수 있음」이었음(5.2)
+  - 그 10회의 앞과 뒤에 qz_ai_calls의 행이 같았음(5.1과 5.3: day 2026-12-07, day_count 2, last_called 21:57:08.852334)
+  - day_count를 20으로 둔 뒤 출제자1의 쿠키로 보낸 1회는 HTTP 403 「막힘: AI 초안은 하루 20번까지임」이었음(5.5). 요청 뒤에도 day_count는 20, last_called는 그대로였음(5.6)
+  - 되돌린 뒤의 값은 바꾸기 전의 값과 같았음(5.3과 5.7, 6.3: day_count 2, last_called 21:57:08.852334)
+  - 이 11회에는 운영 로그에 「ai draft:」 줄이 없음(3절의 로그 14줄 가운데 message가 있는 줄은 21:57:08.535의 1줄뿐임). 앱이 OpenRouter를 부르지 않았다는 뜻임
+  - 하지 않은 것: OpenRouter의 사용 기록(Activity) 화면은 읽지 않았음(저자의 계정으로만 열림. 시험 계획 T-64의 「신 교수가 읽음」 부분)
+- T-125는 시험 계획의 기대와 같았음
+  - qz_ai_precheck(C1)는 출제자2의 토큰과 응시자1의 토큰에 HTTP 400 「막힘: 자기 대회에서만 AI 초안을 만들 수 있음」(코드 P0001)을 냈음
+  - 토큰 없는 호출은 HTTP 401, 코드 42501 「permission denied for function qz_ai_precheck」였음(권한 오류)
+  - 시작 뒤의 C2에 출제자1의 토큰으로 보낸 호출은 HTTP 400 「막힘: 시작한 대회에는 문항을 넣을 수 없음」이었음
+  - 4개 응답 모두 자료(대회의 source 글)를 돌려주지 않았음(본문이 오류 객체뿐임, 6.2)
+  - 출제자2의 쿠키로 보낸 경로 처리기 요청은 HTTP 403 「막힘: 자기 대회에서만 AI 초안을 만들 수 있음」이었음
+  - 앞과 뒤에 qz_ai_calls가 같았음(5.7과 6.3: 행 1개, day_count 2, last_called 21:57:08.852334)
+- 실행 중에 배포 판이 바뀌었음
+  - T-48의 요청 2개는 5192f44의 배포(dpl_Boyvx…, 21:53:12에 만듦)가 받았고, T-64와 T-125의 경로 처리기 요청 12개는 93c7e2a의 배포(dpl_5RyE…, 21:57:56에 만듦)가 받았음(3절의 로그의 deploymentId)
+  - 93c7e2a는 다른 세션이 21:57:52에 커밋했고, src/를 바꾸지 않았음(0절의 git diff --stat: README.md, db/, docs/의 5개 파일)
+  - 93c7e2a의 마이그레이션 0011이 원격 DB에 적용된 시각은 확인하지 않았음
+- 같은 시간에 다른 실행이 배포 앱에 있었음
+  - 응답 시간 측정(scripts/measure-response-time.mjs)이 21:54:25~21:58:25에 실행 중이었음(이 하위 에이전트가 백그라운드로 실행함)
+  - 21:55:30~21:55:31에 다른 대회(1b2cf949-…)의 ai-draft 경로로 POST 7개가 왔음(21:57:43에 읽은 vercel logs. 이 하위 에이전트가 보낸 것이 아님). 그 앞뒤로 qz_ai_calls는 day_count 1 그대로였음(1절의 21:55:00 조회와 2절)
+- AI 초안 호출(OpenRouter까지 간 호출)은 이 실행 전체에서 1회였음(운영 로그의 「ai draft:」 1줄, day_count 1 → 2)
+
+== 스크립트 원문(<스크래치>/ai-calls-plan-input.mjs. 저장소에 두지 않았음)
+// 2026-12-07 21:56 KST
+// Temporary script for the remaining input of T-48 (preparation only), T-64 and T-125 (test plan 154, 187, 163).
+//   node --env-file=.env.local <this file> prep | t64a | t64b | t125
+// prep : A opens C1 "[시험용] 시험-시작전-<stamp>" (starts in 3 hours, 1 hour long, source X, approved 1, drafts 2) and
+//        writes its id to c1.json (read through STAGE6_JSON by tests/e2e/stage6-flow.spec.ts).
+// t64a : POST /api/contests/<C1>/ai-draft 5 times without a cookie, 5 times with P's cookie.
+// t64b : the same POST once with A's cookie (run after A's qz_ai_calls.day_count has been set to 20 by SQL).
+// t125 : RPC qz_ai_precheck for C1 with B's token, P's token, no token; for C2 (started) with A's token;
+//        POST /api/contests/<C1>/ai-draft with B's cookie.
+// Signs in the way tests/e2e/stage6-helpers.ts does (session asked from Supabase, put in as a cookie; no password is
+// typed into a page). Passwords, tokens, cookies and the apikey are never printed.
+import fs from "node:fs";
+import path from "node:path";
+
+const APP = "https://fin26-quiz-contest.vercel.app";
+const SB = process.env.NEXT_PUBLIC_SUPABASE_URL;
+const KEY = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+const FILE = path.join(path.dirname(new URL(import.meta.url).pathname), "c1.json");
+const C2 = "9900cca4-b823-487a-a177-522e4d9cf437"; // K2 of screens-out/stage6-contests.json: setter1's contest, started 2026-11-30
+const ACCOUNTS = {
+  A: { email: "haewoong150+setter1@gmail.com", env: "GRADING_SETTER1_PASSWORD" },
+  B: { email: "haewoong150+setter2@gmail.com", env: "GRADING_SETTER2_PASSWORD" },
+  P: { email: "haewoong150+player1@gmail.com", env: "GRADING_PLAYER1_PASSWORD" },
+};
+const clock = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(11, 23);
+const kst = (ms) => new Date(ms + 9 * 3600e3).toISOString().slice(0, 19);
+const scrub = (s) => String(s).replace(/eyJ[\w-]{10,}(\.[\w-]+)*/g, "<지움>").replace(/base64-[\w-]{10,}/g, "<지움>").replace(/sb_(secret|publishable)_[\w-]+/g, "<지움>");
+const say = (s) => console.log(`${clock()} ${scrub(s)}`);
+
+async function session(who) {
+  const a = ACCOUNTS[who];
+  const r = await fetch(`${SB}/auth/v1/token?grant_type=password`, {
+    method: "POST", headers: { apikey: KEY, "Content-Type": "application/json" }, body: JSON.stringify({ email: a.email, password: process.env[a.env] }),
+  });
+  const s = await r.json();
+  if (!s.access_token) throw new Error(`${who} 로그인 요청 실패(HTTP ${r.status})`);
+  return s;
+}
+function cookieOf(s) {
+  const name = `sb-${new URL(SB).hostname.split(".")[0]}-auth-token`;
+  const value = `base64-${Buffer.from(JSON.stringify(s)).toString("base64url")}`;
+  const parts = value.length <= 3180 ? [[name, value]] : Array.from({ length: Math.ceil(value.length / 3180) }, (_, i) => [`${name}.${i}`, value.slice(i * 3180, (i + 1) * 3180)]);
+  return parts.map(([n, v]) => `${n}=${v}`).join("; ");
+}
+async function rpc(fn, args, token) {
+  const r = await fetch(`${SB}/rest/v1/rpc/${fn}`, {
+    method: "POST", headers: { apikey: KEY, "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify(args),
+  });
+  return { status: r.status, text: await r.text() };
+}
+async function post(contest, cookie) {
+  const r = await fetch(`${APP}/api/contests/${contest}/ai-draft`, {
+    method: "POST", headers: { Origin: APP, "Content-Type": "application/json", ...(cookie ? { Cookie: cookie } : {}) }, body: JSON.stringify({ source: "" }),
+  });
+  return `HTTP ${r.status} ${(await r.text()).slice(0, 120)} (x-vercel-id ${(r.headers.get("x-vercel-id") ?? "").split("::").slice(0, 2).join("::")})`;
+}
+const c1 = () => JSON.parse(fs.readFileSync(FILE, "utf8")).K1.id;
+
+const mode = process.argv[2];
+if (mode === "prep") {
+  const A = (await session("A")).access_token;
+  const stamp = kst(Date.now()).slice(5, 16).replace(/[-:T]/g, "");
+  const sentences = Array.from({ length: 10 }, (_, i) => `시험 자료 X의 문장 ${i + 1}번은 숫자 ${i + 201}을 담고 있다.`);
+  const start = Date.now() + 3 * 3600e3;
+  const title = `[시험용] 시험-시작전-${stamp}`;
+  const made = await rpc("qz_create_contest", { p_title: title, p_starts_at: kst(start), p_ends_at: kst(start + 3600e3), p_source: sentences.join("\n") }, A);
+  if (made.status !== 200) throw new Error(`대회 준비 실패: HTTP ${made.status} ${made.text.slice(0, 200)}`);
+  const id = JSON.parse(made.text);
+  const approved = [], drafts = [];
+  for (let i = 1; i <= 3; i++) {
+    const s = await rpc("qz_save_question", {
+      p_contest_id: id, p_question_id: null, p_body: `${i}번 문장이 담은 숫자는?`, p_choices: [`${i}-가`, `${i}-나`, `${i}-다`, `${i}-라`],
+      p_correct: 2, p_criterion: "", p_evidence: sentences[i - 1], p_evidence_source: "시험 자료 X", p_origin: "manual",
+    }, A);
+    if (s.status !== 200) throw new Error(`문항 준비 실패: HTTP ${s.status} ${s.text.slice(0, 200)}`);
+    const qid = JSON.parse(s.text);
+    if (i === 1) {
+      const a = await rpc("qz_approve_question", { p_question_id: qid }, A);
+      if (a.status >= 300) throw new Error(`승인 준비 실패: HTTP ${a.status} ${a.text.slice(0, 200)}`);
+      approved.push(qid);
+    } else drafts.push(qid);
+  }
+  fs.writeFileSync(FILE, JSON.stringify({ stamp, K1: { id, title, approved, drafts } }));
+  say(`C1 ${id} 「${title}」 시작 ${kst(start)}(한국 시각), 승인 ${approved.length}, 초안 ${drafts.length}, 주인 출제자1`);
+} else if (mode === "t64a") {
+  const id = c1();
+  for (let i = 1; i <= 5; i++) say(`T-64 쿠키 없는 요청 ${i}: ${await post(id, null)}`);
+  const P = cookieOf(await session("P"));
+  for (let i = 1; i <= 5; i++) say(`T-64 응시자1의 쿠키로 보낸 요청 ${i}: ${await post(id, P)}`);
+} else if (mode === "t64b") {
+  const A = cookieOf(await session("A"));
+  say(`T-64 출제자1의 쿠키로 보낸 요청(day_count 20): ${await post(c1(), A)}`);
+} else if (mode === "t125") {
+  const id = c1();
+  const sB = await session("B"), sP = await session("P"), sA = await session("A");
+  const show = (r) => `HTTP ${r.status} ${r.text.slice(0, 160)}`;
+  say(`T-125 qz_ai_precheck(C1) 출제자2의 토큰: ${show(await rpc("qz_ai_precheck", { p_contest_id: id }, sB.access_token))}`);
+  say(`T-125 qz_ai_precheck(C1) 응시자1의 토큰: ${show(await rpc("qz_ai_precheck", { p_contest_id: id }, sP.access_token))}`);
+  say(`T-125 qz_ai_precheck(C1) 토큰 없음: ${show(await rpc("qz_ai_precheck", { p_contest_id: id }, null))}`);
+  say(`T-125 qz_ai_precheck(C2 ${C2}, 시작 뒤) 출제자1의 토큰: ${show(await rpc("qz_ai_precheck", { p_contest_id: C2 }, sA.access_token))}`);
+  say(`T-125 출제자2의 쿠키로 보낸 POST /api/contests/<C1>/ai-draft: ${await post(id, cookieOf(sB))}`);
+} else {
+  console.log("prep | t64a | t64b | t125");
+}

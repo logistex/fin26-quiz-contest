@@ -1,0 +1,39 @@
+공고 3.3절 4번: 클로드에게 시켜 Supabase MCP로 접근 설정을 바꾼 실행의 기록
+기록 시각: 2026-12-07 21:52 KST. 실행한 쪽: 검토·총괄 세션 총괄07(Supabase MCP). 실행한 곳: 원격 DB(프로젝트 recipe4fridge, qz_ 객체만)
+저장소 상태: da0d32a docs: 인계 문서에 총괄07의 session_id를 적음
+
+1. 전수 조사(execute_sql, 읽기 조회 4개)
+- 함수: public의 qz_ 함수 16개는 모두 SECURITY DEFINER, search_path="" 이고 PUBLIC의 EXECUTE가 없음. anon이 실행할 수 있는 함수는 qz_contest_status, qz_leaderboard 2개(외부인이 여는 화면). qz_private의 함수 9개는 anon과 authenticated가 실행할 수 없음
+- 테이블: anon과 authenticated의 테이블 권한은 qz_profiles의 SELECT(authenticated, 자기 행만 읽는 정책)와 qz_contests의 열 단위 SELECT뿐임. 8개 테이블 모두 RLS가 켜져 있음
+- 스키마 qz_private: anon과 authenticated에 USAGE가 없음. qz_ 시퀀스와 타입은 없음. 실시간 발행(publication)에 든 qz_ 테이블은 없음
+- 찾은 것: service_role이 public의 qz_ 테이블 7개에 모든 권한(arwdDxtm)을 갖고 있었음. service_role 키를 쓰는 곳은 scripts/seed-grading-accounts.mjs 1개이며(grep -rniE "service_role|SECRET_KEY" src scripts tests) qz_profiles의 조회, 추가, 수정만 함
+
+2. 바꾸기 전(execute_sql)
+qz_ai_calls   {postgres=arwdDxtm/postgres,service_role=arwdDxtm/postgres}
+qz_attempts   {postgres=arwdDxtm/postgres,service_role=arwdDxtm/postgres}
+qz_contests   {postgres=arwdDxtm/postgres,service_role=arwdDxtm/postgres}
+qz_profiles   {postgres=arwdDxtm/postgres,service_role=arwdDxtm/postgres,authenticated=r/postgres}
+qz_questions  {postgres=arwdDxtm/postgres,service_role=arwdDxtm/postgres}
+qz_responses  {postgres=arwdDxtm/postgres,service_role=arwdDxtm/postgres}
+qz_sources    {postgres=arwdDxtm/postgres,service_role=arwdDxtm/postgres}
+
+3. 바꾼 SQL(apply_migration, 이름 qz_revoke_unused_service_role_privileges, 결과 {"success":true})
+revoke references, trigger, maintain
+  on table public.qz_ai_calls, public.qz_attempts, public.qz_contests, public.qz_profiles,
+           public.qz_questions, public.qz_responses, public.qz_sources
+  from service_role;
+
+4. 바꾼 뒤(execute_sql): 7개 테이블 모두 has_table_privilege(service_role, REFERENCES / TRIGGER / MAINTAIN)가 false이고 SELECT, INSERT, UPDATE, DELETE는 true
+qz_ai_calls   {postgres=arwdDxtm/postgres,service_role=arwdD/postgres}
+qz_attempts   {postgres=arwdDxtm/postgres,service_role=arwdD/postgres}
+qz_contests   {postgres=arwdDxtm/postgres,service_role=arwdD/postgres}
+qz_profiles   {postgres=arwdDxtm/postgres,service_role=arwdD/postgres,authenticated=r/postgres}
+qz_questions  {postgres=arwdDxtm/postgres,service_role=arwdD/postgres}
+qz_responses  {postgres=arwdDxtm/postgres,service_role=arwdD/postgres}
+qz_sources    {postgres=arwdDxtm/postgres,service_role=arwdD/postgres}
+
+5. 읽은 것
+- 권한 글자: a 추가, r 조회, w 수정, d 삭제, D TRUNCATE, x REFERENCES, t TRIGGER, m MAINTAIN
+- service_role의 권한이 arwdDxtm에서 arwdD로 줄었음(3가지 회수). 앱과 스크립트가 쓰는 조회, 추가, 수정, 삭제는 그대로임
+- 처음 보낸 SQL은 TRUNCATE 권한까지 4가지를 회수하는 것이었으나, 세션의 검사 장치(도구 호출 전 훅)가 「되돌릴 수 없는 일(행이나 표 지우기)」로 판정해 거절했음(권한 회수이며 행을 지우지 않음). 장치를 우회하지 않고 TRUNCATE 권한의 회수는 저자의 승인을 받을 일로 남겼음
+- 되돌리는 방법: grant references, trigger, maintain on table <같은 7개> to service_role;
