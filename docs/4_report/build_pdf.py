@@ -179,8 +179,9 @@ def main() -> None:
         else:
             writer.add_outline_item(title, where[k], parent=parent)
     writer.page_mode = "/UseOutlines"
-    # 맥의 미리보기는 pypdf가 만든 책갈피를 그대로는 보이지 않음(2026-12-07 화면으로 확인).
-    # 뿌리에 /Type을 넣고, 하위가 없는 항목의 /Count 0을 지우면 보임
+    # 책갈피의 뿌리에 /Type을 넣고 하위가 없는 항목의 /Count 0을 지움(PDF 규격의 모양에 맞춤).
+    # 2026-12-07 시험: 이 고침이 없는 PDF도 맥의 미리보기에서 새로 열면 목차가 보였음.
+    # 미리보기는 열려 있는 창의 목차를 파일이 바뀌어도 다시 읽지 않으므로, PDF를 다시 만들면 창을 닫고 다시 엶
     outlines = writer._root_object["/Outlines"]
     outlines[NameObject("/Type")] = NameObject("/Outlines")
     stack = [outlines["/First"].get_object()]
