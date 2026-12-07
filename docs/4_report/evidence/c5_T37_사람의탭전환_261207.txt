@@ -1,0 +1,18 @@
+시험 T-37(사람이 할 시험): 응시 화면에서 다른 탭으로 갔다가 돌아오기 3번. 저자가 직접 하고, 저자를 대신한 클로드(총괄04)가 DB의 기록을 조회해 대조함
+기록 시각(한국): 2026-12-07 14:59 (date 실행). 실행한 곳: 배포 앱 https://fin26-quiz-contest.vercel.app (build-sha 3a997a9, 14:55에 curl로 읽음), 어사이드 브라우저, 깃허브로 로그인한 응시자 계정 「깃허브시험」
+대회: 「[시험용] 시험-탭전환-12071453」(24b49707-050f-4bdd-bc2a-d3670dad754f), 시작 14:57, 종료 15:37, 승인한 문항 5개(총괄04가 14:54에 출제자1의 화면 시험 방식으로 만듦)
+
+== 1. 저자가 한 것과 읽은 것(총괄04 세션의 대화에서 그대로 옮김)
+- 저자가 대회 화면에서 응시 시작을 누르고 새 탭을 열었다가 돌아오기를 3번 함(DB의 응시 시작 14:58:11)
+- 저자의 말: 「3번으로 보인다.」
+- 이어서 저자의 말: 「다시 4번으로 변경되었다.」(저자가 브라우저를 떠나 클로드 앱에 위의 말을 입력하고 돌아온 뒤임)
+
+== 2. DB의 기록(Supabase MCP의 조회, 읽기만 함)
+select a.leave_count, a.started_at at time zone 'Asia/Seoul' as started_kst, a.last_leave_at at time zone 'Asia/Seoul' as last_leave_kst, a.submitted_at at time zone 'Asia/Seoul' as submitted_kst, p.display_name, p.role, now() at time zone 'Asia/Seoul' as kst from public.qz_attempts a join public.qz_profiles p on p.user_id=a.player_id where a.contest_id='24b49707-050f-4bdd-bc2a-d3670dad754f';
+[{"leave_count":4,"started_kst":"2026-12-07 14:58:11.500878","last_leave_kst":"2026-12-07 14:58:47.219467","submitted_kst":null,"display_name":"깃허브시험","role":"player","kst":"2026-12-07 14:58:57.170247"}]
+
+== 읽은 것
+- 탭 전환 3번 뒤 화면의 횟수는 3이었음(저자가 읽음)
+- 조회한 때(14:58:57)의 DB의 leave_count는 4이고 마지막 이탈은 14:58:47임. 저자가 3을 읽은 뒤 브라우저를 떠나 클로드 앱에 입력했고(4번째 이탈), 돌아온 화면의 횟수도 4였음
+- 화면의 횟수와 DB의 횟수가 3번째와 4번째 모두 같음. 다른 앱으로 가는 것도 응시 화면을 벗어난 것으로 세어짐
+- 한계: 3번째 이탈 직후의 DB 값(3)은 조회하지 않았음(조회가 4번째 이탈보다 10초 늦었음). 화면의 캡처는 없고 저자가 읽은 수를 말로 받았음
