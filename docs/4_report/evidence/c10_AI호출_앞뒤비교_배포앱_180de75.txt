@@ -1,0 +1,108 @@
+시험 T-48, T-64, T-125의 남은 부분: AI 초안 요청의 앞과 뒤에 qz_ai_calls를 조회해 비교함
+기록 시각(한국): 2026-12-07 18:54 (Supabase의 now()로 읽음. 아래 조회의 kst 칸). 실행한 쪽: 검토·총괄 세션(총괄06). 실행한 곳: 배포 앱 https://fin26-quiz-contest.vercel.app (build-sha 180de75, 15:49에 curl로 읽은 뒤 커밋이 없음), Playwright(Chromium), 채점용 출제자1과 응시자1(쿠키로 로그인함), 원격 DB(Supabase MCP의 읽기 조회)
+남긴 것: 「[시험용] 시험-AI호출비교-…」 대회 1개(3952697f-f5a7-4696-b1f1-022b9b6c51c1, 시작 전)와 그 대회의 AI 초안 1개. 출제자1의 2026-12-07 AI 호출 20회 가운데 1회를 씀
+
+== 1. 앞의 값(18:51:55)
+select p.display_name, c.*, now() at time zone 'Asia/Seoul' as kst from public.qz_ai_calls c join public.qz_profiles p on p.user_id = c.user_id;
+[{"display_name":"출제자1","last_called_at":"2026-12-01 14:02:55.579798+00","day":"2026-12-01","day_count":1,"kst":"2026-12-07 18:51:55.870271"}]
+(user_id 칸은 뺌)
+
+== 2. 권한 없는 요청 10회(명령과 출력 원문)
+SHOT_DIR=… EXPECT_TIMEOUT_MS=15000 BASE_URL=https://fin26-quiz-contest.vercel.app npx playwright test tmp-ai-calls -g "준비와 권한"
+18:52:47 대회 3952697f-f5a7-4696-b1f1-022b9b6c51c1 (시작 전, 출제자1)
+18:52:48 쿠키 없는 요청 1: HTTP 401 {"result":"막힘: 로그인이 필요함"}
+18:52:48 쿠키 없는 요청 2: HTTP 401 {"result":"막힘: 로그인이 필요함"}
+18:52:48 쿠키 없는 요청 3: HTTP 401 {"result":"막힘: 로그인이 필요함"}
+18:52:49 쿠키 없는 요청 4: HTTP 401 {"result":"막힘: 로그인이 필요함"}
+18:52:49 쿠키 없는 요청 5: HTTP 401 {"result":"막힘: 로그인이 필요함"}
+18:52:53 응시자1의 쿠키로 보낸 요청 1: HTTP 403 {"result":"막힘: 자기 대회에서만 AI 초안을 만들 수 있음"}
+18:52:54 응시자1의 쿠키로 보낸 요청 2: HTTP 403 {"result":"막힘: 자기 대회에서만 AI 초안을 만들 수 있음"}
+18:52:55 응시자1의 쿠키로 보낸 요청 3: HTTP 403 {"result":"막힘: 자기 대회에서만 AI 초안을 만들 수 있음"}
+18:52:56 응시자1의 쿠키로 보낸 요청 4: HTTP 403 {"result":"막힘: 자기 대회에서만 AI 초안을 만들 수 있음"}
+18:52:57 응시자1의 쿠키로 보낸 요청 5: HTTP 403 {"result":"막힘: 자기 대회에서만 AI 초안을 만들 수 있음"}
+  ✓  1 tests/e2e/tmp-ai-calls.spec.ts:11:1 › 준비와 권한 없는 요청(T-64, T-125) (24.8s)
+
+== 3. 권한 없는 요청 10회 뒤의 값(18:53:03)
+select p.display_name, c.day, c.day_count, c.last_called_at at time zone 'Asia/Seoul' as last_called_kst, now() at time zone 'Asia/Seoul' as kst from public.qz_ai_calls c join public.qz_profiles p on p.user_id = c.user_id;
+[{"display_name":"출제자1","day":"2026-12-01","day_count":1,"last_called_kst":"2026-12-01 23:02:55.579798","kst":"2026-12-07 18:53:03.029254"}]
+
+== 4. 출제자1의 ai-draft 1회와 10초 안의 요청 1개(명령과 출력 원문)
+SHOT_DIR=… EXPECT_TIMEOUT_MS=15000 BASE_URL=https://fin26-quiz-contest.vercel.app npx playwright test tmp-ai-calls -g "ai-draft 1회"
+18:53:15 ai-draft를 누름
+18:53:41 두 번째 요청: HTTP 200 {"result":""}
+18:53:43 AI 초안 0 → 0개, result 「막힘: AI 초안은 10초에 1번만 만들 수 있음」
+  ✓  1 tests/e2e/tmp-ai-calls.spec.ts:43:1 › ai-draft 1회와 10초 안의 두 번째 요청(T-48) (34.3s)
+
+== 5. 뒤의 값(18:53:51)
+select 'ai_calls' as k, c.day::text as a, c.day_count::text as b, (c.last_called_at at time zone 'Asia/Seoul')::text as c from public.qz_ai_calls c union all select 'questions', origin, count(*)::text, max(created_at at time zone 'Asia/Seoul')::text from public.qz_questions where contest_id = '3952697f-f5a7-4696-b1f1-022b9b6c51c1' group by origin union all select 'now', '', '', (now() at time zone 'Asia/Seoul')::text;
+[{"k":"ai_calls","a":"2026-12-07","b":"1","c":"2026-12-07 18:53:17.819714"},{"k":"questions","a":"ai","b":"1","c":"2026-12-07 18:53:41.366546"},{"k":"now","a":"","b":"","c":"2026-12-07 18:53:51.200935"}]
+
+== 읽은 것
+- 권한 없는 요청 10회(쿠키 없는 5회는 401, 응시자1의 쿠키 5회는 403)의 앞과 뒤에 qz_ai_calls의 행이 같았음(day 2026-12-01, day_count 1, last_called 2026-12-01 23:02:55). 거절된 요청은 호출 횟수를 늘리지 않았음
+- 출제자1이 10초 안에 보낸 요청 2개(단추 1번, 같은 쿠키의 직접 요청 1번) 가운데 1개만 받아들여졌음: day_count는 새 날짜(2026-12-07)의 1이고 last_called는 18:53:17의 1번이며, 그 대회의 AI 초안은 1개(18:53:41)임
+- 시험 계획 T-48의 기대와 다른 점 1개: 「막힘」을 받은 쪽이 두 번째로 보낸 직접 요청이 아니라 먼저 누른 단추의 요청이었음(직접 요청이 HTTP 200으로 초안을 만들었음). 단추의 요청이 서버에 늦게 도착한 이유는 확인하지 못했음(브라우저의 요청 시각을 기록하지 않았음). 화면의 「AI 초안 0 → 0개」는 단추의 요청이 막혀 화면이 다시 그려지지 않은 때에 센 값임
+- 하지 않은 것: T-125의 RPC qz_ai_precheck 직접 호출 4개와 다른 출제자(B)의 쿠키로 보낸 요청, T-64의 day_count를 20으로 둔 요청(앞의 묶음에서 실행했고 이 실행에서는 다시 하지 않았음). OpenRouter의 사용 기록 화면은 이 실행 뒤에 다시 읽지 않았음(저자의 계정으로만 열림)
+
+== 스크립트 원문(실행한 뒤 저장소에서 지움)
+// 2026-12-07 KST. Temporary run by the review session (총괄06) for the remaining part of T-48, T-64, T-125:
+// qz_ai_calls before and after. Deleted after the run. The DB values are read with Supabase MCP between the two tests.
+import { expect, test } from "@playwright/test";
+import fs from "node:fs";
+import { kstInput, login, quiet } from "./stage6-helpers";
+
+const FILE = `${process.env.SHOT_DIR ?? "."}/ai-contest.json`;
+const clock = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(11, 19);
+const source = Array.from({ length: 8 }, (_, i) => `한강은 길이가 ${494 + i}킬로미터인 강이라고 이 문장 ${i + 1}번은 적는다.`).join("\n");
+
+test("준비와 권한 없는 요청(T-64, T-125)", async ({ browser, baseURL }) => {
+  test.setTimeout(4 * 60_000);
+  const origin = new URL(baseURL as string).origin;
+  const sCtx = await browser.newContext();
+  const setter = await sCtx.newPage();
+  await login(setter, "A");
+  await setter.getByTestId("contest-new").click();
+  const stamp = new Date(Date.now() + 9 * 3600e3).toISOString().slice(5, 16).replace(/[-:T]/g, "");
+  const start = kstInput(Date.now() + 30 * 60_000);
+  await setter.getByTestId("contest-title").fill(`[시험용] 시험-AI호출비교-${stamp}`);
+  await setter.getByTestId("contest-starts").fill(start.value);
+  await setter.getByTestId("contest-ends").fill(kstInput(start.ms + 10 * 60_000).value);
+  await setter.getByTestId("source-text").fill(source);
+  await setter.getByTestId("contest-save").click();
+  await expect(setter).toHaveURL(/\/contests\/[0-9a-f-]{36}$/);
+  const id = setter.url().split("/").pop() as string;
+  fs.writeFileSync(FILE, JSON.stringify({ id }));
+  console.log(`${clock()} 대회 ${id} (시작 전, 출제자1)`);
+  const anon = await browser.newContext();
+  for (let i = 1; i <= 5; i++) {
+    const r = await quiet(anon.request.post(`/api/contests/${id}/ai-draft`, { headers: { Origin: origin }, data: { source: "" } }));
+    console.log(`${clock()} 쿠키 없는 요청 ${i}: HTTP ${r.status()} ${(await r.text()).slice(0, 60)}`);
+  }
+  const pCtx = await browser.newContext();
+  const p = await pCtx.newPage();
+  await login(p, "P");
+  for (let i = 1; i <= 5; i++) {
+    const r = await quiet(pCtx.request.post(`/api/contests/${id}/ai-draft`, { headers: { Origin: origin }, data: { source: "" } }));
+    console.log(`${clock()} 응시자1의 쿠키로 보낸 요청 ${i}: HTTP ${r.status()} ${(await r.text()).slice(0, 60)}`);
+  }
+});
+
+test("ai-draft 1회와 10초 안의 두 번째 요청(T-48)", async ({ browser, baseURL }) => {
+  test.setTimeout(4 * 60_000);
+  const { id } = JSON.parse(fs.readFileSync(FILE, "utf8")) as { id: string };
+  const ctx = await browser.newContext();
+  const page = await ctx.newPage();
+  await login(page, "A");
+  await page.goto(`/contests/${id}`);
+  await expect(page.getByTestId("ai-draft")).toBeVisible();
+  const before = await page.getByText("(AI 초안)").count();
+  console.log(`${clock()} ai-draft를 누름`);
+  await page.getByTestId("ai-draft").click();
+  await page.waitForTimeout(1500);
+  const second = await quiet(ctx.request.post(`/api/contests/${id}/ai-draft`, { headers: { Origin: new URL(baseURL as string).origin }, data: { source: "" } }));
+  console.log(`${clock()} 두 번째 요청: HTTP ${second.status()} ${(await second.text()).slice(0, 80)}`);
+  await expect(page.getByTestId("ai-draft")).toBeEnabled({ timeout: 120_000 });
+  await page.waitForTimeout(1500);
+  const after = await page.getByText("(AI 초안)").count();
+  const result = ((await page.getByTestId("result").first().textContent()) ?? "").trim();
+  console.log(`${clock()} AI 초안 ${before} → ${after}개, result 「${result.slice(0, 80)}」`);
+});

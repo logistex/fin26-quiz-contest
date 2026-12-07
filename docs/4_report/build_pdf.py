@@ -168,6 +168,16 @@ def main() -> None:
     writer = PdfWriter(clone_from=reader)
     for pno, page in enumerate(writer.pages):
         page.merge_page(stamp.pages[pno])
+    # PDF 보기 앱의 옆 칸에 보이는 목차(책갈피): 장 아래에 절을 둠
+    writer.add_outline_item("요약", where["QZFRONTQ"])
+    parent = None
+    for lv, inner, k in heads:
+        title = html.unescape(re.sub(r"<[^>]+>", "", inner))
+        if lv == 2:
+            parent = writer.add_outline_item(title, where[k])
+        else:
+            writer.add_outline_item(title, where[k], parent=parent)
+    writer.page_mode = "/UseOutlines"
     writer.add_metadata({"/Title": "공정한 온라인 퀴즈 대회 웹 앱의 구현과 검증"})
     OUT.parent.mkdir(exist_ok=True)
     with open(OUT, "wb") as f:

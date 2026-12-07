@@ -1,0 +1,17 @@
+Supabase MCP의 보안 점검(get_advisors, type security)을 조회한 기록(보고서 8.2절: 접근 설정을 실제로 바꿔야 할 곳이 있는지 찾음)
+기록 시각(한국): 2026-12-07 18:51 (점검 결과의 observed_at 2026-12-07T09:51:30Z). 실행한 쪽: 검토·총괄 세션(총괄06). 읽기만 함
+
+== 결과에서 qz_ 객체에 관한 것(다른 앱의 테이블과 함수의 줄은 뺌)
+1. rls_enabled_no_policy(INFO): RLS가 켜져 있고 정책이 없는 테이블 6개
+   public.qz_ai_calls, public.qz_attempts, public.qz_questions, public.qz_responses, public.qz_sources, qz_private.qz_answer_keys
+2. anon_security_definer_function_executable(WARN): 로그인하지 않은 역할이 실행할 수 있는 SECURITY DEFINER 함수 2개
+   public.qz_contest_status(p_contest_id uuid), public.qz_leaderboard(p_contest_id uuid)
+3. authenticated_security_definer_function_executable(WARN): 로그인한 역할이 실행할 수 있는 SECURITY DEFINER 함수 가운데 qz_ 함수 16개
+   qz_ai_precheck, qz_approve_question, qz_choose_role, qz_contest_status, qz_create_contest, qz_delete_question, qz_get_attempt, qz_leaderboard, qz_my_answers, qz_record_leave, qz_save_question, qz_save_response, qz_save_source, qz_setter_view, qz_start_attempt, qz_submit_attempt(qz_contest_status와 qz_leaderboard는 2번에도 있음)
+4. auth_leaked_password_protection(WARN): 프로젝트 전체의 설정이며 qz_ 객체의 접근 설정이 아님(다른 앱과 함께 쓰는 설정)
+
+== 읽은 것
+- 1번은 설계대로임: 6개 테이블은 정책 없이 RLS만 켜서 직접 읽기와 쓰기를 모두 막고, DB 함수로만 접근하게 했음(설계 문서 4.3절)
+- 2번은 설계대로임: 외부인이 대회 화면과 순위표를 볼 수 있어야 하므로(공고 2.1절) 두 함수의 실행 권한을 anon에 주었음(db/schema.sql 969줄, 1037줄. 앱은 src/app/contests/[id]/page.tsx 37줄과 leaderboard/page.tsx 20줄에서 호출함)
+- 3번은 설계대로임: 규칙을 함수 안에서 검사하는 방식이며 함수마다 auth.uid()와 역할을 검사함(보고서 5.2절)
+- 그래서 qz_ 객체에는 접근 설정을 실제로 바꿔야 할 지적이 없었음
