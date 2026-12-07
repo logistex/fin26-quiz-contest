@@ -33,11 +33,15 @@ export function AttemptForm({ contestId, data }: { contestId: string; data: Atte
 
   // Leaving the screen (DESIGN 6.4): hidden tab or window blur counts once until the screen
   // is visible and focused again. The server drops a second record within 1 second.
+  // A reload, an address navigation or closing the tab is not a leave (notice 2.2절 8번: another tab or window).
+  // The unloading document gets pagehide first and visibilitychange(hidden) after it (run on Chromium and WebKit,
+  // 2026-12-07), so nothing is counted after pagehide. pageshow clears this when the page comes back from the bfcache.
   useEffect(() => {
     if (submitted) return;
     let away = false;
+    let unloading = false;
     const leave = () => {
-      if (away) return;
+      if (away || unloading) return;
       away = true;
       fetch(`/api/attempts/${data.attempt_id}/leave`, { method: "POST", keepalive: true })
         .then((r) => r.json())
@@ -50,10 +54,20 @@ export function AttemptForm({ contestId, data }: { contestId: string; data: Atte
       if (document.visibilityState === "visible" && document.hasFocus()) away = false;
     };
     const onVisibility = () => (document.visibilityState === "hidden" ? leave() : back());
+    const onPageHide = () => {
+      unloading = true;
+    };
+    const onPageShow = () => {
+      unloading = false;
+    };
+    window.addEventListener("pagehide", onPageHide);
+    window.addEventListener("pageshow", onPageShow);
     document.addEventListener("visibilitychange", onVisibility);
     window.addEventListener("blur", leave);
     window.addEventListener("focus", back);
     return () => {
+      window.removeEventListener("pagehide", onPageHide);
+      window.removeEventListener("pageshow", onPageShow);
       document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener("blur", leave);
       window.removeEventListener("focus", back);
