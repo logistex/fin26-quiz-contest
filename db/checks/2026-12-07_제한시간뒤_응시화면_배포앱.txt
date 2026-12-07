@@ -1,0 +1,27 @@
+# 실행 시작: Mon Dec  7 14:06:19 KST 2026
+# 실행: qa-engineer 하위 에이전트(총괄04의 요청). 시험 번호: T-136(공고 2.2절 5번과 2.6.10항의 2026-12-04 보완, docs/기말 과제 공고 261204.md)
+# git log -1 --oneline: 8074e1c docs: 검토 기록부(O-104: 한도 초기화 뒤 다시 시작, 서브에이전트 2개에 맡김)
+# 배포 앱의 build-sha(curl -s https://fin26-quiz-contest.vercel.app/ 에서 읽음): 실행 전 14:05 b6de65c, 실행 뒤 8074e1c. 414dcad(공고 사본)와 8074e1c(총괄04의 검토 기록부)는 문서 커밋이며, git diff --stat b6de65c 8074e1c -- src db package.json의 출력이 없어 앱 코드는 실행 중에 같았음
+# 명령: EXPECT_TIMEOUT_MS=15000 BASE_URL=https://fin26-quiz-contest.vercel.app npx playwright test late-reentry
+# 로그인: tests/e2e/stage6-helpers.ts의 login(쿠키 방식, 운영 주소의 입력 칸에 비밀번호를 넣지 않음). 원격 DB에 「[시험용] 」 대회 1개를 남김
+# 출력 거름: sed -E 's/(sb-[a-z0-9]+-auth-token[a-z0-9.-]*=)[^; ]+/\1<지움>/g; s/base64-[A-Za-z0-9_-]{20,}/<지움>/g; s/eyJ[A-Za-z0-9_-]{20,}(\.[A-Za-z0-9_-]+){0,2}/<지움>/g'
+
+
+Running 1 test using 1 worker
+
+대회: [시험용] 시험-제한시간뒤재진입-12071406 (61578c55-6a03-4d1c-8031-62c334969c8d), 시작 14:09:00, 종료 14:19:00(한국 시각)
+T-136 ⑤ | 기대: 초안 6개마다 본문 글과 question-approve가 같은 li 안에 있고(1개), 그 li에 다른 초안의 본문이 없음 | 실제: 6개 카드 모두 question-approve 1개, 다른 초안의 본문 0개 | 통과
+응시 시작(이 시각 이전에 서버가 시작함): 14:09:09, 응시 화면 /contests/61578c55-6a03-4d1c-8031-62c334969c8d/attempt
+첫 화면으로 감: 14:09:11
+응시 화면에 다시 들어옴: 14:14:18(시작 뒤 310초), 주소 /contests/61578c55-6a03-4d1c-8031-62c334969c8d/attempt
+T-136 ① | 기대: 다시 들어온 응시 화면에 attempt-question 5개, 문항마다 그 안에 answer-choice 4개(전체 20개) | 실제: attempt-question 5개, 문항별 answer-choice 4,4,4,4,4, 전체 20개 | 통과
+T-136 ② | 기대: 선택지가 잠겨 있지 않고(disabled 0개), 5문항에서 고른 것이 선택됨(checked 5개) | 실제: disabled 0개, checked 5개, 고른 뒤 result 「」 | 통과
+T-136 ③ | 기대: submit-answers를 누를 수 있고 누르면 result가 「지각」으로 시작함 | 실제: submit-answers 누를 수 있음, result 「지각: 제한 시간 5분이 지나 제출되었습니다. 점수는 0점입니다」 | 통과
+T-136 ④ | 기대: 내 답안의 my-score가 0(정답을 모두 골랐으므로 지각 판정이 빠지면 5) | 실제: 0 | 통과
+  ✓  1 tests/e2e/late-reentry.spec.ts:19:1 › T-136: 제한 시간이 지난 뒤 응시 화면에 다시 들어와 제출함(공고 2.2절 5번), 초안 카드(공고 2.6.10항) (8.1m)
+
+  Slow test file: tests/e2e/late-reentry.spec.ts (8.1m)
+  Consider running tests from slow files in parallel. See: https://playwright.dev/docs/test-parallel
+  1 passed (8.1m)
+exit 0
+Mon Dec  7 14:14:27 KST 2026
