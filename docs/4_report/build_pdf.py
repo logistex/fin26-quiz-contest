@@ -1,7 +1,9 @@
 # 2026-12-07 15:40 KST
 """보고서_초안.md를 A4 PDF로 만든다.
 
-실행: <venv>/bin/python docs/4_report/build_pdf.py
+실행: <venv>/bin/python docs/4_report/build_pdf.py [원고.md] [결과.pdf]
+인자가 없으면 보고서_초안.md를 report/9999_보고서.pdf로 만든다(v1).
+v2: <venv>/bin/python docs/4_report/build_pdf.py docs/4_report/보고서_v2.md report/9999_보고서_v2.pdf
 필요한 것: pandoc, 구글 크롬, 파이썬 패키지 pypdf와 reportlab
 
 차례
@@ -24,10 +26,10 @@ from reportlab.lib.pagesizes import A4
 from reportlab.pdfgen import canvas
 
 HERE = Path(__file__).resolve().parent
-SRC = HERE / "보고서_초안.md"
-OUT = HERE.parent.parent / "report" / "9999_보고서.pdf"  # 공고 4.1절 5번: 저장소의 report/에 둠
-TMP_HTML = HERE / "_build.html"
-TMP_PDF = HERE / "_build.pdf"
+SRC = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else HERE / "보고서_초안.md"
+OUT = Path(sys.argv[2]).resolve() if len(sys.argv) > 2 else HERE.parent.parent / "report" / "9999_보고서.pdf"  # 공고 4.1절 5번: 저장소의 report/에 둠
+TMP_HTML = HERE / f"_build_{OUT.stem}.html"  # 그림의 상대 경로(evidence/…) 때문에 원고와 같은 폴더에 둠
+TMP_PDF = HERE / f"_build_{OUT.stem}.pdf"
 CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 
 CSS = """
@@ -60,14 +62,26 @@ img { max-width: 100%; max-height: 190mm; display: block; margin: 3mm auto 1mm; 
 .toc .t { flex: 0 1 auto; }
 .toc .d { flex: 1 1 auto; border-bottom: 0.6pt dotted #555; margin: 0 1.5mm; min-width: 6mm; }
 .toc .n { flex: 0 0 auto; text-align: right; min-width: 8mm; }
+section.chapter:not(.appx) img { max-height: 82mm; }
+p.cap { font-size: 8.6pt; font-weight: 600; text-align: center; margin: 2.5mm 0 1mm; break-after: avoid; }
+aside.footnotes { margin-top: 6mm; font-size: 7.6pt; line-height: 1.4; color: #222; }
+aside.footnotes hr { border: 0; border-top: 0.5pt solid #777; width: 40%; margin: 0 0 1.5mm; }
+aside.footnotes ol { padding-left: 5mm; margin: 0; }
+aside.footnotes li { margin: 0.3mm 0; overflow-wrap: anywhere; }
+aside.footnotes p { margin: 0; }
+a.footnote-ref { text-decoration: none; color: #111; }
+sup { font-size: 6.5pt; line-height: 0; }
 .mk { position: absolute; font-size: 2px; color: #fff; line-height: 1; }
 """
 
 
 def pandoc(md: str) -> str:
-    r = subprocess.run(["pandoc", "-f", "gfm", "-t", "html", "--wrap=none"],
+    # 각주([^이름])는 장(##)의 끝에 모아 둠: 크롬의 인쇄는 쪽 아래의 각주를 배치하지 못함
+    r = subprocess.run(["pandoc", "-f", "gfm+footnotes", "-t", "html", "--wrap=none", "--reference-location=section"],
                        input=md, capture_output=True, text=True, check=True)
-    return r.stdout
+    out = re.sub(r'<a href="#fnref\d+" class="footnote-back"[^>]*>.*?</a>', "", r.stdout)
+    # 「[표 N] 제목」, 「[그림 N] 제목」 줄에 표제의 모양을 줌
+    return re.sub(r"<p>(\[(?:표|그림) [^\]]+\] )", r'<p class="cap">\1', out)
 
 
 def chrome_print(html_path: Path, pdf_path: Path) -> None:
@@ -105,7 +119,10 @@ def main() -> None:
     body_html = re.sub(r"<h([23])([^>]*)>(.*?)</h\1>", mark, body_html, flags=re.S)
     # 장(h2)마다 새 쪽에서 시작하는 section으로 나눔
     parts = re.split(r"(?=<h2[ >])", body_html)
-    body_html = "".join(f'<section class="chapter">{p}</section>' for p in parts if p.strip())
+    # 부록의 장에는 appx를 붙임: 번호가 붙은 장(본문)의 그림만 높이를 줄임
+    body_html = "".join(
+        f'<section class="chapter{" appx" if re.match(r"<h2[^>]*>(?:@@QZH[0-9]{4}Q@@)?(?:부록|참고)", p) else ""}">{p}</section>'
+        for p in parts if p.strip())
 
     def build(pages: dict | None) -> str:
         toc = []
@@ -200,6 +217,9 @@ def main() -> None:
     TMP_HTML.unlink()
     TMP_PDF.unlink()
     print(f"쪽 수 {n1}(표제지와 요약·목차 {first_body}쪽, 본문 {n1 - first_body}쪽), 제목 {len(heads)}개, 파일 {OUT.name}")
+    back = [pages[k] for lv, inner, k in heads if lv == 2 and not re.match(r"\d+\. ", re.sub(r"<[^>]+>", "", inner))]
+    if back:
+        print(f"번호가 붙은 장(1장~)의 쪽 수 {back[0] - 1}, 그 뒤(참고 문헌, 부록) {n1 - first_body - back[0] + 1}쪽")
     for lv, inner, k in heads:
         if lv == 2:
             print(f"  {pages[k]:>4}  {re.sub(r'<[^>]+>', '', inner)}")

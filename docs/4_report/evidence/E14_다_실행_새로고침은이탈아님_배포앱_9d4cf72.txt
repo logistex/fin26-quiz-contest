@@ -1,0 +1,206 @@
+사례 E14의 「다」: 새로 고침과 주소 이동이 화면 이탈로 세어지던 결함을 고친 뒤, 발견할 때와 같은 재현 스크립트와 새 시험 T-137을 배포 앱에서 Chromium과 WebKit으로 실행
+기록 시각(한국): 2026-12-07 22:49 (TZ=Asia/Seoul date). 실행 시각: 재현 스크립트 22:44:38~22:47:15, T-137 Chromium 22:47:21~22:48:26, WebKit 22:48:26~22:49:30(아래 원문)
+실행한 쪽: QA 하위 에이전트(총괄07이 시킴). 고친 쪽(다른 서브에이전트)이 아닌 쪽의 확인임
+실행한 곳: 배포 앱 https://fin26-quiz-contest.vercel.app (build-sha 9d4cf72), 원격 DB, 이 맥의 Playwright 1.65.1(Chromium, WebKit). 로그인은 Supabase의 로그인 요청으로 받은 세션을 쿠키로 넣음(로그인 칸에 비밀번호를 넣지 않음)
+고치기 전의 증거: c10_이탈횟수_새로고침과이동_배포앱_261207.txt(고치기 전 커밋 adb9ac2). 고친 커밋: 9d4cf72
+남긴 것: 「[시험용] 」 대회 3개(재현 스크립트 1개, T-137의 엔진마다 1개)와 응시자1, 2의 응시(제출하지 않음)
+
+== 1. 고친 뒤 상태
+$ git log -1 --oneline
+9d4cf72 fix: 응시 화면을 내리는 중(새로 고침, 주소 이동, 탭 닫기)의 hidden과 blur를 화면 이탈로 세지 않음(R-25, 공고 2.2절 8번, 설계 6.4절과 Q-06, 시험 T-137)
+$ git status --short   (추적하는 파일만)
+ M docs/4_report/build_pdf.py
+(다른 세션의 변경이며 앱 코드가 아님)
+$ curl -s https://fin26-quiz-contest.vercel.app | grep -o 'data-testid="build-sha"[^<]*<[^<]*'   (실행마다 앞뒤로 읽음, 아래 원문)
+data-testid="build-sha">9d4cf72</span>
+- 재현 스크립트는 고치기 전과 같은 파일임(같은 입력): shasum -a 256의 값 312d9c7a141aaf50ea7f6e9ad2c35fe4f7ab0e3114e303fbec86b2bcf060c6c1(이메일을 가리기 전 파일의 값. 5장의 원문은 이메일만 가린 것임)
+
+== 2. 재현 스크립트의 명령과 출력 원문(값을 지우는 거름을 거침. 지운 곳 없음)
+실행 시작: 2026-12-07 22:44:38
+$ git log -1 --oneline
+9d4cf72 fix: 응시 화면을 내리는 중(새로 고침, 주소 이동, 탭 닫기)의 hidden과 blur를 화면 이탈로 세지 않음(R-25, 공고 2.2절 8번, 설계 6.4절과 Q-06, 시험 T-137)
+build-sha(실행 전 curl): data-testid="build-sha">9d4cf72</span>
+$ node --env-file=.env.local <스크래치>/leave/leave-probe.mjs
+22:44:42 대회 [시험용] 시험-이탈횟수-12072244 (4934c49d-876b-4909-b167-a76858304855), 시작 22:45:57(한국 시각), 승인 5개
+22:46:08 chromium 응시자1 | 0 응시 시작 직후 | 출제자 화면의 leave-count 0 | leave POST 없음 | 사건 없음
+22:46:21 chromium 응시자1 | (다) 10초 그대로 둠 | 출제자 화면의 leave-count 0 | leave POST 없음 | 사건 없음
+22:46:25 chromium 응시자1 | (가) 새로 고침(page.reload) | 출제자 화면의 leave-count 0 | leave POST 없음 | 사건 없음
+22:46:30 chromium 응시자1 | (나1) 앱 안의 링크 「대회 목록」을 누름 | 출제자 화면의 leave-count 0 | leave POST 없음 | 사건 없음
+22:46:34 chromium 응시자1 | (나1 뒤) 주소로 응시 화면에 다시 들어옴 | 출제자 화면의 leave-count 0 | leave POST 없음 | 사건 없음
+22:46:38 chromium 응시자1 | (나2) 주소로 첫 화면으로 옮겨 감(page.goto, stage6-flow의 T-76 앞 동작) | 출제자 화면의 leave-count 0 | leave POST 없음 | 사건 없음
+22:46:44 webkit 응시자2 | 0 응시 시작 직후 | 출제자 화면의 leave-count 0 | leave POST 없음 | 사건 blank: pagehide visibility=visible focus=true / blank: visibilitychange visibility=hidden focus=true
+22:46:58 webkit 응시자2 | (다) 10초 그대로 둠 | 출제자 화면의 leave-count 0 | leave POST 없음 | 사건 없음
+22:47:02 webkit 응시자2 | (가) 새로 고침(page.reload) | 출제자 화면의 leave-count 0 | leave POST 없음 | 사건 attempt: pagehide visibility=visible focus=true / attempt: visibilitychange visibility=hidden focus=true
+22:47:06 webkit 응시자2 | (나1) 앱 안의 링크 「대회 목록」을 누름 | 출제자 화면의 leave-count 0 | leave POST 없음 | 사건 없음
+22:47:11 webkit 응시자2 | (나1 뒤) 주소로 응시 화면에 다시 들어옴 | 출제자 화면의 leave-count 0 | leave POST 없음 | 사건 /: pagehide visibility=visible focus=true / /: visibilitychange visibility=hidden focus=true
+22:47:15 webkit 응시자2 | (나2) 주소로 첫 화면으로 옮겨 감(page.goto, stage6-flow의 T-76 앞 동작) | 출제자 화면의 leave-count 0 | leave POST 없음 | 사건 attempt: pagehide visibility=visible focus=true / attempt: visibilitychange visibility=hidden focus=true
+22:47:15 끝
+exit 0
+build-sha(실행 뒤 curl): data-testid="build-sha">9d4cf72</span>
+실행 끝: 2026-12-07 22:47:15
+
+== 3. T-137(tests/e2e/leave-unload.spec.ts)의 명령과 출력 원문(같은 거름. 지운 곳 없음)
+실행 시작: 2026-12-07 22:47:21
+build-sha(실행 전 curl): data-testid="build-sha">9d4cf72</span>
+명령: EXPECT_TIMEOUT_MS=15000 BASE_URL=https://fin26-quiz-contest.vercel.app npx playwright test leave-unload --browser=chromium
+
+Running 1 test using 1 worker
+
+chromium 대회: [시험용] 시험-이탈과새로고침-12072247 (0d7037d8-0431-49d3-b352-9654572dbe8f), 시작 22:47:54(한국 시각), 승인 5개
+T-137 ① | 기대: chromium: 응시를 시작한 직후 leave_count 0 | 실제: 0 | 통과
+T-137 ② | 기대: chromium: 새로 고침(page.reload) 뒤 leave_count가 그대로 | 실제: 0 → 0 | 통과
+T-137 ③ | 기대: chromium: 주소로 첫 화면에 갔다가(page.goto) 응시 화면에 다시 들어온 뒤 leave_count가 그대로 | 실제: 0 → 0 → 0 | 통과
+T-137 ④ | 기대: chromium: window의 blur 1번에 leave_count가 1 늚 | 실제: 0 → 1(document.hasFocus() true) | 통과
+T-137 ⑤ | 기대: chromium: document가 hidden이 되면(흉내) leave_count가 1 늚 | 실제: 1 → 2 | 통과
+T-137 ⑥ | 기대: chromium: hidden(흉내)과 blur가 함께 오면 leave_count가 1만 늚 | 실제: 2 → 3 | 통과
+T-137 ⑦ | 기대: chromium: 이탈을 센 뒤의 새로 고침에도 leave_count가 그대로이고 응시 화면의 글이 같은 수 | 실제: 3 → 3, 응시 화면 「3번 벗어났습니다」 | 통과
+T-137 ⑧ | 기대: chromium: 응시 화면의 탭을 닫은 뒤 leave_count가 그대로이고 출제자의 leave-count가 같은 수 | 실제: 3 → 3, 출제자 화면 3 | 통과
+  ✓  1 [chromium] › tests/e2e/leave-unload.spec.ts:28:1 › T-137: 새로 고침, 주소 이동, 탭 닫기는 이탈로 세지 않고 blur와 hidden은 1씩 셈(공고 2.2절 8번) (1.1m)
+
+  1 passed (1.1m)
+exit 0
+실행 끝: 2026-12-07 22:48:26
+실행 시작: 2026-12-07 22:48:26
+build-sha(실행 전 curl): data-testid="build-sha">9d4cf72</span>
+명령: EXPECT_TIMEOUT_MS=15000 BASE_URL=https://fin26-quiz-contest.vercel.app npx playwright test leave-unload --browser=webkit
+
+Running 1 test using 1 worker
+
+webkit 대회: [시험용] 시험-이탈과새로고침-12072248 (88b39330-9971-4b8d-9ced-ab55fee27be0), 시작 22:48:59(한국 시각), 승인 5개
+T-137 ① | 기대: webkit: 응시를 시작한 직후 leave_count 0 | 실제: 0 | 통과
+T-137 ② | 기대: webkit: 새로 고침(page.reload) 뒤 leave_count가 그대로 | 실제: 0 → 0 | 통과
+T-137 ③ | 기대: webkit: 주소로 첫 화면에 갔다가(page.goto) 응시 화면에 다시 들어온 뒤 leave_count가 그대로 | 실제: 0 → 0 → 0 | 통과
+T-137 ④ | 기대: webkit: window의 blur 1번에 leave_count가 1 늚 | 실제: 0 → 1(document.hasFocus() true) | 통과
+T-137 ⑤ | 기대: webkit: document가 hidden이 되면(흉내) leave_count가 1 늚 | 실제: 1 → 2 | 통과
+T-137 ⑥ | 기대: webkit: hidden(흉내)과 blur가 함께 오면 leave_count가 1만 늚 | 실제: 2 → 3 | 통과
+T-137 ⑦ | 기대: webkit: 이탈을 센 뒤의 새로 고침에도 leave_count가 그대로이고 응시 화면의 글이 같은 수 | 실제: 3 → 3, 응시 화면 「3번 벗어났습니다」 | 통과
+T-137 ⑧ | 기대: webkit: 응시 화면의 탭을 닫은 뒤 leave_count가 그대로이고 출제자의 leave-count가 같은 수 | 실제: 3 → 3, 출제자 화면 3 | 통과
+  ✓  1 [webkit] › tests/e2e/leave-unload.spec.ts:28:1 › T-137: 새로 고침, 주소 이동, 탭 닫기는 이탈로 세지 않고 blur와 hidden은 1씩 셈(공고 2.2절 8번) (1.1m)
+
+  1 passed (1.1m)
+exit 0
+실행 끝: 2026-12-07 22:49:30
+
+== 4. 읽은 것
+- 판정: 고친 뒤 기대대로임. 새로 고침과 주소 이동에서 leave-count가 그대로이고, blur에서는 1 늘어남
+  - 재현 스크립트(고치기 전과 같은 입력): 두 엔진 모두 0 → (다) 0 → (가) 0 → (나1) 0 → (나2) 0. 고치기 전에는 두 엔진 모두 (가)에서 1, (나2)에서 2였음
+  - T-137 Chromium: 판정 줄 8개 통과, 실패 0(①~⑧). 새로 고침 0 → 0, 주소 이동 0 → 0 → 0, blur 0 → 1, hidden 1 → 2, hidden과 blur 함께 2 → 3, 탭 닫기 3 → 3
+  - T-137 WebKit: 판정 줄 8개 통과, 실패 0. 값은 Chromium과 같음
+- WebKit의 사건 기록에는 문서를 내릴 때 「pagehide → visibilitychange(hidden)」 순서가 그대로 찍혔고 leave POST가 없었음. 고친 코드는 pagehide 뒤의 사건을 세지 않음(git show 9d4cf72의 AttemptForm.tsx)
+- 한계: T-137의 blur와 hidden은 시험이 사건을 만들어 보낸 것임(시험 파일 첫머리 주석: Playwright는 사람의 탭 전환을 만들 수 없음). 사람이 실제로 탭이나 창을 바꾼 경우는 T-37(사람이 할 시험)의 몫이며, 이 파일은 그 경우를 확인하지 않았음
+- Chromium에서 「leave POST 없음」, 「사건 없음」은 고치기 전과 같이 Playwright가 내려가는 문서의 기록을 받지 못한 것이며, 판정은 출제자 화면의 leave-count로 함
+
+== 5. 재현 스크립트 원문(<스크래치>/leave/leave-probe.mjs. 채점용 계정의 실제 이메일 3곳은 가렸음(스킬 report-writing 5.5절))
+// 2026-12-07 KST. Probe: does the attempt screen record a leave on (가) reload, (나1) in-app link, (나2) address navigation,
+// (다) staying idle? Read on the setter screen's leave-count (another browser process), per engine.
+// Run from the repo: node --env-file=.env.local <scratch>/leave/leave-probe.mjs
+// Logins: session from Supabase's password grant put in as a cookie (same as tests/e2e/stage6-helpers.ts login).
+// Nothing secret is printed. Leaves 1 contest "[시험용] 시험-이탈횟수-…" (attempts by 응시자1 and 응시자2).
+import { createRequire } from "node:module";
+const require = createRequire(process.cwd() + "/package.json");
+const { chromium, webkit } = require("@playwright/test");
+
+const APP = "https://fin26-quiz-contest.vercel.app";
+const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+const ACC = {
+  A: ["<채점용 계정 이메일, 가림: setter1>", "GRADING_SETTER1_PASSWORD"],
+  P: ["<채점용 계정 이메일, 가림: player1>", "GRADING_PLAYER1_PASSWORD"],
+  Q: ["<채점용 계정 이메일, 가림: player2>", "GRADING_PLAYER2_PASSWORD"],
+};
+const kst = (ms) => new Date(ms + 9 * 3600e3).toISOString().slice(0, 19);
+const clock = () => kst(Date.now()).slice(11);
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function session(who) {
+  const [email, env] = ACC[who];
+  const r = await fetch(`${url}/auth/v1/token?grant_type=password`, { method: "POST", headers: { apikey: key, "Content-Type": "application/json" }, body: JSON.stringify({ email, password: process.env[env] }) });
+  const s = await r.json();
+  if (!s.access_token) throw new Error(`${who} 로그인 요청 실패(HTTP ${r.status})`);
+  return s;
+}
+async function rpc(fn, args, token) {
+  const r = await fetch(`${url}/rest/v1/rpc/${fn}`, { method: "POST", headers: { apikey: key, "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify(args) });
+  const t = await r.text();
+  if (!r.ok) throw new Error(`${fn} HTTP ${r.status} ${t.slice(0, 80)}`);
+  return t ? JSON.parse(t) : null;
+}
+async function cookieLogin(context, s) {
+  const name = `sb-${new URL(url).hostname.split(".")[0]}-auth-token`;
+  const value = `base64-${Buffer.from(JSON.stringify(s)).toString("base64url")}`;
+  const parts = value.length <= 3180 ? [{ name, value }] : Array.from({ length: Math.ceil(value.length / 3180) }, (_, i) => ({ name: `${name}.${i}`, value: value.slice(i * 3180, (i + 1) * 3180) }));
+  await context.addCookies(parts.map((c) => ({ ...c, domain: new URL(APP).hostname, path: "/", httpOnly: false, secure: true, sameSite: "Lax" })));
+}
+
+// 1. contest: starts 75 s from now, 10 minutes, 5 approved questions
+const S = { A: await session("A"), P: await session("P"), Q: await session("Q") };
+const stamp = kst(Date.now()).slice(5, 16).replace(/[-:T]/g, "");
+const SENT = Array.from({ length: 5 }, (_, i) => `이탈 시험 문장 ${i + 1}번은 숫자 ${i + 201}을 담고 있다.`);
+const start = Math.ceil((Date.now() + 75_000) / 1000) * 1000;
+const title = `[시험용] 시험-이탈횟수-${stamp}`;
+const cid = await rpc("qz_create_contest", { p_title: title, p_starts_at: kst(start), p_ends_at: kst(start + 10 * 60_000), p_source: SENT.join("\n") }, S.A.access_token);
+for (let i = 1; i <= 5; i++) {
+  const qid = await rpc("qz_save_question", { p_contest_id: cid, p_question_id: null, p_body: `${i}번 문장이 담은 숫자는?`, p_choices: [`${i}-가`, `${i}-나`, `${i}-다`, `${i}-라`], p_correct: 2, p_criterion: "", p_evidence: SENT[i - 1], p_evidence_source: "이탈 시험 자료", p_origin: "manual" }, S.A.access_token);
+  await rpc("qz_approve_question", { p_question_id: qid }, S.A.access_token);
+}
+console.log(`${clock()} 대회 ${title} (${cid}), 시작 ${kst(start).slice(11)}(한국 시각), 승인 5개`);
+await wait(start - Date.now() + 2000);
+
+// 2. the setter's screen in its own browser process, so it cannot take focus from the player's page
+const setterBrowser = await chromium.launch();
+const setterCtx = await setterBrowser.newContext({ baseURL: APP });
+await cookieLogin(setterCtx, S.A);
+const setterPage = await setterCtx.newPage();
+async function setterCounts() {
+  await setterPage.goto(`/contests/${cid}`);
+  await setterPage.getByRole("heading", { name: "응시 목록" }).waitFor();
+  const rows = await setterPage.locator("tr", { has: setterPage.getByTestId("leave-count") }).all();
+  const out = {};
+  for (const r of rows) out[(await r.locator("td").first().innerText()).trim()] = Number(await r.getByTestId("leave-count").innerText());
+  return out;
+}
+
+for (const [engine, who, name] of [[chromium, "P", "응시자1"], [webkit, "Q", "응시자2"]]) {
+  const browser = await engine.launch();
+  const ctx = await browser.newContext({ baseURL: APP });
+  await cookieLogin(ctx, S[who]);
+  // which events the attempt screen sees (logged to the console of the page, read by Playwright)
+  await ctx.addInitScript(() => {
+    const log = (e) => console.log(`event ${e} visibility=${document.visibilityState} focus=${document.hasFocus()}`);
+    document.addEventListener("visibilitychange", () => log("visibilitychange"));
+    window.addEventListener("blur", () => log("blur"));
+    window.addEventListener("pagehide", () => log("pagehide"));
+  });
+  const page = await ctx.newPage();
+  let events = [], posts = [];
+  page.on("console", (m) => { if (m.text().startsWith("event ")) events.push(`${new URL(page.url()).pathname.split("/").pop() || "/"}: ${m.text().slice(6)}`); });
+  page.on("response", (r) => { if (r.request().method() === "POST" && r.url().endsWith("/leave")) posts.push(r.status()); });
+  page.on("requestfailed", (r) => { if (r.url().endsWith("/leave")) posts.push(`failed(${r.failure()?.errorText})`); });
+  const line = async (step) => {
+    await wait(3000); // keepalive request and the 1 s dedupe window
+    const c = (await setterCounts())[name];
+    console.log(`${clock()} ${browser.browserType().name()} ${name} | ${step} | 출제자 화면의 leave-count ${c} | leave POST ${posts.length ? posts.join(",") : "없음"} | 사건 ${events.length ? events.join(" / ") : "없음"}`);
+    events = []; posts = [];
+  };
+  await page.goto(`/contests/${cid}`);
+  await page.getByTestId("start-attempt").click();
+  await page.waitForURL(/\/attempt$/);
+  await page.getByTestId("attempt-question").first().waitFor();
+  await line("0 응시 시작 직후");
+  await wait(10_000);
+  await line("(다) 10초 그대로 둠");
+  await page.reload();
+  await page.getByTestId("attempt-question").first().waitFor();
+  await line("(가) 새로 고침(page.reload)");
+  await page.getByRole("link", { name: "대회 목록" }).click();
+  await page.waitForURL((u) => u.pathname === "/");
+  await line("(나1) 앱 안의 링크 「대회 목록」을 누름");
+  await page.goto(`/contests/${cid}/attempt`);
+  await page.getByTestId("attempt-question").first().waitFor();
+  await line("(나1 뒤) 주소로 응시 화면에 다시 들어옴");
+  await page.goto("/");
+  await line("(나2) 주소로 첫 화면으로 옮겨 감(page.goto, stage6-flow의 T-76 앞 동작)");
+  await browser.close();
+}
+await setterBrowser.close();
+console.log(`${clock()} 끝`);

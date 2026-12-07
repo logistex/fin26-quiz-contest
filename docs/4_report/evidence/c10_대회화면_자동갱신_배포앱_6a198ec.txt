@@ -1,0 +1,163 @@
+시작 시각 전에 열어 둔 대회 화면이 시작 시각 뒤에 새로 고치지 않아도 「진행 중」으로 바뀌고 start-attempt가 나타남을 배포 앱에서 확인한 파일(검토 기록부 O-108 ⑥, 설계 6.1절. 고치기 전의 증거는 c10_대회화면_시작뒤갱신_배포앱_d64e375.txt)
+기록 시각(한국): 2026-12-07 22:38 (TZ=Asia/Seoul date). 실행 시각: 2026-12-07 22:35:14~22:38:02(아래 원문)
+실행한 쪽: 하위 에이전트 frontend-developer(이 동작을 구현한 쪽. 총괄이 시킴)
+실행한 곳: 배포 앱 https://fin26-quiz-contest.vercel.app, 원격 DB(대회 1개를 만듦), 이 맥의 Playwright(Chromium). 로그인은 Supabase의 로그인 요청으로 받은 세션을 쿠키로 넣음(tests/e2e/stage6-helpers.ts의 login과 같은 방법. 로그인 칸에 비밀번호를 넣지 않음)
+$ git log -1 --oneline
+6a198ec feat: 대회 화면이 시작 시각과 끝 시각에 스스로 다시 그려짐(새로 고치지 않아도 상태와 응시 시작 단추가 바뀜, 설계 6.1절)
+배포 앱의 build-sha: 6a198ec(실행 앞뒤의 curl과 화면의 build-sha, 아래 원문)
+남긴 것: 「[시험용] 시험-대회화면자동갱신-12072235」 대회 1개(4f5bf592-5c23-49c6-8876-0fe737add61c, 승인한 문항 5개, 응시 없음). ai-draft는 누르지 않음
+
+== 1. 명령과 출력의 원문(고치지 않음. <스크래치>는 세션의 임시 폴더)
+실행 시작: 2026-12-07 22:35:14
+$ git log -1 --oneline
+6a198ec feat: 대회 화면이 시작 시각과 끝 시각에 스스로 다시 그려짐(새로 고치지 않아도 상태와 응시 시작 단추가 바뀜, 설계 6.1절)
+build-sha(실행 전 curl): data-testid="build-sha">6a198ec</span>
+$ SKIP_END=1 BASE_URL=https://fin26-quiz-contest.vercel.app node <스크래치>/refresh-at-boundary.mjs
+대회: [시험용] 시험-대회화면자동갱신-12072235 (4f5bf592-5c23-49c6-8876-0fe737add61c), 시작 22:38:00.000, 끝 22:44:00.000(한국 시각)
+22:35:29.688 문항 5개를 저장하고 승인함(남은 question-approve 0개)
+[1_시작 전] 22:35:32.620 build-sha 6a198ec, 상태 글: 예정, start-attempt 0개, 응시 칸: 응시 대회가 시작되면 응시할 수 있습니다. 순위표, 표지: logout,result,leaderboard-link,build-sha,submitter(공고에 없는 표지 0개), load 0번, RSC 요청 0번
+[2_시작 2초 전] 22:37:58.008 build-sha 6a198ec, 상태 글: 예정, start-attempt 0개, 응시 칸: 응시 대회가 시작되면 응시할 수 있습니다. 순위표, 표지: logout,result,leaderboard-link,build-sha,submitter(공고에 없는 표지 0개), load 0번, RSC 요청 0번
+  요청 22:38:01.116 GET /contests/4f5bf592-5c23-49c6-8876-0fe737add61c (RSC: 화면을 다시 받음)
+  요청 22:38:01.117 GET /contests/4f5bf592-5c23-49c6-8876-0fe737add61c/leaderboard (RSC: 화면을 다시 받음)
+판정 | 시작 시각 뒤 5초 안에 상태 글이 「예정」에서 「진행 중」으로 바뀜(새로 고치지 않음) | 바뀐 것을 읽은 시각 22:38:01.755 = 시작 시각 + 1.75초 | 통과
+[3_시작 뒤] 22:38:01.758 build-sha 6a198ec, 상태 글: 진행 중, start-attempt 1개, 응시 칸: 응시 응시 시작(제한 시간 5분) 순위표, 표지: logout,result,start-attempt,leaderboard-link,build-sha,submitter(공고에 없는 표지 0개), load 0번, RSC 요청 2번
+판정 | 시작 뒤 start-attempt가 1개 | 1개 | 통과
+SKIP_END: 시작만 판정하고 끝냄
+모두 통과
+exit 0
+build-sha(실행 뒤 curl): data-testid="build-sha">6a198ec</span>
+실행 끝: 2026-12-07 22:38:02
+
+== 2. 읽은 것
+- 결론: 응시자1이 시작 시각(22:38:00) 전에 연 대회 화면이 새로 고침 없이 22:38:01.755(시작 시각 + 1.75초)에 「진행 중」으로 읽혔고, 같은 때 start-attempt가 0개에서 1개가 됨. 판정 2개 모두 통과
+  - 화면의 build-sha는 3번 모두 6a198ec이고, 실행 앞뒤의 curl도 6a198ec임
+  - 「load 0번」: 시작 전부터 시작 뒤까지 문서를 다시 읽어 들이지 않았음(page의 load 사건을 셈)
+  - 시작 전 2분 26초 동안(22:35:32~22:37:58) 이 대회의 주소로 간 요청은 0번임. 주기적으로 서버를 부르지 않음
+  - 22:38:01.116의 RSC 요청 1번이 화면을 다시 받은 요청임(시작 시각 + 1.12초). 22:38:01.117의 /leaderboard 요청은 화면이 다시 그려지며 「순위표」 링크를 미리 받은 요청으로 판단함(Next.js의 Link 미리 받기. 로컬 dev 서버의 실행에는 없었음. 까닭을 따로 확인하지 않았음)
+  - 표지: 시작 뒤에 start-attempt가 더해진 것 말고는 같고, 공고에 없는 표지는 3번 모두 0개임
+- 판정하지 않은 것: 끝 시각 뒤의 「끝남」은 이 실행에서 판정하지 않았음(SKIP_END=1로 시작만 판정함. 로컬 dev 서버에서는 끝 시각 + 2.06초에 바뀌었음). 탭이 숨겨졌다가 다시 보이는 경로, 외부인의 화면, WebKit과 Firefox도 실행하지 않았음
+- 출제자의 화면에는 이 동작을 넣지 않았으므로(설계 6.1절) 출제자1의 화면은 판정 대상이 아님
+
+== 3. 스크립트 원문(<스크래치>/refresh-at-boundary.mjs. 채점용 계정의 실제 이메일 2곳은 가렸음(스킬 report-writing 5.5절))
+(머리 주석의 「22:40」은 date로 확인하지 않고 적은 값이며 실제 시각이 아님. 머리 주석 2~3째 줄은 로컬 확인 때 쓴 글 그대로이고, 배포 주소에서의 로그인은 login 함수의 else 쪽임)
+// 2026-12-07 22:40 KST. Temporary local check: the contest screen changes by itself at the start and the end.
+// Run from the repository root (reads .env.local for the grading passwords; no value is printed).
+// Login is the local way of tests/e2e/stage6-helpers.ts (the login form is filled in).
+import { createRequire } from "node:module";
+const require = createRequire(process.cwd() + "/");
+const { chromium } = require("playwright");
+process.loadEnvFile(".env.local");
+const BASE = process.env.BASE_URL ?? "http://localhost:3200";
+const LOCAL = /localhost|127\.0\.0\.1/.test(BASE);
+const NOTICE = require("node:fs").readFileSync("tests/e2e/stage6-helpers.ts", "utf8").match(/export const NOTICE = \[([\s\S]*?)\];/)[1].match(/"[^"]+"/g).map((s) => s.slice(1, -1));
+const ACC = { A: ["<채점용 계정 이메일, 가림: setter1>", "GRADING_SETTER1_PASSWORD"], P: ["<채점용 계정 이메일, 가림: player1>", "GRADING_PLAYER1_PASSWORD"] };
+const clock = (ms) => new Date(ms + 9 * 3600e3).toISOString().slice(11, 23);
+const kstInput = (ms) => { const d = Math.ceil(ms / 60_000) * 60_000; return { value: new Date(d + 9 * 3600e3).toISOString().slice(0, 16), ms: d }; };
+const tid = (page, t) => page.locator(`[data-testid="${t}"]`);
+// Local: the login form is filled in. Deployed app: the session is asked from Supabase and put in as the cookie that
+// @supabase/ssr reads (same as login() of tests/e2e/stage6-helpers.ts). No password is typed into the deployed page.
+async function login(page, who) {
+  if (LOCAL) {
+    await page.goto(BASE + "/");
+    await tid(page, "login-email").fill(ACC[who][0]);
+    await tid(page, "login-password").fill(process.env[ACC[who][1]]);
+    await tid(page, "login-submit").click();
+  } else {
+    const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+    const r = await fetch(`${url}/auth/v1/token?grant_type=password`, { method: "POST", headers: { apikey: key, "Content-Type": "application/json" }, body: JSON.stringify({ email: ACC[who][0], password: process.env[ACC[who][1]] }) });
+    const session = await r.json();
+    if (!session.access_token) throw new Error(`${who} 로그인 요청 실패(HTTP ${r.status})`);
+    const name = `sb-${new URL(url).hostname.split(".")[0]}-auth-token`;
+    const value = `base64-${Buffer.from(JSON.stringify(session)).toString("base64url")}`;
+    const parts = value.length <= 3180 ? [{ name, value }] : Array.from({ length: Math.ceil(value.length / 3180) }, (_, i) => ({ name: `${name}.${i}`, value: value.slice(i * 3180, (i + 1) * 3180) }));
+    await page.context().addCookies(parts.map((c) => ({ ...c, domain: new URL(BASE).hostname, path: "/", httpOnly: false, secure: true, sameSite: "Lax" })));
+    await page.goto(BASE + "/");
+  }
+  await tid(page, "logout").waitFor();
+}
+async function act(page, click) {
+  const answered = page.waitForResponse((res) => res.request().method() === "POST" && "next-action" in res.request().headers());
+  await click();
+  await answered;
+  await page.waitForLoadState("networkidle");
+}
+const stamp = new Date(Date.now() + 9 * 3600e3).toISOString().slice(5, 16).replace(/[-:T]/g, "");
+const title = `[시험용] 시험-대회화면자동갱신-${stamp}`;
+const browser = await chromium.launch();
+let failed = 0;
+const judge = (name, ok, detail) => { console.log(`판정 | ${name} | ${detail} | ${ok ? "통과" : "실패"}`); if (!ok) failed++; };
+try {
+  const setter = await (await browser.newContext({ timezoneId: "UTC" })).newPage();
+  await login(setter, "A");
+  await tid(setter, "contest-new").click();
+  const start = kstInput(Date.now() + 130_000);
+  const endMs = start.ms + 6 * 60_000;
+  await tid(setter, "contest-title").fill(title);
+  await tid(setter, "contest-starts").fill(start.value);
+  await tid(setter, "contest-ends").fill(kstInput(endMs).value);
+  await tid(setter, "source-text").fill([1, 2, 3, 4, 5].map((i) => `자동 갱신 확인 문장 ${i}번은 숫자 ${i + 60}을 담고 있다.`).join("\n"));
+  await tid(setter, "contest-save").click();
+  await setter.waitForURL(/\/contests\/[0-9a-f-]{36}$/);
+  const url = setter.url();
+  const id = url.split("/").pop();
+  console.log(`대회: ${title} (${id}), 시작 ${clock(start.ms)}, 끝 ${clock(endMs)}(한국 시각)`);
+  for (let i = 1; i <= 5; i++) {
+    await tid(setter, "question-body").fill(`${i}번 자동 갱신 확인 문장이 담은 숫자는?`);
+    for (let n = 1; n <= 4; n++) await tid(setter, `question-choice-${n}`).fill(String(i + 58 + n));
+    await tid(setter, "question-correct").fill("2");
+    await tid(setter, "question-evidence").fill(`자동 갱신 확인 문장 ${i}번은 숫자 ${i + 60}을 담고 있다.`);
+    await tid(setter, "question-evidence-source").fill("로컬 확인 자료");
+    await tid(setter, "question-save").click();
+    const draft = setter.locator("li", { hasText: `${i}번 자동 갱신 확인 문장이 담은 숫자는?` });
+    await draft.locator('[data-testid="question-approve"]').click();
+    await setter.locator('[data-testid="question-approve"]').waitFor({ state: "detached" });
+    await setter.getByRole("heading", { name: `승인한 문항(${i}개)` }).waitFor();
+  }
+  console.log(`${clock(Date.now())} 문항 5개를 저장하고 승인함(남은 question-approve ${await tid(setter, "question-approve").count()}개)`);
+  if (Date.now() > start.ms - 5000) throw new Error("준비가 시작 시각에 너무 가까움");
+
+  const p = await (await browser.newContext({ timezoneId: "UTC" })).newPage();
+  await login(p, "P");
+  await p.goto(url);
+  await p.waitForLoadState("networkidle");
+  let loads = 0, rsc = 0;
+  p.on("load", () => loads++);
+  p.on("request", (r) => {
+    if (!r.url().includes(id)) return;
+    if (r.headers()["rsc"]) rsc++;
+    console.log(`  요청 ${clock(Date.now())} ${r.method()} ${new URL(r.url()).pathname}${r.headers()["rsc"] ? " (RSC: 화면을 다시 받음)" : ""}`);
+  });
+  const lead = p.locator("p.lead");
+  const state = async () => (await lead.innerText()).split(" · ")[0];
+  const read = async (label) => {
+    const tags = await p.evaluate(() => [...new Set([...document.querySelectorAll("[data-testid]")].map((e) => e.getAttribute("data-testid")))]);
+    console.log(`[${label}] ${clock(Date.now())} build-sha ${(await tid(p, "build-sha").innerText()).trim()}, 상태 글: ${await state()}, start-attempt ${await tid(p, "start-attempt").count()}개, 응시 칸: ${(await p.locator("section.card").innerText()).replace(/\s+/g, " ")}, 표지: ${tags.join(",")}(공고에 없는 표지 ${tags.filter((t) => !NOTICE.includes(t)).length}개), load ${loads}번, RSC 요청 ${rsc}번`);
+  };
+  const waitUntil = (ms) => p.waitForTimeout(Math.max(0, ms - Date.now()));
+  const waitState = async (want, deadline) => { while (Date.now() < deadline) { if ((await state()) === want) return Date.now(); await p.waitForTimeout(50); } return 0; };
+
+  await read("1_시작 전");
+  await waitUntil(start.ms - 2000);
+  await read("2_시작 2초 전");
+  const t1 = await waitState("진행 중", start.ms + 5000);
+  judge("시작 시각 뒤 5초 안에 상태 글이 「예정」에서 「진행 중」으로 바뀜(새로 고치지 않음)", t1 > 0, t1 ? `바뀐 것을 읽은 시각 ${clock(t1)} = 시작 시각 + ${((t1 - start.ms) / 1000).toFixed(2)}초` : "바뀌지 않음");
+  await p.waitForLoadState("networkidle");
+  await read("3_시작 뒤");
+  judge("시작 뒤 start-attempt가 1개", (await tid(p, "start-attempt").count()) === 1, `${await tid(p, "start-attempt").count()}개`);
+  if (process.env.SKIP_END === "1") throw new Error("SKIP_END: 시작만 판정하고 끝냄");
+  await waitUntil(endMs - 2000);
+  await read("4_끝 2초 전");
+  judge("시작 뒤부터 끝 2초 전까지 화면을 다시 받은 횟수가 1번(폴링 없음)", rsc === 1 && loads === 0, `RSC 요청 ${rsc}번, load ${loads}번`);
+  const t2 = await waitState("끝남", endMs + 5000);
+  judge("끝 시각 뒤 5초 안에 상태 글이 「진행 중」에서 「끝남」으로 바뀜(새로 고치지 않음)", t2 > 0, t2 ? `바뀐 것을 읽은 시각 ${clock(t2)} = 끝 시각 + ${((t2 - endMs) / 1000).toFixed(2)}초` : "바뀌지 않음");
+  await p.waitForTimeout(8000);
+  await read("5_끝 뒤 8초");
+  judge("끝 뒤 start-attempt가 0개이고 화면을 다시 받은 횟수가 모두 2번", (await tid(p, "start-attempt").count()) === 0 && rsc === 2 && loads === 0, `start-attempt ${await tid(p, "start-attempt").count()}개, RSC 요청 ${rsc}번, load ${loads}번`);
+} catch (e) {
+  console.log(String(e.message).split("\n")[0]);
+} finally {
+  await browser.close();
+}
+console.log(failed ? `실패 ${failed}개` : "모두 통과");
+process.exit(failed ? 1 : 0);
