@@ -1,0 +1,42 @@
+Playwright MCP로 배포 앱의 공개 화면을 시험한 실행의 원문(2026-12-07, 세션 「[에어] 기말과제 총괄06」)
+- 대상: https://fin26-quiz-contest.vercel.app (로그인하지 않은 상태)
+- 시각: Playwright MCP가 남긴 스냅샷 파일 이름의 시각(UTC) 06:18:39, 06:18:47, 06:18:50, 06:19:03 = 한국 시각 15:18:39~15:19:03
+- 대화 화면의 캡처: c8_playwright_시험_호출목록_261207.png(Playwright MCP 호출 7개와 Supabase MCP 호출 1개의 줄), c8_playwright_시험_순위표결과_261207.png(아래 8번 호출의 입력과 출력)
+- 캡처한 방법: 어사이드 브라우저로 claude.ai/code의 이 세션을 열어 호출 줄을 펼치고 찍은 뒤 대화 칸만 잘라 냄
+
+1. browser_navigate  https://fin26-quiz-contest.vercel.app
+   결과: Page Title 「대회 목록 · 공정한 온라인 퀴즈 대회」
+
+2. browser_evaluate  (data-testid별 개수, build-sha, submitter를 읽음)
+   결과:
+   counts: login-email 1, login-password 1, login-submit 1, login-github 1, result 1, contest-link 98, build-sha 1, submitter 1
+   buildSha: "ab39be6"
+   submitter: "9999 신해웅"
+   firstLinks[0]: "/contests/24b49707-050f-4bdd-bc2a-d3670dad754f"
+
+3. browser_click  [data-testid="contest-link"] 1번째
+   결과: Page URL /contests/24b49707-050f-4bdd-bc2a-d3670dad754f, Page Title 「대회 · 공정한 온라인 퀴즈 대회」
+
+4. browser_click  [data-testid="leaderboard-link"]
+   결과: Page URL /contests/24b49707-050f-4bdd-bc2a-d3670dad754f/leaderboard, Page Title 「순위표 · 공정한 온라인 퀴즈 대회」
+
+5. browser_evaluate  (순위표의 표지, 행, 이메일 형식의 글을 읽음)
+   결과: counts: build-sha 1, submitter 1 / rows: [] / emailLikeTexts: 0
+   (이 대회는 응시가 없어 행이 0개였음)
+
+6. Supabase MCP execute_sql  (끝난 대회 가운데 응시가 있는 대회를 찾음)
+   select a.contest_id, count(*) as attempts from public.qz_attempts a join public.qz_contests c on c.id = a.contest_id where c.ends_at < now() group by a.contest_id order by attempts desc, a.contest_id limit 3;
+   결과: 3fb9df5d-c16f-46e5-8dbe-1802bbdc300e 4 / 9900cca4-b823-487a-a177-522e4d9cf437 4 / fc917a38-17d0-4c0a-a849-1c338596a85a 4
+
+7. browser_navigate  https://fin26-quiz-contest.vercel.app/contests/3fb9df5d-c16f-46e5-8dbe-1802bbdc300e/leaderboard
+   결과: Page Title 「순위표 · 공정한 온라인 퀴즈 대회」
+
+8. browser_evaluate  (build-sha, leaderboard-row의 수와 글, 이메일 형식의 글을 읽음)
+   결과:
+   url: "/contests/3fb9df5d-c16f-46e5-8dbe-1802bbdc300e/leaderboard"
+   buildSha: "ab39be6"
+   rowCount: 2
+   rows: ["1 응시자3 5 295", "2 응시자1 3 0"]
+   emailLikeTexts: 0
+
+확인하지 않은 것: 6번의 조회는 응시 4개를 돌려주었고 순위표의 행은 2개였음. 그 차이의 까닭(제출하지 않은 응시인지)은 이 실행에서 조회하지 않았음

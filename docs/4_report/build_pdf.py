@@ -1,0 +1,183 @@
+# 2026-12-07 15:40 KST
+"""보고서_초안.md를 A4 PDF로 만든다.
+
+실행: <venv>/bin/python docs/4_report/build_pdf.py
+필요한 것: pandoc, 구글 크롬, 파이썬 패키지 pypdf와 reportlab
+
+차례
+1. 마크다운을 표제지, 요약, 본문으로 나누어 pandoc으로 HTML로 바꾼다
+2. 크롬으로 1번 인쇄해 제목마다 넣은 표지 글자로 쪽을 읽는다
+3. 목차에 쪽 번호를 채우고 표지 글자를 뺀 뒤 다시 인쇄한다
+4. 쪽 번호를 찍는다(표제지 없음, 요약과 목차는 로마 숫자를 아래 가운데,
+   본문은 아라비아 숫자를 위 가운데, 장이 시작되는 쪽은 적지 않음)
+"""
+import html
+import io
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+from pypdf import PdfReader, PdfWriter
+from reportlab.lib.pagesizes import A4
+from reportlab.pdfgen import canvas
+
+HERE = Path(__file__).resolve().parent
+SRC = HERE / "보고서_초안.md"
+OUT = HERE / "9999_보고서.pdf"
+TMP_HTML = HERE / "_build.html"
+TMP_PDF = HERE / "_build.pdf"
+CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+
+CSS = """
+@page { size: A4; margin: 24mm 17mm 20mm 17mm; }
+* { box-sizing: border-box; }
+/* Pretendard를 먼저 씀: 크롬이 만든 PDF에서 Apple SD Gothic Neo와 나눔고딕의 빈칸은 U+0001로 뽑혀 복사하면 띄어쓰기가 사라짐(2026-12-07 pypdf로 확인) */
+body { font-family: "Pretendard", "Apple SD Gothic Neo", sans-serif;
+       font-size: 9.6pt; line-height: 1.55; color: #111; word-break: keep-all; overflow-wrap: anywhere; }
+h1 { font-size: 20pt; text-align: center; margin: 60mm 0 18mm; line-height: 1.35; }
+h2 { font-size: 15pt; margin: 0 0 5mm; padding-bottom: 2mm; border-bottom: 1.2pt solid #111; }
+h3 { font-size: 11.8pt; margin: 7mm 0 2.5mm; break-after: avoid; }
+section.chapter, section.front { break-before: page; }
+p { margin: 1.6mm 0; }
+ul, ol { margin: 1mm 0 1mm 0; padding-left: 5.2mm; }
+li { margin: 0.7mm 0; }
+code { font-family: "Menlo", "Pretendard", monospace; font-size: 8.3pt; background: #f1f3f5; padding: 0 1.2pt; border-radius: 2pt; }
+pre { background: #f6f7f8; border: 0.5pt solid #d0d4d9; padding: 2.5mm; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 7.8pt; line-height: 1.4; }
+pre code { background: none; padding: 0; font-size: 7.8pt; }
+table { border-collapse: collapse; width: 100%; margin: 2mm 0 2.5mm; font-size: 7.9pt; line-height: 1.42; }
+th, td { border: 0.5pt solid #777; padding: 1.1mm 1.4mm; vertical-align: top; text-align: left; }
+th { background: #eceff2; }
+td code, th code { font-size: 7.2pt; }
+tr { break-inside: avoid; }
+img { max-width: 100%; max-height: 190mm; display: block; margin: 3mm auto 1mm; border: 0.5pt solid #bbb; }
+.cover table { width: 120mm; margin: 0 auto; font-size: 10.5pt; }
+.cover td, .cover th { padding: 2mm 3mm; }
+.cover ul { margin-top: 30mm; font-size: 8.5pt; color: #444; }
+.toc div { display: flex; align-items: baseline; margin: 0.9mm 0; }
+.toc .l2 { padding-left: 6mm; }
+.toc .t { flex: 0 1 auto; }
+.toc .d { flex: 1 1 auto; border-bottom: 0.6pt dotted #555; margin: 0 1.5mm; min-width: 6mm; }
+.toc .n { flex: 0 0 auto; text-align: right; min-width: 8mm; }
+.mk { position: absolute; font-size: 2px; color: #fff; line-height: 1; }
+"""
+
+
+def pandoc(md: str) -> str:
+    r = subprocess.run(["pandoc", "-f", "gfm", "-t", "html", "--wrap=none"],
+                       input=md, capture_output=True, text=True, check=True)
+    return r.stdout
+
+
+def chrome_print(html_path: Path, pdf_path: Path) -> None:
+    subprocess.run([CHROME, "--headless=new", "--disable-gpu", "--no-pdf-header-footer",
+                    f"--print-to-pdf={pdf_path}", html_path.as_uri()],
+                   check=True, capture_output=True, timeout=300)
+
+
+def roman(n: int) -> str:
+    out = ""
+    for v, s in ((10, "x"), (9, "ix"), (5, "v"), (4, "iv"), (1, "i")):
+        while n >= v:
+            out += s
+            n -= v
+    return out
+
+
+def main() -> None:
+    text = SRC.read_text(encoding="utf-8")
+    text = re.sub(r"\A<!--.*?-->\s*", "", text, flags=re.S)
+    i_sum = text.index("\n## 요약")
+    i_toc = text.index("\n## 목차")
+    i_body = text.index("\n## 1. ")
+    cover_md, summary_md, body_md = text[:i_sum], text[i_sum:i_toc], text[i_body:]
+
+    body_html = pandoc(body_md)
+    heads = []  # (level, title_html, marker)
+
+    def mark(m):
+        level, attrs, inner = int(m.group(1)), m.group(2), m.group(3)
+        key = f"QZH{len(heads):04d}Q"
+        heads.append((level, inner, key))
+        return f"<h{level}{attrs}>@@{key}@@{inner}</h{level}>"
+
+    body_html = re.sub(r"<h([23])([^>]*)>(.*?)</h\1>", mark, body_html, flags=re.S)
+    # 장(h2)마다 새 쪽에서 시작하는 section으로 나눔
+    parts = re.split(r"(?=<h2[ >])", body_html)
+    body_html = "".join(f'<section class="chapter">{p}</section>' for p in parts if p.strip())
+
+    def build(pages: dict | None) -> str:
+        toc = []
+        for level, inner, key in heads:
+            title = re.sub(r"<[^>]+>", "", inner)
+            n = "" if pages is None else str(pages[key])
+            toc.append(f'<div class="l{level - 1}"><span class="t">{html.escape(html.unescape(title))}</span>'
+                       f'<span class="d"></span><span class="n">{n}</span></div>')
+        b = body_html
+        if pages is None:
+            b = re.sub(r"@@(QZH\d{4}Q)@@", r'<span class="mk">\1</span>', b)
+            front_mark = '<span class="mk">QZFRONTQ</span>'
+            body_mark = '<span class="mk">QZBODYQ</span>'
+        else:
+            b = re.sub(r"@@QZH\d{4}Q@@", "", b)
+            front_mark = body_mark = ""
+        return (f'<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>공정한 온라인 퀴즈 대회 웹 앱의 구현과 검증</title>'
+                f"<style>{CSS}</style></head><body>"
+                f'<section class="cover">{pandoc(cover_md)}</section>'
+                f'<section class="front">{front_mark}{pandoc(summary_md)}</section>'
+                f'<section class="front toc"><h2>목차</h2>{"".join(toc)}</section>'
+                f"{body_mark}{b}</body></html>")
+
+    # 1번째 인쇄: 표지 글자로 쪽을 읽음
+    TMP_HTML.write_text(build(None), encoding="utf-8")
+    chrome_print(TMP_HTML, TMP_PDF)
+    reader = PdfReader(str(TMP_PDF))
+    where = {}
+    for pno, page in enumerate(reader.pages):
+        for key in re.findall(r"QZ(?:H\d{4}|FRONT|BODY)Q", page.extract_text() or ""):
+            where.setdefault(key, pno)
+    missing = [k for _, _, k in heads if k not in where]
+    if missing or "QZFRONTQ" not in where:
+        sys.exit(f"표지 글자를 읽지 못한 제목이 있음: {missing[:5]} front={'QZFRONTQ' in where}")
+    first_body = where[heads[0][2]]
+    pages = {k: where[k] - first_body + 1 for _, _, k in heads}
+    n1 = len(reader.pages)
+
+    # 2번째 인쇄: 목차에 쪽 번호를 채우고 표지 글자를 뺌
+    TMP_HTML.write_text(build(pages), encoding="utf-8")
+    chrome_print(TMP_HTML, TMP_PDF)
+    reader = PdfReader(str(TMP_PDF))
+    if len(reader.pages) != n1:
+        sys.exit(f"두 번의 인쇄에서 쪽 수가 다름: {n1} / {len(reader.pages)}")
+
+    chapter_starts = {where[k] for lv, _, k in heads if lv == 2}
+    buf = io.BytesIO()
+    c = canvas.Canvas(buf, pagesize=A4)
+    w, h = A4
+    for pno in range(n1):
+        c.setFont("Helvetica", 9)
+        if pno == 0:
+            pass  # 표제지
+        elif pno < first_body:
+            c.drawCentredString(w / 2, 11 * 2.8346, roman(pno + 1))
+        elif pno not in chapter_starts:
+            c.drawCentredString(w / 2, h - 13 * 2.8346, str(pno - first_body + 1))
+        c.showPage()
+    c.save()
+    stamp = PdfReader(io.BytesIO(buf.getvalue()))
+    writer = PdfWriter(clone_from=reader)
+    for pno, page in enumerate(writer.pages):
+        page.merge_page(stamp.pages[pno])
+    writer.add_metadata({"/Title": "공정한 온라인 퀴즈 대회 웹 앱의 구현과 검증"})
+    with open(OUT, "wb") as f:
+        writer.write(f)
+    TMP_HTML.unlink()
+    TMP_PDF.unlink()
+    print(f"쪽 수 {n1}(표제지와 요약·목차 {first_body}쪽, 본문 {n1 - first_body}쪽), 제목 {len(heads)}개, 파일 {OUT.name}")
+    for lv, inner, k in heads:
+        if lv == 2:
+            print(f"  {pages[k]:>4}  {re.sub(r'<[^>]+>', '', inner)}")
+
+
+if __name__ == "__main__":
+    main()
