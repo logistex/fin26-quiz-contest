@@ -19,6 +19,7 @@ import sys
 from pathlib import Path
 
 from pypdf import PdfReader, PdfWriter
+from pypdf.generic import NameObject
 from reportlab.lib.pagesizes import A4
 from reportlab.pdfgen import canvas
 
@@ -178,6 +179,19 @@ def main() -> None:
         else:
             writer.add_outline_item(title, where[k], parent=parent)
     writer.page_mode = "/UseOutlines"
+    # 맥의 미리보기는 pypdf가 만든 책갈피를 그대로는 보이지 않음(2026-12-07 화면으로 확인).
+    # 뿌리에 /Type을 넣고, 하위가 없는 항목의 /Count 0을 지우면 보임
+    outlines = writer._root_object["/Outlines"]
+    outlines[NameObject("/Type")] = NameObject("/Outlines")
+    stack = [outlines["/First"].get_object()]
+    while stack:
+        node = stack.pop()
+        if "/Count" in node and int(node["/Count"]) == 0:
+            del node["/Count"]
+        if "/First" in node:
+            stack.append(node["/First"].get_object())
+        if "/Next" in node:
+            stack.append(node["/Next"].get_object())
     writer.add_metadata({"/Title": "공정한 온라인 퀴즈 대회 웹 앱의 구현과 검증"})
     OUT.parent.mkdir(exist_ok=True)
     with open(OUT, "wb") as f:
