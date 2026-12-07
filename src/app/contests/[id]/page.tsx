@@ -4,7 +4,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { contestState, hasStarted, type ContestRow } from "@/lib/contests";
+import { contestState, hasStarted, msUntilBounds, type ContestRow } from "@/lib/contests";
 import { formatKst } from "@/lib/time";
 import { getViewer } from "@/lib/viewer";
 import { readFlash } from "@/lib/flash";
@@ -12,6 +12,7 @@ import { SessionBar } from "@/components/SessionBar";
 import { ResultMessage } from "./ResultMessage";
 import { SetterPanel, type SetterData } from "./SetterPanel";
 import { PlayerPanel, type ContestStatus } from "./PlayerPanel";
+import { RefreshAtBoundary } from "./RefreshAtBoundary";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "대회" };
@@ -54,6 +55,7 @@ export default async function ContestPage({ params, searchParams }: PageProps<"/
       <ResultMessage contestId={id} message={r} />
       {isOwner && setterData && <SetterPanel contestId={id} started={started} data={setterData} edit={edit} focusManual={r.startsWith("실패:")} />}
       {!isOwner && status && <PlayerPanel contestId={id} status={status} signedIn={Boolean(viewer.profile)} />}
+      {!isOwner && <RefreshAtBoundary {...msUntilBounds(c)} />}
       {isOwner && (
         <p className="actions">
           <a data-testid="leaderboard-link" href={`/contests/${id}/leaderboard`}>순위표</a>

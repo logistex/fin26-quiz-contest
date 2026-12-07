@@ -32,3 +32,8 @@ export function contestState(c: ContestRow, now = Date.now()): "예정" | "진�
 export function hasStarted(c: ContestRow, now = Date.now()): boolean {
   return now >= Date.parse(c.starts_at);
 }
+
+// Milliseconds left until the start and the end by the server clock, for RefreshAtBoundary (display only).
+export function msUntilBounds(c: ContestRow, now = Date.now()): { startsInMs: number; endsInMs: number } {
+  return { startsInMs: Date.parse(c.starts_at) - now, endsInMs: Date.parse(c.ends_at) - now };
+}
