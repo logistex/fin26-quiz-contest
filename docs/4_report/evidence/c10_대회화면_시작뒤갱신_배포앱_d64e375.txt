@@ -1,0 +1,73 @@
+대회 화면이 시작 시각 뒤에 스스로 바뀌는지의 확인(보고서 10.4절). 저자가 2026-12-07의 시험 T-37에서 겪은 것을 검토·총괄 세션(총괄06)이 배포 앱에서 다시 실행함
+기록 시각(한국): 2026-12-07 15:42 (date 실행). 실행한 곳: 배포 앱 https://fin26-quiz-contest.vercel.app (build-sha d64e375, 출력에 있음), Playwright(Chromium), 채점용 출제자1과 응시자1(쿠키로 로그인함. 비밀번호를 로그인 칸에 넣지 않음)
+화면의 캡처: c10_대회화면_시작20초뒤_새로고치지않음_d64e375.png, c10_대회화면_새로고친뒤_d64e375.png(화면 아래에 build-sha가 보임)
+남긴 것: 제목이 「[시험용] 」으로 시작하는 대회 1개(문항 없음)
+
+== 명령
+EXPECT_TIMEOUT_MS=15000 BASE_URL=https://fin26-quiz-contest.vercel.app npx playwright test tmp-contest-refresh
+
+== 출력(원문)
+대회: [시험용] 시험-대회화면갱신-12071540 (5faa5f12-3c5d-48c0-a213-1a666fc43d4e), 시작 15:42:00(한국 시각)
+[1_시작전] 15:40:18 start-attempt 0개, build-sha d64e375, 화면: 대회 목록 응시자1(응시자)로 로그인했습니다. 로그아웃 [시험용] 시험-대회화면갱신-12071540 예정 · 시작 2026년 12월 7일 15:42 · 종료 2026년 12월 7일 15:52(한국 시각) 응시 대회가 시작되면 응시할 수 있습니다. 순위표
+[2_시작20초뒤_새로고치지않음] 15:42:20 start-attempt 0개, build-sha d64e375, 화면: 대회 목록 응시자1(응시자)로 로그인했습니다. 로그아웃 [시험용] 시험-대회화면갱신-12071540 예정 · 시작 2026년 12월 7일 15:42 · 종료 2026년 12월 7일 15:52(한국 시각) 응시 대회가 시작되면 응시할 수 있습니다. 순위표
+[3_새로고친뒤] 15:42:23 start-attempt 0개, build-sha d64e375, 화면: 대회 목록 응시자1(응시자)로 로그인했습니다. 로그아웃 [시험용] 시험-대회화면갱신-12071540 진행 중 · 시작 2026년 12월 7일 15:42 · 종료 2026년 12월 7일 15:52(한국 시각) 응시 승인한 문항이 5개 이상 20개 이하일 때만 응시할 수 있습니다(지금 0개). 순위표
+판정: 시작 전 0개, 시작 20초 뒤(새로 고치지 않음) 0개, 새로 고친 뒤 0개
+  ✓  1 tests/e2e/tmp-contest-refresh.spec.ts:11:1 › 대회 화면이 시작 시각 뒤에 스스로 바뀌는지 (2.3m)
+
+== 읽은 것
+- 시작 시각(15:42:00)에서 20초가 지난 15:42:20에도 새로 고치지 않은 화면은 「예정」과 「대회가 시작되면 응시할 수 있습니다.」 그대로였음
+- 새로 고친 15:42:23의 화면은 「진행 중」으로 바뀌었음
+- 이 대회에는 승인한 문항이 없어 start-attempt 단추는 새로 고친 뒤에도 0개였음(단추가 보이는지는 이 실행으로 판정하지 못함. 상태 표시가 바뀌는지만 판정함)
+- 코드: 대회 화면(src/app/contests/[id]/)에는 화면을 다시 받는 코드가 없음(아래 grep. 코드를 읽은 것이며 위의 실행이 증거임)
+
+== 스크립트 원문(실행한 뒤 저장소에서 지움)
+// 2026-12-07 KST. Temporary check by the review session (총괄06), not part of the test plan. Deleted after the run.
+// Does the contest screen change by itself when the start time passes, or only after a reload?
+import { expect, test } from "@playwright/test";
+import { kstInput, login, waitUntil } from "./stage6-helpers";
+
+const stamp = new Date(Date.now() + 9 * 3600e3).toISOString().slice(5, 16).replace(/[-:T]/g, "");
+const title = `[시험용] 시험-대회화면갱신-${stamp}`;
+const clock = (ms: number) => new Date(ms + 9 * 3600e3).toISOString().slice(11, 19);
+const OUT = process.env.SHOT_DIR ?? ".";
+
+test("대회 화면이 시작 시각 뒤에 스스로 바뀌는지", async ({ browser }) => {
+  test.setTimeout(6 * 60_000);
+  const sCtx = await browser.newContext();
+  const setter = await sCtx.newPage();
+  await login(setter, "A");
+  await setter.getByTestId("contest-new").click();
+  const start = kstInput(Date.now() + 100_000);
+  await setter.getByTestId("contest-title").fill(title);
+  await setter.getByTestId("contest-starts").fill(start.value);
+  await setter.getByTestId("contest-ends").fill(kstInput(start.ms + 10 * 60_000).value);
+  await setter.getByTestId("source-text").fill("대회 화면 갱신 확인용 문장 1번은 숫자 71을 담고 있다.");
+  await setter.getByTestId("contest-save").click();
+  await expect(setter).toHaveURL(/\/contests\/[0-9a-f-]{36}$/);
+  const url = setter.url();
+  console.log(`대회: ${title} (${url.split("/").pop()}), 시작 ${clock(start.ms)}(한국 시각)`);
+
+  const pCtx = await browser.newContext({ viewport: { width: 900, height: 700 } });
+  const p = await pCtx.newPage();
+  await login(p, "P");
+  await p.goto(url);
+  const read = async (label: string) => {
+    const main = (await p.locator("main").innerText()).replace(/\s+/g, " ").slice(0, 260);
+    const btn = await p.getByTestId("start-attempt").count();
+    const sha = ((await p.getByTestId("build-sha").textContent()) ?? "").trim();
+    console.log(`[${label}] ${clock(Date.now())} start-attempt ${btn}개, build-sha ${sha}, 화면: ${main}`);
+    await p.screenshot({ path: `${OUT}/${label}.png`, fullPage: true });
+    return btn;
+  };
+  const before = await read("1_시작전");
+  await waitUntil(p, start.ms + 20_000);
+  const after = await read("2_시작20초뒤_새로고치지않음");
+  await p.reload();
+  const reloaded = await read("3_새로고친뒤");
+  console.log(`판정: 시작 전 ${before}개, 시작 20초 뒤(새로 고치지 않음) ${after}개, 새로 고친 뒤 ${reloaded}개`);
+});
+
+== grep
+$ grep -rln "router.refresh\|setInterval\|setTimeout" "src/app/contests/[id]"
+src/app/contests/[id]/AiDraftButton.tsx
+src/app/contests/[id]/attempt/AttemptForm.tsx

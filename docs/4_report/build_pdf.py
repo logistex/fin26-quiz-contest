@@ -24,7 +24,7 @@ from reportlab.pdfgen import canvas
 
 HERE = Path(__file__).resolve().parent
 SRC = HERE / "보고서_초안.md"
-OUT = HERE / "9999_보고서.pdf"
+OUT = HERE.parent.parent / "report" / "9999_보고서.pdf"  # 공고 4.1절 5번: 저장소의 report/에 둠
 TMP_HTML = HERE / "_build.html"
 TMP_PDF = HERE / "_build.pdf"
 CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
@@ -169,6 +169,7 @@ def main() -> None:
     for pno, page in enumerate(writer.pages):
         page.merge_page(stamp.pages[pno])
     writer.add_metadata({"/Title": "공정한 온라인 퀴즈 대회 웹 앱의 구현과 검증"})
+    OUT.parent.mkdir(exist_ok=True)
     with open(OUT, "wb") as f:
         writer.write(f)
     TMP_HTML.unlink()
