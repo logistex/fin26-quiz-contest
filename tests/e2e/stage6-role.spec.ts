@@ -46,7 +46,7 @@ test("T-13, T-72: 역할을 정하기 전의 계정과 거절되는 표시 이�
   await page.getByRole("button", { name: "역할 정하기" }).click();
   // `logout` is on /role too (review log F-33), so wait for the move to the first screen, not for `logout`
   await page.waitForURL((u) => u.pathname === "/");
-  await expect(page.getByTestId("contest-link").first().or(page.getByText("아직 대회가 없습니다."))).toBeVisible();
+  await expect(page.getByTestId("contest-link").or(page.getByText("아직 대회가 없습니다.")).first()).toBeVisible();
   const line = (await page.locator("p.actions").first().innerText()).replace(/\s+/g, " ");
   rec("T-13", "응시자, 표시 이름 「시험응시자」로 정한 뒤 첫 화면에 「시험응시자(응시자)」가 보임", `${new URL(page.url()).pathname} ${line.slice(0, 30)}`, new URL(page.url()).pathname === "/" && line.includes("시험응시자(응시자)"));
 });
