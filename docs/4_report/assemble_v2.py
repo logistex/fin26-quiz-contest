@@ -42,6 +42,18 @@ def sub(m):
         return m.group(0)
     return f"[{kind} {order[kind].index(key) + 1}]"
 text = re.sub(r"\[" + KEY + r"\]", sub, text)
+# 번호가 바뀌었으므로 번호 뒤의 조사를 끝 숫자의 받침에 맞춤(받침 있음: 0, 1, 3, 6, 7, 8. ㄹ 받침: 1, 7, 8)
+def josa(m):
+    head, d, j = m.group(1), m.group(2)[-1], m.group(3)
+    final, rieul = d in "013678", d in "178"
+    pairs = {"과": "와", "와": "과", "은": "는", "는": "은", "이": "가", "가": "이", "을": "를", "를": "을"}
+    want_final = j in ("과", "은", "이", "을")
+    if j in ("으로", "로"):
+        j = "으로" if (final and not rieul) else "로"
+    elif j in pairs and want_final != final:
+        j = pairs[j]
+    return head + j
+text = re.sub(r"(\[(?:표|그림) (\d+)\])(으로|로|과|와|은|는|을|를|이(?= |$)|가(?= |$))", josa, text)
 OUT.write_text("<!-- 2026-12-07 21:57 KST -->\n\n" + text, encoding="utf-8")
 print(f"표 {len(order['표'])}개, 그림 {len(order['그림'])}개, 줄 {text.count(chr(10))}")
 if missing:

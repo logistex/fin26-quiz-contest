@@ -49,11 +49,11 @@ code { font-family: "Menlo", "Pretendard", monospace; font-size: 8.3pt; backgrou
 pre { background: #f6f7f8; border: 0.5pt solid #d0d4d9; padding: 2.5mm; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 7.8pt; line-height: 1.4; }
 pre code { background: none; padding: 0; font-size: 7.8pt; }
 table { border-collapse: collapse; width: 100%; margin: 2mm 0 2.5mm; font-size: 7.9pt; line-height: 1.42; }
-th, td { border: 0.5pt solid #777; padding: 1.1mm 1.4mm; vertical-align: top; text-align: left; }
+th, td { border: 0.5pt solid #777; padding: 1.1mm 1.4mm; vertical-align: top; text-align: left; min-width: 17mm; }
 th { background: #eceff2; }
 td code, th code { font-size: 7.2pt; }
 tr { break-inside: avoid; }
-img { max-width: 100%; max-height: 190mm; display: block; margin: 3mm auto 1mm; border: 0.5pt solid #bbb; }
+img { max-width: 100%; max-height: 178mm; display: block; margin: 3mm auto 1mm; border: 0.5pt solid #bbb; }
 .cover table { width: 120mm; margin: 0 auto; font-size: 10.5pt; }
 .cover td, .cover th { padding: 2mm 3mm; }
 .cover ul { margin-top: 30mm; font-size: 8.5pt; color: #444; }
@@ -63,6 +63,13 @@ img { max-width: 100%; max-height: 190mm; display: block; margin: 3mm auto 1mm; 
 .toc .d { flex: 1 1 auto; border-bottom: 0.6pt dotted #555; margin: 0 1.5mm; min-width: 6mm; }
 .toc .n { flex: 0 0 auto; text-align: right; min-width: 8mm; }
 section.chapter:not(.appx) img { max-height: 82mm; }
+.row3 { display: flex; gap: 3mm; justify-content: center; align-items: flex-start; margin: 2mm 0 1mm; }
+section.chapter:not(.appx) .row3 img { max-height: 125mm; width: 31%; margin: 0; object-fit: contain; object-position: top; }
+section.chapter:not(.appx) img[src*="c4_er"] { max-height: 125mm; }
+section.chapter:not(.appx) img[src*="evidence/c8_"] { max-height: 97mm; }
+p:has(> img) { break-after: avoid; break-inside: avoid; }
+p:has(> img) + p.cap, .row3 + p.cap { break-before: avoid; }
+.cover td, .cover th { min-width: 0; }
 p.cap { font-size: 8.6pt; font-weight: 600; text-align: center; margin: 2.5mm 0 1mm; break-after: avoid; }
 aside.footnotes { margin-top: 6mm; font-size: 7.6pt; line-height: 1.4; color: #222; }
 aside.footnotes hr { border: 0; border-top: 0.5pt solid #777; width: 40%; margin: 0 0 1.5mm; }
