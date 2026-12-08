@@ -1,0 +1,20 @@
+익명 가입이 켜지더라도 DB 함수가 익명 토큰을 거절하는지를 원격 DB에서 확인한 기록(저자의견_261208.md 2장의 34번)
+기록 시각(한국): 2026-12-08 16:20경(총괄08 세션). 실행한 곳: 원격 DB(Supabase 프로젝트 recipe4fridge), Supabase MCP의 execute_sql
+방법: 익명 가입을 켜지 않았음. 한 트랜잭션 안에서 요청의 토큰 내용(request.jwt.claims)을 지어낸 사용자(sub 00000000-0000-4000-8000-00000000a001, role authenticated)로 두고 역할을 authenticated로 바꾼 뒤 DB 함수를 호출함. 세 실행 모두 오류로 끝나 트랜잭션이 취소되었고 남긴 행이 없음
+
+== 1. is_anonymous가 true인 토큰으로 qz_choose_role('player', '익명시험')
+ERROR:  P0001: 막힘: 익명 로그인으로는 역할을 정할 수 없음
+CONTEXT:  PL/pgSQL function public.qz_choose_role(text,text) line 10 at RAISE
+
+== 2. is_anonymous가 true인 토큰으로 qz_create_contest('익명시험', '2026-12-20T10:00', '2026-12-20T11:00', '자료')
+ERROR:  P0001: 막힘: 익명 로그인으로는 대회를 열 수 없음
+CONTEXT:  PL/pgSQL function public.qz_create_contest(text,text,text,text) line 14 at RAISE
+
+== 3. 비교: 같은 토큰에서 is_anonymous만 false로 바꿔 qz_choose_role('player', '익명시험')
+ERROR:  23503: insert or update on table "qz_profiles" violates foreign key constraint "qz_profiles_user_id_fkey"
+DETAIL:  Key (user_id)=(00000000-0000-4000-8000-00000000a001) is not present in table "users".
+(익명 검사를 지나 행을 넣는 문장까지 갔고, 지어낸 사용자가 auth.users에 없어 외래 키로 실패함. 1번의 거절이 is_anonymous 값 때문임을 보임)
+
+== 읽은 것
+- 익명 토큰은 원격 DB의 DB 함수 2개(역할 정하기, 대회 개최)에서 「막힘」으로 거절됨
+- 한계: 실제 익명 가입으로 받은 토큰이 아니라 SQL로 만든 토큰 내용임. is_anonymous를 검사하는 나머지 함수(qz_save_source, qz_save_question, qz_delete_question, qz_approve_question 등)는 같은 문장을 쓰며 이 실행에서 호출하지 않았음
