@@ -37,3 +37,9 @@ next-env.d.ts
 
 # Next.js 개발 서버(next dev)가 만드는 안내 파일. 이 저장소의 지침은 CLAUDE.md임
 /AGENTS.md
+
+# 과제와 무관한 파일이 함께 커밋되지 않게 함(2026-12-08 마감 전 보안 재검토의 지적: `git add -A`가 스테이징함)
+/report/*
+!/report/9999_*
+/.playwright-mcp/
+/.claude/launch.json
