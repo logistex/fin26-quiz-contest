@@ -4,6 +4,7 @@
 실행: <venv>/bin/python docs/4_report/build_pdf.py [원고.md] [결과.pdf]
 인자가 없으면 보고서_초안.md를 report/9999_보고서.pdf로 만든다(v1).
 v2: <venv>/bin/python docs/4_report/build_pdf.py docs/4_report/보고서_v2.md report/9999_보고서_v2.pdf
+v3: <venv>/bin/python docs/4_report/build_pdf.py docs/4_report/보고서_v3.md report/9999_보고서_v3.pdf
 필요한 것: pandoc, 구글 크롬, 파이썬 패키지 pypdf와 reportlab
 
 차례
@@ -11,7 +12,11 @@ v2: <venv>/bin/python docs/4_report/build_pdf.py docs/4_report/보고서_v2.md r
 2. 크롬으로 1번 인쇄해 제목마다 넣은 표지 글자로 쪽을 읽는다
 3. 목차에 쪽 번호를 채우고 표지 글자를 뺀 뒤 다시 인쇄한다
 4. 쪽 번호를 찍는다(표제지 없음, 요약과 목차는 로마 숫자를 아래 가운데,
-   본문은 아라비아 숫자를 위 가운데, 장이 시작되는 쪽은 적지 않음)
+   본문은 아라비아 숫자를 위 가운데. 장이 시작되는 쪽에도 적음: 저자의견_261208.md 1번)
+
+조판(저자의견_261208.md 31번, 44번)
+- 표마다 머리글을 뺀 모든 칸이 수치인 열을 머리글까지 우측 정렬하고, 그 열의 목록을 출력한다
+- 목록 항목이 「가. 」, 「나. 」처럼 한글 번호로 시작하면 불릿 기호 대신 그 번호를 불릿의 자리에 둔다
 """
 import html
 import io
@@ -37,7 +42,7 @@ CSS = """
 * { box-sizing: border-box; }
 /* Pretendard를 먼저 씀: 크롬이 만든 PDF에서 Apple SD Gothic Neo와 나눔고딕의 빈칸은 U+0001로 뽑혀 복사하면 띄어쓰기가 사라짐(2026-12-07 pypdf로 확인) */
 body { font-family: "Pretendard", "Apple SD Gothic Neo", sans-serif;
-       font-size: 9.6pt; line-height: 1.55; color: #111; word-break: keep-all; overflow-wrap: anywhere; }
+       font-size: 9.6pt; line-height: 1.5; color: #111; word-break: keep-all; overflow-wrap: anywhere; }
 h1 { font-size: 20pt; text-align: center; margin: 60mm 0 18mm; line-height: 1.35; }
 h2 { font-size: 15pt; margin: 0 0 5mm; padding-bottom: 2mm; border-bottom: 1.2pt solid #111; }
 h3 { font-size: 11.8pt; margin: 7mm 0 2.5mm; break-after: avoid; }
@@ -78,8 +83,55 @@ aside.footnotes li { margin: 0.3mm 0; overflow-wrap: anywhere; }
 aside.footnotes p { margin: 0; }
 a.footnote-ref { text-decoration: none; color: #111; }
 sup { font-size: 6.5pt; line-height: 0; }
+th.num, td.num { text-align: right !important; }
+li.han { list-style: none; }
+li.han .hn { display: inline-block; width: 5.2mm; margin-left: -5.2mm; }
 .mk { position: absolute; font-size: 2px; color: #fff; line-height: 1; }
 """
+
+
+NUM = r"[+\-−]?\d[\d,]*(?:\.\d+)?(?: ?(?:%|[A-Za-z]{1,3}|[가-힣]{1,2}))?"  # 수, 단위가 붙은 수(「31쪽」, 「120 ms」)
+NUM_CELL = re.compile(rf"{NUM}(?: ?(?:/|→|~) ?{NUM})?")  # 수 2개를 나란히 적은 칸(「5816 / 5816」, 「1 → 0」)
+HEX = re.compile(r"(?=.*[a-f])[0-9a-f]{7,40}")  # 커밋 번호(「754641e」는 수와 단위의 모양이어서 따로 뺌)
+NUM_COLS = []  # 수치 열로 판정한 열: (표의 표제나 차례, 열의 머리글, 칸의 예)
+
+
+def cell_text(c: str) -> str:
+    c = re.sub(r"<sup>.*?</sup>|<a [^>]*footnote-ref[^>]*>.*?</a>", "", c, flags=re.S)  # 주석 번호는 판정에서 뺌
+    return html.unescape(re.sub(r"<[^>]+>", "", c)).strip()
+
+
+def align_numbers(out: str) -> str:
+    """표마다 머리글을 뺀 모든 칸이 수치인 열에 class="num"을 붙임(빈 칸과 「-」만 있는 열은 빼고, 수치 칸이 1개 이상 있어야 함)."""
+    def table(m):
+        t = m.group(0)
+        rows = re.findall(r"<tr[^>]*>(.*?)</tr>", t, flags=re.S)
+        cells = [re.findall(r"<t[hd][^>]*>(.*?)</t[hd]>", r, flags=re.S) for r in rows]
+        if len(cells) < 2 or "<th" not in rows[0]:
+            return t
+        head, body = [cell_text(c) for c in cells[0]], [[cell_text(c) for c in r] for r in cells[1:]]
+        cols = set()
+        for i, h in enumerate(head):
+            col = [r[i] for r in body if i < len(r)]
+            vals = [v for v in col if v not in ("", "-", "–")]
+            if h in ("번호", "순서", "차례", "단계"):  # 일련번호 열은 수치가 아니라 이름이므로 좌측에 둠(저자의견_261208.md 31번)
+                continue
+            if vals and all(NUM_CELL.fullmatch(v) and not HEX.fullmatch(v) for v in vals):
+                cols.add(i)
+                cap = re.findall(r'<p(?: class="cap")?>(\[표 [^\]]+\][^<]*)', out[:m.start()])
+                NUM_COLS.append((cap[-1].strip() if cap else "표제 없음", h, ", ".join(vals[:3])))
+        if not cols:
+            return t
+
+        def row(rm):
+            n = -1
+            def cell(cm):
+                nonlocal n
+                n += 1
+                return f'<{cm.group(1)} class="num"{cm.group(2)}>' if n in cols else cm.group(0)
+            return re.sub(r"<(t[hd])([^>]*)>", cell, rm.group(0))
+        return re.sub(r"<tr[^>]*>.*?</tr>", row, t, flags=re.S)
+    return re.sub(r"<table.*?</table>", table, out, flags=re.S)
 
 
 def pandoc(md: str) -> str:
@@ -88,7 +140,10 @@ def pandoc(md: str) -> str:
                        input=md, capture_output=True, text=True, check=True)
     out = re.sub(r'<a href="#fnref\d+" class="footnote-back"[^>]*>.*?</a>', "", r.stdout)
     # 「[표 N] 제목」, 「[그림 N] 제목」 줄에 표제의 모양을 줌
-    return re.sub(r"<p>(\[(?:표|그림) [^\]]+\] )", r'<p class="cap">\1', out)
+    out = re.sub(r"<p>(\[(?:표|그림) [^\]]+\] )", r'<p class="cap">\1', out)
+    # 「가. 」, 「나. 」로 시작하는 목록 항목: 불릿 기호를 없애고 한글 번호를 불릿의 자리에 둠
+    out = re.sub(r"<li>(\s*(?:<p>)?)([가나다라마바사아자차카타파하]\.) ", r'<li class="han">\1<span class="hn">\2</span>', out)
+    return align_numbers(out)
 
 
 def chrome_print(html_path: Path, pdf_path: Path) -> None:
@@ -114,6 +169,7 @@ def main() -> None:
     i_body = text.index("\n## 1. ")
     cover_md, summary_md, body_md = text[:i_sum], text[i_sum:i_toc], text[i_body:]
 
+    cover_html, summary_html = pandoc(cover_md), pandoc(summary_md)
     body_html = pandoc(body_md)
     heads = []  # (level, title_html, marker)
 
@@ -148,8 +204,8 @@ def main() -> None:
             front_mark = body_mark = ""
         return (f'<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>공정한 온라인 퀴즈 대회 웹 앱의 구현과 검증</title>'
                 f"<style>{CSS}</style></head><body>"
-                f'<section class="cover">{pandoc(cover_md)}</section>'
-                f'<section class="front">{front_mark}{pandoc(summary_md)}</section>'
+                f'<section class="cover">{cover_html}</section>'
+                f'<section class="front">{front_mark}{summary_html}</section>'
                 f'<section class="front toc"><h2>목차</h2>{"".join(toc)}</section>'
                 f"{body_mark}{b}</body></html>")
 
@@ -175,7 +231,6 @@ def main() -> None:
     if len(reader.pages) != n1:
         sys.exit(f"두 번의 인쇄에서 쪽 수가 다름: {n1} / {len(reader.pages)}")
 
-    chapter_starts = {where[k] for lv, _, k in heads if lv == 2}
     buf = io.BytesIO()
     c = canvas.Canvas(buf, pagesize=A4)
     w, h = A4
@@ -185,7 +240,7 @@ def main() -> None:
             pass  # 표제지
         elif pno < first_body:
             c.drawCentredString(w / 2, 11 * 2.8346, roman(pno + 1))
-        elif pno not in chapter_starts:
+        else:  # 장이 시작되는 쪽에도 적음
             c.drawCentredString(w / 2, h - 13 * 2.8346, str(pno - first_body + 1))
         c.showPage()
     c.save()
@@ -230,6 +285,9 @@ def main() -> None:
     for lv, inner, k in heads:
         if lv == 2:
             print(f"  {pages[k]:>4}  {re.sub(r'<[^>]+>', '', inner)}")
+    print(f"우측 정렬한 수치 열 {len(NUM_COLS)}개(표, 열의 머리글, 칸의 예)")
+    for cap, h, ex in NUM_COLS:
+        print(f"  {cap[:40]} | {h} | {ex}")
 
 
 if __name__ == "__main__":

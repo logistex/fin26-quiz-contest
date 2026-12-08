@@ -1,5 +1,5 @@
 익명 가입이 켜지더라도 DB 함수가 익명 토큰을 거절하는지를 원격 DB에서 확인한 기록(저자의견_261208.md 2장의 34번)
-기록 시각(한국): 2026-12-08 16:20경(총괄08 세션). 실행한 곳: 원격 DB(Supabase 프로젝트 recipe4fridge), Supabase MCP의 execute_sql
+기록 시각(한국): 2026-12-08 15:53~16:06 사이(총괄08 세션. 처음에 「16:20경」으로 적었으나 시각을 읽지 않고 적은 값이었음. 앞의 증거 파일을 쓴 15:53과 이 파일을 넣은 커밋 437a2a0의 16:06:39 사이에 실행했으며, 정확한 시각은 읽지 않았음). 실행한 곳: 원격 DB(Supabase 프로젝트 recipe4fridge), Supabase MCP의 execute_sql
 방법: 익명 가입을 켜지 않았음. 한 트랜잭션 안에서 요청의 토큰 내용(request.jwt.claims)을 지어낸 사용자(sub 00000000-0000-4000-8000-00000000a001, role authenticated)로 두고 역할을 authenticated로 바꾼 뒤 DB 함수를 호출함. 세 실행 모두 오류로 끝나 트랜잭션이 취소되었고 남긴 행이 없음
 
 == 1. is_anonymous가 true인 토큰으로 qz_choose_role('player', '익명시험')

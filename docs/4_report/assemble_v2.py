@@ -1,18 +1,23 @@
 # 2026-12-07 21:57 KST
 """v2_parts/의 장별 파일을 보고서_v2.md 1개로 합친다.
 
-실행: python3 docs/4_report/assemble_v2.py
+실행: python3 docs/4_report/assemble_v2.py [조각 폴더] [결과.md]
+- 인자가 없으면 v2_parts/를 보고서_v2.md로 합친다(v2)
+- v3: python3 docs/4_report/assemble_v2.py docs/4_report/v3_parts docs/4_report/보고서_v3.md
 - 차례: 00_표제지와요약.md, 01~11의 본문, 12_참고문헌.md, 부록 A(부록_01~부록_11), 부록_B.md, 부록_C.md
 - 임시 번호([표 5-1], [그림 A9-2])를 문서 전체의 번호([표 12])로 바꾼다. 표제 줄은 줄의 처음이 번호인 줄이다
 - 각 파일 끝의 주석 정의([^c5-1]: …)는 그대로 둔다(pandoc이 장 끝에 모음)
 """
 import re
 import sys
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-PARTS = HERE / "v2_parts"
-OUT = HERE / "보고서_v2.md"
+PARTS = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else HERE / "v2_parts"
+OUT = Path(sys.argv[2]).resolve() if len(sys.argv) > 2 else HERE / "보고서_v2.md"
+# v2의 결과가 바뀌지 않게 v2_parts의 첫 줄은 그대로 두고, 다른 조각 폴더는 합친 시각을 적음
+STAMP = "2026-12-07 21:57" if PARTS.name == "v2_parts" else datetime.now(timezone(timedelta(hours=9))).strftime("%Y-%m-%d %H:%M")
 
 def read(name):
     p = PARTS / name
@@ -54,7 +59,8 @@ def josa(m):
         j = pairs[j]
     return head + j
 text = re.sub(r"(\[(?:표|그림) (\d+)\])(으로|로|과|와|은|는|을|를|이(?= |$)|가(?= |$))", josa, text)
-OUT.write_text("<!-- 2026-12-07 21:57 KST -->\n\n" + text, encoding="utf-8")
+OUT.write_text(f"<!-- {STAMP} KST -->\n\n" + text, encoding="utf-8")
+print(f"{PARTS.name} → {OUT}")
 print(f"표 {len(order['표'])}개, 그림 {len(order['그림'])}개, 줄 {text.count(chr(10))}")
 if missing:
     print("표제가 없는 번호:", sorted(missing))
