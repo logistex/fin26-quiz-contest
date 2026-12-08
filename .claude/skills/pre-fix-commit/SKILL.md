@@ -1,4 +1,5 @@
 ---
+name: pre-fix-commit
 description: 틀린 곳을 고치기 전에 지금 상태를 커밋하고, 보고서 증거에 쓸 정보를 출력한 뒤 멈춘다(공고 1.2절 2번)
 argument-hint: <틀린 곳의 요지와 공고 근거>
 ---

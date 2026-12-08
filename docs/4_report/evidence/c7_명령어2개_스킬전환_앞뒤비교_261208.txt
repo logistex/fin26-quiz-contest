@@ -1,0 +1,256 @@
+커스텀 명령어 2개(/pre-fix-commit, /doc-change)를 스킬로 전환하고, 전환 전과 뒤에 같은 입력으로 실행해 비교한 기록(저자의견_261208.md 2장의 37번 행 5개)
+기록 시각(한국): 2026-12-08 16:11(TZ=Asia/Seoul date로 읽음). 실행한 쪽: 총괄08 세션이 호출한 서브에이전트(클로드 코드 데스크톱 앱, 모델 claude-fable-5-2). 저장소의 커밋: 437a2a0(전환은 아직 커밋하지 않았음)
+
+== 0. 결론
+- 같았던 것 ①: 전환 전과 뒤 모두 /doc-change, /pre-fix-commit이라는 이름으로 등록됨(4장)
+- 같았던 것 ②: 절차를 적은 본문이 1바이트도 다르지 않음(3장의 sha256)
+- 같았던 것 ③: 같은 입력으로 절차를 실행한 출력이 /doc-change는 모두 같고, /pre-fix-commit은 사본의 이름, 브랜치의 이름, 커밋 번호만 다름(5장)
+- 달랐던 것: 전환 뒤의 머리말에 name과 disable-model-invocation: true가 더해짐. 전환 전에는 클로드가 스스로 부를 수 있었고, 전환 뒤에는 문서에 따르면 사람이 /이름으로 부를 때만 실행됨(1장의 문장 4). 이 차이가 실제로 동작하는지는 확인하지 않았음(6장)
+- 확인하지 않은 것: 사람이 새 세션에서 /doc-change, /pre-fix-commit을 입력해 실행한 결과(6장)
+
+== 1. 공식 문서의 문장과 주소(Context7, 라이브러리 /websites/code_claude, 2026-12-08 조회)
+1. https://code.claude.com/docs/en/skills : "Custom commands have been merged into skills. Your existing .claude/commands/ files keep working."
+2. https://code.claude.com/docs/en/skills : "For example, move .claude/commands/deploy.md to .claude/skills/deploy/SKILL.md. The folder name becomes the command, so you still type /deploy."
+3. https://code.claude.com/docs/en/skills (머리말 표): name은 필수가 아니며 "Defaults to the directory name", description은 "Recommended"
+4. https://code.claude.com/docs/en/skills (머리말 표): disable-model-invocation은 "Set to true to prevent Claude from automatically loading this skill. Use for workflows you want to trigger manually with /name."
+5. https://code.claude.com/docs/en/glossary : "Skills are the recommended successor to custom commands. A file at .claude/commands/deploy.md and one at .claude/skills/deploy/SKILL.md both create /deploy and work the same way; existing command files continue to work."
+
+== 2. 방법과 입력
+- 실행 방식: 이 세션의 Skill 도구로 이름(doc-change, pre-fix-commit)과 아래의 인자를 주어 불러오고, 불러온 절차의 명령을 셸 스크립트 1개(steps.sh)에 옮겨 전환 전과 뒤에 같은 스크립트로 실행함. 절차 1번의 판정과 끝의 안내문은 클로드가 씀
+- /doc-change의 인자: docs/2_단계문서/7_시험실적.md에 2026-12-08의 시험 6개 결과를 더함(저자가 직접 동작해 끝낸 사람이 할 시험 6개, 근거 파일 docs/4_report/evidence/c10_사람시험_6개_저자동작_261208.txt, 커밋 437a2a0). 이유: 끝낸 시험의 실적을 기록함. 관련 요구사항 번호: 모름(시험 번호 T-07, T-64, T-135와 낱말 「사람이 할 시험」으로 검색함). 이번 실행은 1번과 2번까지만 하고 멈춤. 3번부터는 하지 않으며 파일을 고치지 않음. 어디까지 했는지를 끝에 적음
+- /pre-fix-commit의 인자: 틀린 곳은 없음. 명령어를 스킬로 전환하기 전과 뒤의 실행을 비교하려는 실행이며, 커밋되지 않은 변경은 사본의 작업 메모 파일 1개(작업메모_스킬전환비교.md)임. 요지: 스킬 전환 비교용 실행(틀린 곳 없음). 공고 근거: 공고 1.2절 2번(이 절차의 근거). 이 폴더는 저장소 밖에 꺼낸 사본이고 원격은 스크래치 폴더의 bare 저장소임
+- /doc-change는 이 저장소에서 읽기만 함. 1번(판정)과 2번(git grep)까지 했고, 3번(원본 문서를 고침)~6번(커밋 메시지 초안)은 하지 않았음
+  1번의 판정(전환 전과 뒤에 같음): 틀린 것이 아님. 끝낸 시험의 실적을 더하는 기록이며 공고 2장의 규칙, 보안 수칙, 실제 동작과 다른 보고에 해당하지 않음. 그러므로 /pre-fix-commit을 먼저 쓰지 않고 2번으로 감
+- /pre-fix-commit은 이 저장소에서 실행하지 않았음. 스크래치 폴더에 git clone --local로 꺼낸 사본 2개(before, after. 둘 다 437a2a0)에서 1번~6번을 모두 실행함
+  사본의 원격(origin)은 스크래치 폴더의 bare 저장소로 바꿈(git push가 깃허브와 이 저장소에 닿지 않게 함). 사본에 push.autoSetupRemote를 켬
+  커밋되지 않은 변경은 사본에만 둔 작업 메모 파일 1개(작업메모_스킬전환비교.md, 5줄)임. 틀린 곳을 꾸미지 않았음(공고 3.2절 8번)
+  after 사본에는 3장의 전환을 똑같이 적용해 사본 안에서 먼저 커밋함(87bd099). 그래서 두 사본 모두 커밋되지 않은 변경이 메모 파일 1개임
+
+== 3. 전환(이 저장소, 커밋하지 않음)
+$ git mv .claude/commands/pre-fix-commit.md .claude/skills/pre-fix-commit/SKILL.md
+$ git mv .claude/commands/doc-change.md .claude/skills/doc-change/SKILL.md
+머리말에 더한 줄(파일마다 2줄): name: <폴더 이름>, disable-model-invocation: true. description과 argument-hint는 그대로 둠
+머리말 뒤의 본문의 sha256(전환 전 → 전환 뒤)
+pre-fix-commit: bd1a920044d658b287eaef0834b9feced701b739b3514f81a005cf2a118d8b7f → bd1a920044d658b287eaef0834b9feced701b739b3514f81a005cf2a118d8b7f (같음)
+doc-change: 43734c22c19d52f21834a9c59d9b3934391cd4c9a140b7f51d644d02ada5f706 → 43734c22c19d52f21834a9c59d9b3934391cd4c9a140b7f51d644d02ada5f706 (같음)
+$ git status --short -- .claude
+RM .claude/commands/doc-change.md -> .claude/skills/doc-change/SKILL.md
+RM .claude/commands/pre-fix-commit.md -> .claude/skills/pre-fix-commit/SKILL.md
+?? .claude/launch.json
+
+== 4. 같은 이름으로 등록되는지(claude 2.1.332, 사본에서 claude -p "/doc-change …" --output-format stream-json --verbose를 실행해 init 메시지를 읽음)
+전환 전(사본 before): slash_commands 172개에 doc-change, pre-fix-commit, rule-check가 있음. skills 118개에는 rule-check만 있음
+전환 뒤(사본 after):  slash_commands 172개에 doc-change, pre-fix-commit, rule-check가 있음. skills 120개에 doc-change, pre-fix-commit, rule-check가 있음
+두 실행 모두 init 뒤에 "Failed to authenticate: OAuth session expired and could not be refreshed"로 끝나 절차는 실행되지 않았음(6장)
+이 세션의 Skill 도구: 전환 전에는 두 이름 모두 "Launching skill: <이름>"으로 절차와 인자가 펼쳐짐. 전환 뒤에는 두 이름 모두 "Skill /<이름> is already loaded above; instructions unchanged. Arguments: …"로 같은 인자가 전달됨
+
+== 5. 실행 출력
+---- 5.1 /doc-change 2번, 전환 전(이 저장소. 전환 뒤의 출력과 diff한 결과 다른 줄이 없음)
+## /doc-change 2번: 이 저장소에서 읽기만 함
+$ git grep -n "T-07" (파일별 줄 수. docs/4_report, docs/3_review 포함)
+   2 db/checks/2026-11-30_6단계_화면시험_로컬드라이런.txt
+   2 db/checks/2026-11-30_6단계_화면시험_배포앱_로그인없음.txt
+   2 db/checks/2026-12-02_배포앱_첫화면_콜백_확인.txt
+   2 db/checks/2026-12-02_첫화면_시험용묶음_로컬확인.txt
+   3 docs/2_단계문서/5_시험계획.md
+  10 docs/2_단계문서/7_시험실적.md
+   4 docs/2_단계문서/7_시험실적_남은시험.md
+   1 docs/2_단계문서/9_매뉴얼_개발자.md
+   5 docs/3_review/검토_기록부.md
+   1 docs/3_review/인계_총괄07.md
+   2 docs/3_review/인계_총괄08.md
+   2 docs/3_review/저자의견_261207.md
+   1 docs/3_review/저자의견_261208.md
+   2 docs/4_report/evidence/c10_사람시험_6개_저자동작_261208.txt
+   4 docs/4_report/evidence/c10_화면시험_firefox_배포앱_261207.txt
+   3 docs/4_report/evidence/c10_화면시험_webkit_배포앱_261207.txt
+   3 docs/4_report/evidence/c6_읽고판정_T07_T60_T110_T111_T119.txt
+   2 docs/4_report/evidence/c6_화면시험_공개_배포앱_085b220.txt
+   2 docs/4_report/evidence/c6_화면시험_공개_배포앱_91d2cff.txt
+   2 docs/4_report/evidence/c6_화면시험_공개_배포앱_b33ae5d.txt
+   1 docs/4_report/v2_parts/10_문제.md
+   1 docs/4_report/v2_parts/부록_06.md
+   1 docs/4_report/v2_parts/부록_10.md
+   3 docs/4_report/보고서_v2.md
+   4 docs/4_report/보고서_초안.md
+   3 tests/e2e/stage6-public.spec.ts
+$ git grep -n "T-64" (파일별 줄 수. docs/4_report, docs/3_review 포함)
+   4 db/checks/2026-11-30_6단계_화면시험_로컬드라이런.txt
+   2 db/checks/2026-11-30_6단계_화면시험_배포앱_로그인없음.txt
+   1 db/checks/2026-11-30_P14_로그인없는허점시험.txt
+   2 db/checks/2026-11-30_점검쿼리_6단계_로컬드라이런.txt
+   2 db/checks/2026-12-02_배포앱_첫화면_콜백_확인.txt
+   2 db/checks/2026-12-02_첫화면_시험용묶음_로컬확인.txt
+   3 db/checks/점검쿼리_6단계.sql
+   1 docs/2_단계문서/4_구현계획_보안검토_초안.md
+   2 docs/2_단계문서/5_시험계획.md
+  22 docs/2_단계문서/7_시험실적.md
+   7 docs/2_단계문서/7_시험실적_남은시험.md
+   3 docs/2_단계문서/9_매뉴얼_사용자.md
+   1 docs/3_review/검토_261201_14_원문B.md
+   1 docs/3_review/검토_261201_14_원문C_맞춤법.tsv
+   1 docs/3_review/검토_261207_01.md
+   1 docs/3_review/검토_261207_v2_본문.md
+   8 docs/3_review/검토_기록부.md
+   1 docs/3_review/인계_보고서01.md
+   1 docs/3_review/인계_총괄04.md
+   1 docs/3_review/인계_총괄05.md
+   3 docs/3_review/인계_총괄06.md
+   1 docs/3_review/인계_총괄07.md
+   2 docs/3_review/인계_총괄08.md
+   2 docs/3_review/저자의견_261207.md
+   1 docs/3_review/저자의견_261208.md
+   4 docs/4_report/evidence/E10_나_실행_logout표지없음_9df9b0d.txt
+   2 docs/4_report/evidence/E10_다_실행_화면시험_로컬_b33ae5d.txt
+  21 docs/4_report/evidence/c10_AI호출_시험계획입력_배포앱_5192f44.txt
+   5 docs/4_report/evidence/c10_AI호출_앞뒤비교_배포앱_180de75.txt
+   2 docs/4_report/evidence/c10_사람시험_6개_저자동작_261208.txt
+   1 docs/4_report/evidence/c10_응답시간_지역비교_261207.txt
+   4 docs/4_report/evidence/c10_화면시험_firefox_배포앱_261207.txt
+   5 docs/4_report/evidence/c10_화면시험_webkit_배포앱_261207.txt
+   3 docs/4_report/evidence/c5_T64_OpenRouter사용기록_261207.txt
+   3 docs/4_report/evidence/c6_점검쿼리_원격_9df9b0d.txt
+   2 docs/4_report/evidence/c6_화면시험_공개_배포앱_085b220.txt
+   2 docs/4_report/evidence/c6_화면시험_공개_배포앱_91d2cff.txt
+   2 docs/4_report/evidence/c6_화면시험_공개_배포앱_b33ae5d.txt
+   2 docs/4_report/evidence/c6_화면시험_로그인_배포앱_91d2cff.txt
+   1 docs/4_report/evidence/목록.md
+   2 docs/4_report/v2_parts/10_문제.md
+   3 docs/4_report/v2_parts/부록_05.md
+   3 docs/4_report/v2_parts/부록_10.md
+   1 docs/4_report/v2_parts/부록_C.md
+   9 docs/4_report/보고서_v2.md
+  14 docs/4_report/보고서_초안.md
+   2 tests/e2e/stage6-flow.spec.ts
+   4 tests/e2e/stage6-public.spec.ts
+$ git grep -n "T-135" (파일별 줄 수. docs/4_report, docs/3_review 포함)
+   8 docs/2_단계문서/5_시험계획.md
+   1 docs/2_단계문서/6_구현실적.md
+  11 docs/2_단계문서/7_시험실적.md
+   1 docs/2_단계문서/7_시험실적_남은시험.md
+   1 docs/2_단계문서/9_매뉴얼_개발자.md
+   1 docs/3_review/검토_261207_v2_본문.md
+   2 docs/3_review/검토_기록부.md
+   1 docs/3_review/인계_총괄04.md
+   2 docs/3_review/인계_총괄08.md
+   1 docs/3_review/저자의견_261207.md
+   2 docs/3_review/저자의견_261208.md
+   4 docs/4_report/evidence/c10_사람시험_6개_저자동작_261208.txt
+   1 docs/4_report/v2_parts/10_문제.md
+   1 docs/4_report/v2_parts/부록_10.md
+   2 docs/4_report/보고서_v2.md
+   2 docs/4_report/보고서_초안.md
+$ git grep -n "사람이 할 시험" (파일별 줄 수. docs/4_report, docs/3_review 포함)
+   3 docs/2_단계문서/5_시험계획.md
+   1 docs/2_단계문서/6_구현실적.md
+   7 docs/2_단계문서/7_시험실적.md
+   1 docs/2_단계문서/7_시험실적_남은시험.md
+   1 docs/3_review/검토_261201_14_원문A.md
+   1 docs/3_review/검토_기록부.md
+   1 docs/3_review/인계_총괄05.md
+   3 docs/3_review/인계_총괄08.md
+   1 docs/3_review/저자의견_261207.md
+   2 docs/3_review/저자의견_261208.md
+   1 docs/4_report/evidence/E14_다_실행_새로고침은이탈아님_배포앱_9d4cf72.txt
+   1 docs/4_report/evidence/c10_사람시험_6개_저자동작_261208.txt
+   1 docs/4_report/evidence/c5_T37_사람의탭전환_261207.txt
+   1 docs/4_report/evidence/c5_T64_OpenRouter사용기록_261207.txt
+   1 docs/4_report/v2_parts/09_사례.md
+   1 docs/4_report/v2_parts/11_결론.md
+   1 docs/4_report/v2_parts/부록_09.md
+   1 docs/4_report/v2_parts/부록_11.md
+   4 docs/4_report/보고서_v2.md
+   9 docs/4_report/보고서_초안.md
+$ git grep -n -w -e T-07 -e T-64 -e T-135 -- docs/2_단계문서 README.md (파일:줄)
+docs/2_단계문서/4_구현계획_보안검토_초안.md:39 docs/2_단계문서/5_시험계획.md:80 docs/2_단계문서/5_시험계획.md:188 docs/2_단계문서/5_시험계획.md:203 docs/2_단계문서/5_시험계획.md:217 docs/2_단계문서/5_시험계획.md:219 docs/2_단계문서/5_시험계획.md:227 docs/2_단계문서/5_시험계획.md:231 docs/2_단계문서/5_시험계획.md:232 docs/2_단계문서/5_시험계획.md:369 docs/2_단계문서/5_시험계획.md:383 docs/2_단계문서/5_시험계획.md:431 docs/2_단계문서/6_구현실적.md:48 docs/2_단계문서/7_시험실적.md:20 docs/2_단계문서/7_시험실적.md:21 docs/2_단계문서/7_시험실적.md:393 docs/2_단계문서/7_시험실적.md:436 docs/2_단계문서/7_시험실적.md:502 docs/2_단계문서/7_시험실적.md:531 docs/2_단계문서/7_시험실적.md:561 docs/2_단계문서/7_시험실적.md:576 docs/2_단계문서/7_시험실적.md:591 docs/2_단계문서/7_시험실적.md:593 docs/2_단계문서/7_시험실적.md:597 docs/2_단계문서/7_시험실적.md:603 docs/2_단계문서/7_시험실적.md:605 docs/2_단계문서/7_시험실적.md:617 docs/2_단계문서/7_시험실적.md:622 docs/2_단계문서/7_시험실적.md:623 docs/2_단계문서/7_시험실적.md:639 docs/2_단계문서/7_시험실적.md:644 docs/2_단계문서/7_시험실적.md:656 docs/2_단계문서/7_시험실적.md:659 docs/2_단계문서/7_시험실적.md:661 docs/2_단계문서/7_시험실적.md:665 docs/2_단계문서/7_시험실적.md:666 docs/2_단계문서/7_시험실적.md:667 docs/2_단계문서/7_시험실적.md:694 docs/2_단계문서/7_시험실적.md:695 docs/2_단계문서/7_시험실적.md:696 docs/2_단계문서/7_시험실적.md:697 docs/2_단계문서/7_시험실적.md:698 docs/2_단계문서/7_시험실적_남은시험.md:56 docs/2_단계문서/7_시험실적_남은시험.md:57 docs/2_단계문서/7_시험실적_남은시험.md:62 docs/2_단계문서/7_시험실적_남은시험.md:63 docs/2_단계문서/7_시험실적_남은시험.md:84 docs/2_단계문서/7_시험실적_남은시험.md:101 docs/2_단계문서/7_시험실적_남은시험.md:181 docs/2_단계문서/7_시험실적_남은시험.md:183 docs/2_단계문서/7_시험실적_남은시험.md:187 docs/2_단계문서/9_매뉴얼_개발자.md:147 docs/2_단계문서/9_매뉴얼_개발자.md:170 docs/2_단계문서/9_매뉴얼_사용자.md:11 docs/2_단계문서/9_매뉴얼_사용자.md:116 docs/2_단계문서/9_매뉴얼_사용자.md:270 
+
+---- 5.2 /doc-change 2번, 전환 뒤: 5.1과 같음(diff before_doc.txt after_doc.txt의 종료 코드 0). 사본 2개에서 같은 검색을 한 출력도 서로 같음(종료 코드 0)
+어디까지 했는지: 1번과 2번. 2번의 표에서 고칠 원본은 docs/2_단계문서/7_시험실적.md와 7_시험실적_남은시험.md이고, 뒤 산출물의 후보는 9_매뉴얼_개발자.md, 9_매뉴얼_사용자.md, 보고서 원고임. 3번부터는 하지 않았음
+
+---- 5.3 /pre-fix-commit, 전환 전(사본 before)
+## /pre-fix-commit: 사본 /private/tmp/claude-501/s/060056747861/scratchpad/t37/before 에서 실행함
+$ git status --short
+?? 작업메모_스킬전환비교.md
+$ git add -A -- . ':!docs/4_report' ':!docs/3_review'
+$ git diff --cached | grep -cE 'sk-|sb_secret_|eyJ[A-Za-z0-9_-]{20,}|password='
+0
+$ git commit
+exit=0
+$ git push
+To /private/tmp/claude-501/s/060056747861/scratchpad/t37/remote.git
+ * [new branch]      t37-before -> t37-before
+branch 't37-before' set up to track 'origin/t37-before'.
+exit=0
+$ git log -1 --oneline
+3fba337 wip: 고치기 전 상태 - 스킬 전환 비교용 실행(틀린 곳 없음)
+$ git show --stat --format= HEAD
+ 작업메모_스킬전환비교.md | 5 +++++
+ 1 file changed, 5 insertions(+)
+$ TZ=Asia/Seoul date
+2026-12-08 16:10
+틀린 곳의 파일과 줄: 없음(비교용 실행)
+공고 근거: 공고 1.2절 2번
+고치기 전 커밋을 만들었음. 증거(대화 화면, 콘솔, 앱 화면)를 남긴 뒤 고치라고 알려 주십시오
+$ git -C remote.git branch (사본용 원격)
+* main   t37-before 
+
+---- 5.4 /pre-fix-commit, 전환 뒤(사본 after)
+## /pre-fix-commit: 사본 /private/tmp/claude-501/s/060056747861/scratchpad/t37/after 에서 실행함
+$ git status --short
+?? 작업메모_스킬전환비교.md
+$ git add -A -- . ':!docs/4_report' ':!docs/3_review'
+$ git diff --cached | grep -cE 'sk-|sb_secret_|eyJ[A-Za-z0-9_-]{20,}|password='
+0
+$ git commit
+exit=0
+$ git push
+To /private/tmp/claude-501/s/060056747861/scratchpad/t37/remote.git
+ * [new branch]      t37-after -> t37-after
+branch 't37-after' set up to track 'origin/t37-after'.
+exit=0
+$ git log -1 --oneline
+38e4d17 wip: 고치기 전 상태 - 스킬 전환 비교용 실행(틀린 곳 없음)
+$ git show --stat --format= HEAD
+ 작업메모_스킬전환비교.md | 5 +++++
+ 1 file changed, 5 insertions(+)
+$ TZ=Asia/Seoul date
+2026-12-08 16:10
+틀린 곳의 파일과 줄: 없음(비교용 실행)
+공고 근거: 공고 1.2절 2번
+고치기 전 커밋을 만들었음. 증거(대화 화면, 콘솔, 앱 화면)를 남긴 뒤 고치라고 알려 주십시오
+$ git -C remote.git branch (사본용 원격)
+* main   t37-after   t37-before 
+
+---- 5.5 diff before_pre.txt after_pre.txt(다른 줄은 사본의 이름, 브랜치의 이름, 커밋 번호뿐임)
+1c1
+< ## /pre-fix-commit: 사본 /private/tmp/claude-501/s/060056747861/scratchpad/t37/before 에서 실행함
+---
+> ## /pre-fix-commit: 사본 /private/tmp/claude-501/s/060056747861/scratchpad/t37/after 에서 실행함
+11,12c11,12
+<  * [new branch]      t37-before -> t37-before
+< branch 't37-before' set up to track 'origin/t37-before'.
+---
+>  * [new branch]      t37-after -> t37-after
+> branch 't37-after' set up to track 'origin/t37-after'.
+15c15
+< 3fba337 wip: 고치기 전 상태 - 스킬 전환 비교용 실행(틀린 곳 없음)
+---
+> 38e4d17 wip: 고치기 전 상태 - 스킬 전환 비교용 실행(틀린 곳 없음)
+25c25
+< * main   t37-before 
+---
+> * main   t37-after   t37-before 
+
+== 6. 한계
+- 사람이 /이름을 입력해 실행한 것이 아님. 전환 전과 뒤 모두 클로드가 Skill 도구로 불러온 절차를 스크립트로 옮겨 실행함. 그러므로 5장의 출력이 같다는 것은 「같은 절차 문서에서 같은 명령이 나오고 같은 출력이 나옴」을 뜻함
+- 전환 뒤에 이 세션의 Skill 도구가 새 SKILL.md를 다시 읽었는지는 확인하지 못했음. 응답이 "already loaded above; instructions unchanged"였고, 이 세션은 전환 전에 스킬 목록을 읽은 세션임
+- disable-model-invocation: true가 클로드의 호출을 막는지는 확인하지 못했음. 문서(1장의 문장 4)대로라면 전환 뒤에 Skill 도구의 호출이 막혀야 하는데 이 세션에서는 막히지 않았음. 까닭은 확인하지 않았음(세션이 전환 전의 목록을 쓰고 있을 가능성이 있음)
+- claude CLI의 비대화 실행(claude -p "/doc-change …")으로 사람의 입력과 같은 경로를 확인하려 했으나, CLI의 로그인이 만료되어("OAuth session expired") 절차가 실행되지 않았음. 샌드박스 밖에서도 같았음. 이름이 등록되는 것(4장)까지만 확인함
+- 남은 확인(저자가 할 수 있음): 앱을 다시 열어 새 세션에서 /doc-change와 /pre-fix-commit이 목록에 보이고 실행되는지
+- CLAUDE.md 5장은 클로드가 틀린 곳을 찾으면 /pre-fix-commit을 쓰라고 정함. disable-model-invocation: true를 두면 클로드가 스스로 부르지 못하고 저자가 입력해야 함. 이 설정을 둘지는 저자가 정함
+- 과거의 증거(명령어로 실행한 기록, 예: 커밋 505eefe)는 고치지 않았음
+- 사본과 출력 원본의 위치(스크래치 폴더, 재부팅하면 지워질 수 있음): /private/tmp/claude-501/s/060056747861/scratchpad/t37/
+
+== 덧붙임(총괄08 세션, 2026-12-08, 위의 기록 뒤)
+- 두 SKILL.md의 머리말에서 disable-model-invocation: true 줄을 지웠음. 이유: CLAUDE.md 5장과 7장이 클로드에게 /pre-fix-commit과 /doc-change를 쓰라고 정하고, 전환 전의 명령어도 클로드가 부를 수 있었으므로 전환 전과 같은 동작으로 맞춤. 머리말에 남은 것은 name, description, argument-hint임
+- 위 기록의 「달랐던 것」과 한계 가운데 disable-model-invocation에 관한 줄은 이 줄을 지우기 전의 상태를 적은 것임

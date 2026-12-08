@@ -52,8 +52,7 @@
 | 사용자 매뉴얼 | `docs/2_단계문서/9_매뉴얼_사용자.md` | 5장 |
 | 개발자 매뉴얼 | `docs/2_단계문서/9_매뉴얼_개발자.md` | 7장 |
 | 프로젝트 규칙 | `CLAUDE.md` | 9장 |
-| 커스텀 명령어 | `.claude/commands/` | 없음 |
-| 스킬 | `.claude/skills/` | 없음 |
+| 스킬 | `.claude/skills/`(`rule-check`, `pre-fix-commit`, `doc-change`. 뒤의 2개는 2026-12-08에 커스텀 명령어 `.claude/commands/`에서 옮겼으며 `/pre-fix-commit`, `/doc-change`로 부름) | 없음 |
 | 서브에이전트 | `.claude/agents/` | 없음 |
 
 ## 3. DB 구조의 변경
@@ -106,3 +105,4 @@
 | 2026-11-30 | `FIN_05_01` | `cf2ce94` | 5단계(구현)의 끝: 태스크 P-01~P-17, 원격 DB의 마이그레이션 `0001`~`0010`, 배포 앱, 화면 설계(밝은 파랑), AI 초안의 모델 고침. 검토·총괄 세션이 묶음 C를 통과로 판정한 커밋임 |
 | 2026-11-30 | `FIN_06_01` | `db5b940` | 6단계(시험 실행)의 끝: 시험 132개 가운데 통과 122개, 일부 통과 10개, 실행 기록 없음 0개(`docs/2_단계문서/7_시험실적.md` 3장). 시험에서 찾은 틀린 곳 3개를 고침: 로그인한 모든 화면의 `logout`(F-33, `6697345`), 자료가 거절될 때의 「막힘」 안내(F-34, `fdadb28`), AI 초안 실패 뒤의 초점(F-35, `e77d08e`). 남은 시험의 실행물(`scripts/check-rules-2.mjs`, `tests/e2e/stage6-*.spec.ts`, `db/checks/점검쿼리_6단계.sql`) |
 | 2026-12-07 | 없음 | 다음 커밋 | 3장: `db/schema.sql`을 만든 마이그레이션 파일의 수를 11개로 고침. `db/migrations/0011_qz_revoke_unused_service_role_privileges.sql`이 `qz_` 테이블 7개에서 `service_role`의 `references`, `trigger`, `maintain` 권한을 회수함(설계 4.3절). 테이블과 열의 구조는 바꾸지 않음 |
+| 2026-12-08 | 없음 | 다음 커밋 | 커스텀 명령어 2개(`/pre-fix-commit`, `/doc-change`)를 스킬로 옮김: `.claude/commands/<이름>.md` → `.claude/skills/<이름>/SKILL.md`. 부르는 이름과 절차는 그대로임. 2장 표의 행을 고침(공고 3.3절 2번은 두 경로를 모두 인정함) |

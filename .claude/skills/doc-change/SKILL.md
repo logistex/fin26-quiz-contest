@@ -1,4 +1,5 @@
 ---
+name: doc-change
 description: 뒤 단계에서 앞 단계의 문서를 고칠 때, 영향받는 산출물을 찾고 변경 기록 행을 채운다(CLAUDE.md 7장)
 argument-hint: <고칠 문서와 곳, 이유, 관련 요구사항 번호>
 ---
