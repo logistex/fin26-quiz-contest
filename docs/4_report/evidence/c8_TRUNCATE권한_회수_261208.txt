@@ -1,0 +1,26 @@
+service_role의 TRUNCATE 권한을 회수한 기록(저자의견_261208.md 2장의 43번, 43(승인))
+기록 시각(한국): 2026-12-08 18:20 (TZ=Asia/Seoul date). 실행한 쪽: 검토·총괄 세션(총괄08 세션). 실행한 곳: 원격 DB(Supabase 프로젝트 recipe4fridge), Supabase MCP
+
+== 1. 경과
+- 2026-12-07 23:05: 총괄07 세션의 첫 요청을 세션의 검사 장치(도구 호출 전의 훅)가 「되돌릴 수 없는 일」로 거절함(검토 기록부 O-115)
+- 2026-12-08 오전: 저자가 보고서 v2의 검토 메모 43번을 논의하며 회수를 승인함(「논의 후에 진행하면 되는 거지?」)
+- 2026-12-08 오후: 총괄08 세션의 apply_migration 호출을 같은 장치가 2번 더 거절함(O-123). 장치를 우회하지 않았음
+- 2026-12-08 18:19: 저자가 대화에서 「TRUNCATE 권한을 회수하라」고 직접 지시한 뒤 같은 호출이 실행됨
+
+== 2. 실행한 문장(apply_migration, 이름 qz_revoke_truncate_from_service_role) → {"success":true}
+revoke truncate on table public.qz_ai_calls, public.qz_attempts, public.qz_contests, public.qz_profiles, public.qz_questions, public.qz_responses, public.qz_sources from service_role;
+
+== 3. 앞뒤의 권한(pg_class.relacl과 information_schema.role_table_grants를 조회함)
+앞(2026-12-08 16:05경. 시각은 읽지 않았고 총괄08 세션이 착수한 직후의 조회임): 7개 테이블 모두 DELETE,INSERT,SELECT,TRUNCATE,UPDATE
+뒤(2026-12-08 18:19:52, DB의 now()):
+qz_ai_calls   DELETE,INSERT,SELECT,UPDATE
+qz_attempts   DELETE,INSERT,SELECT,UPDATE
+qz_contests   DELETE,INSERT,SELECT,UPDATE
+qz_profiles   DELETE,INSERT,SELECT,UPDATE
+qz_questions  DELETE,INSERT,SELECT,UPDATE
+qz_responses  DELETE,INSERT,SELECT,UPDATE
+qz_sources    DELETE,INSERT,SELECT,UPDATE
+
+== 읽은 것
+- 행을 지우지 않았고 qz_ 밖의 객체를 다루지 않았음. 되돌리는 문장: grant truncate on table (같은 7개) to service_role;
+- 하지 않은 것: 회수한 뒤 배포 앱의 화면 시험과 거절 시험을 다시 실행하지 않았음(앱은 service_role 키를 쓰지 않고, 그 키를 쓰는 scripts/seed-grading-accounts.mjs는 TRUNCATE를 쓰지 않음)

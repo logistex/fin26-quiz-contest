@@ -59,7 +59,7 @@
 
 - DB 정의의 위치: `db/schema.sql`(마감 판의 DB 정의, 공고 2.7.2항)
   - 담은 것: 스키마 `qz_private`, 테이블 8개, 제약, RLS와 정책 2개, 함수 25개(`public` 16개, `qz_private` 9개), 트리거 6개, 권한의 회수와 부여
-  - 만든 방법: `db/migrations/`의 파일 11개를 합쳐 마지막 상태만 남김. 11번째 파일(`0011`, `service_role`이 쓰지 않는 테이블 권한의 회수)은 2026-12-07에 더함
+  - 만든 방법: `db/migrations/`의 파일 12개를 합쳐 마지막 상태만 남김. 11번째 파일(`0011`, `service_role`이 쓰지 않는 테이블 권한의 회수)은 2026-12-07에, 12번째 파일(`0012`, `service_role`의 `truncate` 권한의 회수)은 2026-12-08에 더함
   - 확인: 로컬 Postgres에서 마이그레이션 10개를 적용한 DB와 `db/schema.sql`만 적용한 DB의 테이블, 제약, 정책, 함수, 트리거, 권한이 같았음(`db/checks/2026-11-30_P16_schema대조.txt`)
 - 공고 2.7.3항의 목록에서 바꾼 테이블과 열(설계 `docs/2_단계문서/3_설계.md` 4.2절. 2026-11-30에 `db/schema.sql`로 만든 DB의 열 목록을 공고 2.7.3항과 다시 대조함)
   - 그대로 둔 것: 공고의 테이블 5개와 그 열의 이름. `qz_profiles`의 `role` 열은 옮기지 않았음
@@ -106,3 +106,4 @@
 | 2026-11-30 | `FIN_06_01` | `db5b940` | 6단계(시험 실행)의 끝: 시험 132개 가운데 통과 122개, 일부 통과 10개, 실행 기록 없음 0개(`docs/2_단계문서/7_시험실적.md` 3장). 시험에서 찾은 틀린 곳 3개를 고침: 로그인한 모든 화면의 `logout`(F-33, `6697345`), 자료가 거절될 때의 「막힘」 안내(F-34, `fdadb28`), AI 초안 실패 뒤의 초점(F-35, `e77d08e`). 남은 시험의 실행물(`scripts/check-rules-2.mjs`, `tests/e2e/stage6-*.spec.ts`, `db/checks/점검쿼리_6단계.sql`) |
 | 2026-12-07 | 없음 | 다음 커밋 | 3장: `db/schema.sql`을 만든 마이그레이션 파일의 수를 11개로 고침. `db/migrations/0011_qz_revoke_unused_service_role_privileges.sql`이 `qz_` 테이블 7개에서 `service_role`의 `references`, `trigger`, `maintain` 권한을 회수함(설계 4.3절). 테이블과 열의 구조는 바꾸지 않음 |
 | 2026-12-08 | 없음 | 다음 커밋 | 커스텀 명령어 2개(`/pre-fix-commit`, `/doc-change`)를 스킬로 옮김: `.claude/commands/<이름>.md` → `.claude/skills/<이름>/SKILL.md`. 부르는 이름과 절차는 그대로임. 2장 표의 행을 고침(공고 3.3절 2번은 두 경로를 모두 인정함) |
+| 2026-12-08 | 없음 | 다음 커밋 | 3장: `db/schema.sql`을 만든 마이그레이션 파일의 수를 12개로 고침. `db/migrations/0012_qz_revoke_truncate_from_service_role.sql`이 `qz_` 테이블 7개에서 `service_role`의 `truncate` 권한을 회수함(설계 4.3절). 남는 권한은 `select`, `insert`, `update`, `delete`임. 테이블과 열의 구조는 바꾸지 않음 |

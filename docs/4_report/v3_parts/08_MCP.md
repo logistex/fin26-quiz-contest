@@ -47,7 +47,7 @@
 - [그림 8-3]과 같이 `apply_migration`으로 `REFERENCES`, `TRIGGER`, `MAINTAIN`의 세 가지 권한을 회수했음
   - 바꾼 뒤의 조회에서 테이블 7개의 `service_role` 권한이 `arwdDxtm`에서 `arwdD`로 줄었음
   - 같은 문장을 마이그레이션 `0011`과 `db/schema.sql`에 반영했고, 로컬 Postgres에서 두 파일을 적용한 DB의 권한이 같았음(커밋 `93c7e2a`)
-  - `TRUNCATE` 권한까지 회수하는 첫 요청은 세션의 검사 장치(도구 호출 전의 훅)가 「되돌릴 수 없는 일」로 거절해 세 가지만 회수했고, 저자가 2026-12-08에 승인한 뒤 총괄08 세션이 보낸 요청도 같은 장치가 거절해 아직 실행하지 않았음(장치를 우회하지 않았음)
+  - `TRUNCATE` 권한까지 회수하는 첫 요청은 세션의 검사 장치(도구 호출 전의 훅)가 「되돌릴 수 없는 일」로 거절해 세 가지만 회수했고, `TRUNCATE` 권한은 저자의 승인과 지시를 받아 2026-12-08에 회수했음(장치를 우회하지 않았고, 회수한 뒤 `service_role`의 권한이 테이블 7개 모두 `SELECT`, `INSERT`, `UPDATE`, `DELETE`임을 조회해 확인함)
 
 ![Supabase MCP의 apply_migration 호출과 결과가 보이는 대화 화면](evidence/c8_supabase_접근설정변경_대화화면_261207.png)
 

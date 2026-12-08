@@ -11,6 +11,7 @@
 --   - 로컬 Postgres 17.11에서 마이그레이션 10개를 차례로 적용한 DB와 이 파일만 적용한 DB의
 --     카탈로그를 비교함(db/checks/2026-11-30_P16_schema대조.txt)
 --   - 2026-12-07에 0011(service_role이 쓰지 않는 테이블 권한의 회수)을 4장 끝에 더함
+--   - 2026-12-08에 0012(service_role의 TRUNCATE 권한의 회수)를 4장 끝의 같은 문장에 합침
 --
 -- 적용 순서(빈 DB에 위에서 아래로 1번 적용함)
 --   1장 스키마 qz_private
@@ -149,7 +150,7 @@ create policy qz_contests_select_all on public.qz_contests
   using (true);
 
 -- ============================================================
--- 4장. 테이블 권한 (설계 4.3절 표, 0001과 0005와 0011)
+-- 4장. 테이블 권한 (설계 4.3절 표, 0001과 0005와 0011과 0012)
 --   테이블 권한을 회수하면 열 단위 권한도 함께 회수됨.
 --   qz_contests는 열 단위로 줌. created_at은 0005가 더함(대회 목록의 정렬, 검토 기록부 F-29)
 -- ============================================================
@@ -168,10 +169,10 @@ revoke all on table public.qz_responses      from anon, authenticated, public;
 revoke all on table public.qz_ai_calls       from anon, authenticated, public;
 revoke all on table qz_private.qz_answer_keys from anon, authenticated, public;
 
--- service_role (0011): Supabase가 public 스키마의 새 테이블에 기본으로 붙인 권한 가운데 쓰지 않는
--- REFERENCES, TRIGGER, MAINTAIN을 회수함. 남는 것은 SELECT, INSERT, UPDATE, DELETE, TRUNCATE임.
+-- service_role (0011과 0012): Supabase가 public 스키마의 새 테이블에 기본으로 붙인 권한 가운데 쓰지 않는
+-- REFERENCES, TRIGGER, MAINTAIN(0011)과 TRUNCATE(0012)를 회수함. 남는 것은 SELECT, INSERT, UPDATE, DELETE임.
 -- service_role 키는 scripts/seed-grading-accounts.mjs만 쓰며 qz_profiles의 조회, 추가, 수정만 함
-revoke references, trigger, maintain on table public.qz_ai_calls, public.qz_attempts, public.qz_contests, public.qz_profiles, public.qz_questions, public.qz_responses, public.qz_sources from service_role;
+revoke references, trigger, maintain, truncate on table public.qz_ai_calls, public.qz_attempts, public.qz_contests, public.qz_profiles, public.qz_questions, public.qz_responses, public.qz_sources from service_role;
 
 -- ============================================================
 -- 5장. 도우미 함수 3개 (qz_private, 설계 4.4절과 6.2절, 0002)
