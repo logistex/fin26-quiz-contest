@@ -45,7 +45,7 @@ body { font-family: "Pretendard", "Apple SD Gothic Neo", sans-serif;
        font-size: 9.6pt; line-height: 1.5; color: #111; word-break: keep-all; overflow-wrap: anywhere; }
 h1 { font-size: 20pt; text-align: center; margin: 60mm 0 18mm; line-height: 1.35; }
 h2 { font-size: 15pt; margin: 0 0 5mm; padding-bottom: 2mm; border-bottom: 1.2pt solid #111; }
-h3 { font-size: 11.8pt; margin: 7mm 0 2.5mm; break-after: avoid; }
+h3 { font-size: 11.8pt; margin: 6mm 0 2.2mm; break-after: avoid; }
 section.chapter, section.front { break-before: page; }
 p { margin: 1.6mm 0; }
 ul, ol { margin: 1mm 0 1mm 0; padding-left: 5.2mm; }
@@ -76,8 +76,9 @@ p:has(> img) { break-after: avoid; break-inside: avoid; }
 p:has(> img) + p.cap, .row3 + p.cap { break-before: avoid; }
 .cover td, .cover th { min-width: 0; }
 p.cap { font-size: 8.6pt; font-weight: 600; text-align: center; margin: 2.5mm 0 1mm; break-after: avoid; }
-aside.footnotes { margin-top: 6mm; font-size: 7.6pt; line-height: 1.4; color: #222; }
+aside.footnotes { margin-top: 4mm; font-size: 7.6pt; line-height: 1.4; color: #222; }
 aside.footnotes hr { border: 0; border-top: 0.5pt solid #777; width: 40%; margin: 0 0 1.5mm; }
+td.nw, td.nw code { white-space: nowrap; overflow-wrap: normal; word-break: keep-all; }
 aside.footnotes ol { padding-left: 5mm; margin: 0; }
 aside.footnotes li { margin: 0.3mm 0; overflow-wrap: anywhere; }
 aside.footnotes p { margin: 0; }
@@ -131,7 +132,9 @@ def align_numbers(out: str) -> str:
                 return f'<{cm.group(1)} class="num"{cm.group(2)}>' if n in cols else cm.group(0)
             return re.sub(r"<(t[hd])([^>]*)>", cell, rm.group(0))
         return re.sub(r"<tr[^>]*>.*?</tr>", row, t, flags=re.S)
-    return re.sub(r"<table.*?</table>", table, out, flags=re.S)
+    out = re.sub(r"<table.*?</table>", table, out, flags=re.S)
+    # 날짜, 태그, 짧은 이름만 있는 칸은 낱말 가운데에서 줄이 나뉘지 않게 함(2026-12-08 쪽별 확인에서 찾음)
+    return re.sub(r"<td>(\s*(?:<code>)?(?:\d{4}-\d{2}-\d{2}|[A-Z]{2,}_\d{2}_\d{2}|서브에이전트)(?:</code>)?\s*)</td>", r'<td class="nw">\1</td>', out)
 
 
 def pandoc(md: str) -> str:
